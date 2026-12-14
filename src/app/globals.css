@@ -144,53 +144,6 @@ body {
   will-change: transform, opacity;
 }
 
-@keyframes portalVortexSpin {
-  0% {
-    transform: rotate(0deg) scale(0.88);
-  }
-  50% {
-    transform: rotate(180deg) scale(1.04);
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
-  }
-}
-
-@keyframes portalVortexSpinReverse {
-  0% {
-    transform: rotate(360deg) scale(1.08);
-  }
-  50% {
-    transform: rotate(180deg) scale(0.95);
-  }
-  100% {
-    transform: rotate(0deg) scale(1.05);
-  }
-}
-
-@keyframes portalCorePulse {
-  0%, 100% {
-    transform: scale(0.94);
-    opacity: 0.85;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-}
-
-.animate-portal-spin {
-  animation: portalVortexSpin 1.6s linear infinite;
-}
-
-.animate-portal-spin-reverse {
-  animation: portalVortexSpinReverse 2.2s linear infinite;
-}
-
-.animate-portal-core {
-  animation: portalCorePulse 0.9s ease-in-out infinite;
-}
-
 .cartoon-card {
   background: rgba(255, 255, 255, 0.96);
   border: 2.5px solid #f0d9e8;

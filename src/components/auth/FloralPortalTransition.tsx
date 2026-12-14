@@ -11,12 +11,11 @@ interface PortalTriggerDetail {
 }
 
 const PORTAL_EVENT_NAME = "puffytrip:floral-portal";
-
 let activePortalRunning = false;
 
 /**
- * Triggers the full-screen Floral Vortex Portal animation across route transitions,
- * then gently fades out after navigation completes.
+ * Triggers a silky-smooth 60fps Canvas 3D Floral Warp Tunnel + page zoom transition
+ * across route navigations (both Login -> Home/Admin and Logout -> Login).
  */
 export function triggerFloralPortalNavigation({
   mode,
@@ -33,107 +32,113 @@ export function triggerFloralPortalNavigation({
   );
 }
 
-interface PetalNode {
-  id: number;
-  ring: "inner" | "mid" | "outer";
-  angleDeg: number;
-  radiusPx: number;
-  sizePx: number;
-  petalColor: string;
-  centerColor: string;
-  rotationDeg: number;
+const FLOWER_COLORS = [
+  { petal: "#FF8FAB", inner: "#FFD6E8", center: "#FFF3B0" },
+  { petal: "#FFB3C6", inner: "#FFE5EC", center: "#FFE066" },
+  { petal: "#D8B4FE", inner: "#F3E8FF", center: "#FFF9F0" },
+  { petal: "#93C5FD", inner: "#E0F2FE", center: "#FFF3B0" },
+  { petal: "#FDE68A", inner: "#FEF9C3", center: "#FF8FAB" },
+  { petal: "#FDA4AF", inner: "#FFE4E6", center: "#FEF08A" },
+];
+
+const STREAK_COLORS = [
+  "rgba(255, 143, 171, 0.55)",
+  "rgba(255, 209, 102, 0.5)",
+  "rgba(177, 133, 219, 0.5)",
+  "rgba(124, 198, 254, 0.5)",
+  "rgba(255, 255, 255, 0.75)",
+];
+
+function createFlowerSprites(): HTMLCanvasElement[] {
+  return FLOWER_COLORS.map((pal) => {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+    if (!ctx) return c;
+
+    ctx.translate(32, 32);
+
+    // 5 outer petals
+    ctx.fillStyle = pal.petal;
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / 5);
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 7.6, 11.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 5 inner soft highlight petals
+    ctx.fillStyle = pal.inner;
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / 5);
+      ctx.beginPath();
+      ctx.ellipse(0, -11, 4.2, 6.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Flower center
+    ctx.fillStyle = pal.center;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath();
+    ctx.arc(-1.6, -1.6, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    return c;
+  });
 }
 
-const FLOWER_PALETTE = [
-  { petal: "#FF8FAB", center: "#FFF3B0" },
-  { petal: "#FFB3C6", center: "#FFE066" },
-  { petal: "#FFD6E8", center: "#FF8FAB" },
-  { petal: "#D8B4FE", center: "#FFF9F0" },
-  { petal: "#BAE6FD", center: "#FFF3B0" },
-  { petal: "#FDE68A", center: "#FB7185" },
-];
+function createCoreGlowSprite(): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  if (!ctx) return c;
+  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+  g.addColorStop(0, "rgba(255, 255, 255, 0.98)");
+  g.addColorStop(0.28, "rgba(255, 243, 176, 0.85)");
+  g.addColorStop(0.56, "rgba(255, 214, 232, 0.52)");
+  g.addColorStop(0.82, "rgba(237, 226, 255, 0.18)");
+  g.addColorStop(1, "rgba(255, 249, 240, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return c;
+}
 
-const PETAL_NODES: PetalNode[] = [
-  // Inner spiral (8 flowers)
-  ...Array.from({ length: 8 }, (_, i) => {
-    const pal = FLOWER_PALETTE[i % FLOWER_PALETTE.length];
-    return {
-      id: i,
-      ring: "inner" as const,
-      angleDeg: i * 45 + 10,
-      radiusPx: 72 + (i % 2) * 14,
-      sizePx: 26 + (i % 3) * 4,
-      petalColor: pal.petal,
-      centerColor: pal.center,
-      rotationDeg: i * 25,
-    };
-  }),
-  // Mid spiral (14 flowers)
-  ...Array.from({ length: 14 }, (_, i) => {
-    const pal = FLOWER_PALETTE[(i + 2) % FLOWER_PALETTE.length];
-    return {
-      id: 100 + i,
-      ring: "mid" as const,
-      angleDeg: i * (360 / 14) + 18,
-      radiusPx: 148 + (i % 3) * 18,
-      sizePx: 30 + (i % 3) * 6,
-      petalColor: pal.petal,
-      centerColor: pal.center,
-      rotationDeg: i * 32,
-    };
-  }),
-  // Outer swirl (20 flowers)
-  ...Array.from({ length: 20 }, (_, i) => {
-    const pal = FLOWER_PALETTE[(i + 4) % FLOWER_PALETTE.length];
-    return {
-      id: 200 + i,
-      ring: "outer" as const,
-      angleDeg: i * 18,
-      radiusPx: 235 + (i % 4) * 26,
-      sizePx: 34 + (i % 4) * 6,
-      petalColor: pal.petal,
-      centerColor: pal.center,
-      rotationDeg: i * 21,
-    };
-  }),
-];
+interface FlowerParticle {
+  angle: number;
+  baseRadius: number;
+  z: number;
+  speed: number;
+  swirl: number;
+  selfSpin: number;
+  selfAngle: number;
+  baseSize: number;
+  spriteIdx: number;
+}
 
-function CuteBlossom({
-  size,
-  petalColor,
-  centerColor,
-  rotation,
-}: {
-  size: number;
-  petalColor: string;
-  centerColor: string;
-  rotation: number;
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      style={{ transform: `rotate(${rotation}deg)` }}
-      className="drop-shadow-[0_2px_6px_rgba(255,143,171,0.45)]"
-      aria-hidden="true"
-    >
-      <g fill={petalColor}>
-        <ellipse cx="20" cy="9" rx="6.2" ry="8.4" />
-        <ellipse cx="30.5" cy="16.5" rx="6.2" ry="8.4" transform="rotate(72 20 20)" />
-        <ellipse cx="26.5" cy="29" rx="6.2" ry="8.4" transform="rotate(144 20 20)" />
-        <ellipse cx="13.5" cy="29" rx="6.2" ry="8.4" transform="rotate(216 20 20)" />
-        <ellipse cx="9.5" cy="16.5" rx="6.2" ry="8.4" transform="rotate(288 20 20)" />
-      </g>
-      <circle cx="20" cy="20" r="5.5" fill={centerColor} />
-      <circle cx="20" cy="20" r="2.2" fill="#FFFFFF" opacity="0.7" />
-    </svg>
-  );
+interface WarpStreak {
+  angle: number;
+  z: number;
+  speed: number;
+  len: number;
+  color: string;
+  width: number;
 }
 
 export default function FloralPortalTransition() {
-  const [phase, setPhase] = useState<"idle" | "entering" | "fading">("idle");
+  const [phase, setPhase] = useState<"idle" | "warping" | "revealing">("idle");
   const [mode, setMode] = useState<FloralPortalMode>("enter");
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stagePhaseRef = useRef<"warping" | "jump" | "revealing">("warping");
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -142,6 +147,17 @@ export default function FloralPortalTransition() {
         window.clearTimeout(id);
       }
       timersRef.current = [];
+    };
+
+    const getStage = () => document.getElementById("puffytrip-stage");
+
+    const resetStage = () => {
+      const stage = getStage();
+      if (!stage) return;
+      stage.style.transition = "";
+      stage.style.transform = "";
+      stage.style.opacity = "";
+      stage.style.willChange = "";
     };
 
     const handler = (ev: Event) => {
@@ -155,158 +171,245 @@ export default function FloralPortalTransition() {
       clearTimers();
 
       setMode(detail.mode);
-      setPhase("entering");
+      stagePhaseRef.current = "warping";
+      setPhase("warping");
       playFloralPortalSound(detail.mode);
 
-      // At peak of the swirling floral vortex, perform navigation / signOut
-      const navTimer = window.setTimeout(async () => {
+      // 1. Zoom current page into the warp portal smoothly
+      const stage = getStage();
+      if (stage) {
+        stage.style.willChange = "transform, opacity";
+        stage.style.transition =
+          "transform 420ms cubic-bezier(0.55, 0.05, 0.85, 0.35), opacity 380ms ease-in";
+        window.requestAnimationFrame(() => {
+          stage.style.transform = "scale(1.16)";
+          stage.style.opacity = "0.08";
+        });
+      }
+
+      // 2. Peak warp jump: swap route behind peak bloom, prepare new page zoomed-back
+      const jumpTimer = window.setTimeout(async () => {
+        stagePhaseRef.current = "jump";
+        const sJump = getStage();
+        if (sJump) {
+          sJump.style.transition = "none";
+          sJump.style.transform = "scale(0.84)";
+          sJump.style.opacity = "0";
+        }
+
         try {
           await detail.onNavigate?.();
         } finally {
-          // Then smoothly fade out ("แล้วค่อยๆ จาง")
-          const fadeTimer = window.setTimeout(() => {
-            setPhase("fading");
+          // 3. Give Next.js 160ms to mount the destination view, then warp-zoom INTO it
+          const revealTimer = window.setTimeout(() => {
+            stagePhaseRef.current = "revealing";
+            setPhase("revealing");
+
+            window.requestAnimationFrame(() => {
+              const sReveal = getStage();
+              if (sReveal) {
+                sReveal.style.willChange = "transform, opacity";
+                sReveal.style.transition =
+                  "transform 540ms cubic-bezier(0.16, 1, 0.3, 1), opacity 460ms ease-out";
+                sReveal.style.transform = "scale(1)";
+                sReveal.style.opacity = "1";
+              }
+            });
+
             const doneTimer = window.setTimeout(() => {
+              resetStage();
               setPhase("idle");
               activePortalRunning = false;
             }, 560);
             timersRef.current.push(doneTimer);
-          }, 160);
-          timersRef.current.push(fadeTimer);
+          }, 170);
+          timersRef.current.push(revealTimer);
         }
-      }, 540);
+      }, 430);
 
-      timersRef.current.push(navTimer);
+      timersRef.current.push(jumpTimer);
     };
 
     window.addEventListener(PORTAL_EVENT_NAME, handler);
     return () => {
       window.removeEventListener(PORTAL_EVENT_NAME, handler);
       clearTimers();
+      resetStage();
       activePortalRunning = false;
     };
   }, []);
 
-  if (phase === "idle") return null;
+  // 60/120fps Canvas Floral Warp Tunnel loop
+  useEffect(() => {
+    if (phase === "idle") return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
 
-  const isFading = phase === "fading";
+    const sprites = createFlowerSprites();
+    const coreGlow = createCoreGlowSprite();
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const particles: FlowerParticle[] = Array.from({ length: 88 }, (_, i) => ({
+      angle: (i * 2.39996) % (Math.PI * 2), // Golden-angle spiral distribution
+      baseRadius: 58 + (i % 7) * 34 + Math.random() * 22,
+      z: 0.25 + (i / 88) * 2.15,
+      speed: 0.95 + Math.random() * 0.75,
+      swirl: (mode === "enter" ? 1 : -1) * (1.8 + Math.random() * 1.4),
+      selfSpin: (Math.random() > 0.5 ? 1 : -1) * (2.2 + Math.random() * 2.6),
+      selfAngle: Math.random() * Math.PI * 2,
+      baseSize: 22 + Math.random() * 16,
+      spriteIdx: i % sprites.length,
+    }));
+
+    const streaks: WarpStreak[] = Array.from({ length: 30 }, (_, i) => ({
+      angle: (i / 30) * Math.PI * 2 + Math.random() * 0.15,
+      z: 0.2 + Math.random() * 2.0,
+      speed: 2.2 + Math.random() * 1.4,
+      len: 0.18 + Math.random() * 0.25,
+      color: STREAK_COLORS[i % STREAK_COLORS.length],
+      width: 1.5 + Math.random() * 2.2,
+    }));
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    const startTime = lastTime;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      const elapsed = (now - startTime) / 1000;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+
+      const st = stagePhaseRef.current;
+      const warpAccel =
+        st === "jump"
+          ? 3.1
+          : st === "revealing"
+            ? 2.6
+            : 1.15 + Math.min(1.6, elapsed * 3.2);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Soft pastel warp backdrop
+      const bgAlpha = st === "revealing" ? 0.55 : 0.78;
+      ctx.fillStyle = `rgba(255, 245, 250, ${bgAlpha})`;
+      ctx.fillRect(0, 0, w, h);
+
+      // Glowing portal tunnel center
+      const coreScale =
+        st === "jump" ? Math.max(w, h) * 0.88 : Math.min(w, h) * (0.45 + elapsed * 0.35);
+      ctx.drawImage(
+        coreGlow,
+        cx - coreScale * 0.5,
+        cy - coreScale * 0.5,
+        coreScale,
+        coreScale
+      );
+
+      // Radial pastel warp lines
+      for (const s of streaks) {
+        s.z -= dt * s.speed * warpAccel;
+        if (s.z <= 0.12) {
+          if (st === "revealing") continue;
+          s.z = 2.0 + Math.random() * 0.4;
+        }
+        const nearProj = 1 / s.z;
+        const farProj = 1 / (s.z + s.len * warpAccel);
+        const r1 = 220 * nearProj;
+        const r2 = 220 * farProj;
+        const cos = Math.cos(s.angle);
+        const sin = Math.sin(s.angle);
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = Math.min(5, s.width * nearProj * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(cx + cos * r2, cy + sin * r2);
+        ctx.lineTo(cx + cos * r1, cy + sin * r1);
+        ctx.stroke();
+      }
+
+      // 3D Swirling Floral Vortex Petals
+      for (const p of particles) {
+        p.z -= dt * p.speed * warpAccel;
+        if (p.z <= 0.14) {
+          if (st === "revealing") continue;
+          p.z = 2.15 + Math.random() * 0.35;
+        }
+        const invZ = 1 / p.z;
+        p.angle += dt * p.swirl * (0.65 + invZ * 0.45);
+        p.selfAngle += dt * p.selfSpin;
+
+        const r = p.baseRadius * invZ;
+        const px = cx + Math.cos(p.angle) * r;
+        const py = cy + Math.sin(p.angle) * r;
+        const size = p.baseSize * invZ;
+
+        if (px < -size || px > w + size || py < -size || py > h + size) {
+          continue;
+        }
+
+        const alpha =
+          p.z > 1.9
+            ? Math.max(0, (2.4 - p.z) * 2)
+            : p.z < 0.28
+              ? Math.max(0, (p.z - 0.14) * 7)
+              : 1;
+
+        if (alpha <= 0.02) continue;
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, alpha);
+        ctx.translate(px, py);
+        ctx.rotate(p.selfAngle);
+        const sprite = sprites[p.spriteIdx];
+        ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
+        ctx.restore();
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, [phase, mode]);
+
+  if (phase === "idle") return null;
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden transition-all duration-[560ms] ease-out ${
-        isFading
-          ? "opacity-0 scale-110 pointer-events-none"
-          : "opacity-100 scale-100 pointer-events-auto"
+      className={`fixed inset-0 z-[9999] overflow-hidden transition-opacity duration-[520ms] ease-out ${
+        phase === "revealing"
+          ? "opacity-0 pointer-events-none"
+          : "opacity-100 pointer-events-auto"
       }`}
-      style={{
-        background:
-          "radial-gradient(circle at center, rgba(255,249,240,0.97) 0%, rgba(255,214,232,0.92) 38%, rgba(237,226,255,0.88) 72%, rgba(214,238,255,0.82) 100%)",
-        backdropFilter: "blur(6px)",
-      }}
       aria-live="polite"
     >
-      {/* Glowing portal rings */}
-      <div className="relative w-0 h-0 flex items-center justify-center">
+      <canvas ref={canvasRef} className="block w-full h-full" />
+      <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
         <div
-          className="absolute w-32 h-32 rounded-full animate-portal-core"
-          style={{
-            background:
-              "radial-gradient(circle, #FFFFFF 0%, #FFF3B0 45%, #FFD6E8 78%, transparent 100%)",
-            boxShadow:
-              "0 0 60px 24px rgba(255, 182, 213, 0.65), 0 0 110px 44px rgba(186, 230, 253, 0.55)",
-          }}
-        />
-
-        {/* Swirling Portal Ring Guides */}
-        <div
-          className="absolute w-44 h-44 rounded-full border-4 border-dashed border-[#FF8FAB]/60 animate-portal-spin"
-          style={{ animationDuration: "1.4s" }}
-        />
-        <div
-          className="absolute w-80 h-80 rounded-full border-4 border-dotted border-[#B185DB]/55 animate-portal-spin-reverse"
-          style={{ animationDuration: "2.1s" }}
-        />
-        <div
-          className="absolute w-[32rem] h-[32rem] rounded-full border-[5px] border-dashed border-[#FFD166]/60 animate-portal-spin"
-          style={{ animationDuration: "2.8s" }}
-        />
-
-        {/* Inner Floral Vortex Arm */}
-        <div className="absolute animate-portal-spin" style={{ animationDuration: "1.35s" }}>
-          {PETAL_NODES.filter((n) => n.ring === "inner").map((node) => {
-            const rad = (node.angleDeg * Math.PI) / 180;
-            const x = Math.cos(rad) * node.radiusPx;
-            const y = Math.sin(rad) * node.radiusPx;
-            return (
-              <div
-                key={node.id}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
-                style={{ left: `${x}px`, top: `${y}px` }}
-              >
-                <CuteBlossom
-                  size={node.sizePx}
-                  petalColor={node.petalColor}
-                  centerColor={node.centerColor}
-                  rotation={node.rotationDeg}
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Middle Floral Vortex Arm */}
-        <div
-          className="absolute animate-portal-spin-reverse"
-          style={{ animationDuration: "1.85s" }}
+          className={`px-5 py-2 rounded-full bg-white/90 border-2 border-[#FF8FAB] shadow-md transition-transform duration-300 ${
+            phase === "revealing" ? "scale-125 opacity-0" : "scale-100 opacity-100"
+          }`}
         >
-          {PETAL_NODES.filter((n) => n.ring === "mid").map((node) => {
-            const rad = (node.angleDeg * Math.PI) / 180;
-            const x = Math.cos(rad) * node.radiusPx;
-            const y = Math.sin(rad) * node.radiusPx;
-            return (
-              <div
-                key={node.id}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
-                style={{ left: `${x}px`, top: `${y}px` }}
-              >
-                <CuteBlossom
-                  size={node.sizePx}
-                  petalColor={node.petalColor}
-                  centerColor={node.centerColor}
-                  rotation={node.rotationDeg}
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Outer Floral Vortex Arm */}
-        <div className="absolute animate-portal-spin" style={{ animationDuration: "2.4s" }}>
-          {PETAL_NODES.filter((n) => n.ring === "outer").map((node) => {
-            const rad = (node.angleDeg * Math.PI) / 180;
-            const x = Math.cos(rad) * node.radiusPx;
-            const y = Math.sin(rad) * node.radiusPx;
-            return (
-              <div
-                key={node.id}
-                className="absolute -translate-x-1/2 -translate-y-1/2"
-                style={{ left: `${x}px`, top: `${y}px` }}
-              >
-                <CuteBlossom
-                  size={node.sizePx}
-                  petalColor={node.petalColor}
-                  centerColor={node.centerColor}
-                  rotation={node.rotationDeg}
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Center cute portal badge */}
-        <div className="relative z-10 px-5 py-2.5 rounded-full bg-white/90 border-2 border-[#FF8FAB] shadow-lg text-center whitespace-nowrap">
-          <span className="text-sm sm:text-base font-extrabold text-[#6B2150]">
-            {mode === "enter" ? "🌸 กำลังเปิดประตูมิติ PuffyTrip..." : "🌸 กำลังเดินทางออกจากระบบ..."}
+          <span className="text-sm sm:text-base font-extrabold text-[#6B2150] whitespace-nowrap">
+            {mode === "enter" ? "🌸 กำลังวาปเข้าสู่ PuffyTrip..." : "🌸 กำลังวาปออกจากระบบ..."}
           </span>
         </div>
       </div>
