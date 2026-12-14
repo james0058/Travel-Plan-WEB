@@ -138,23 +138,23 @@ export function useTripAppStore() {
         setGoogleUser(savedUser);
       }
 
-      const savedClientId =
-        window.localStorage.getItem(CLIENT_ID_KEY) ||
-        process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-        "";
-      if (savedClientId) {
-        setGoogleClientIdState(savedClientId);
-      } else {
-        fetch("/api/auth/config")
-          .then((r) => r.json())
-          .then((d: { clientId?: string }) => {
-            if (!cancelled && d?.clientId) {
-              setGoogleClientIdState(d.clientId);
-              window.localStorage.setItem(CLIENT_ID_KEY, d.clientId);
-            }
-          })
-          .catch(() => {});
+      const envClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+      const cachedClientId = window.localStorage.getItem(CLIENT_ID_KEY) || "";
+      if (envClientId) {
+        setGoogleClientIdState(envClientId);
+        window.localStorage.setItem(CLIENT_ID_KEY, envClientId);
+      } else if (cachedClientId) {
+        setGoogleClientIdState(cachedClientId);
       }
+      fetch("/api/auth/config")
+        .then((r) => r.json())
+        .then((d: { clientId?: string }) => {
+          if (!cancelled && d?.clientId) {
+            setGoogleClientIdState(d.clientId);
+            window.localStorage.setItem(CLIENT_ID_KEY, d.clientId);
+          }
+        })
+        .catch(() => {});
 
       // Sync with Cloudflare D1 / Server State
       try {
