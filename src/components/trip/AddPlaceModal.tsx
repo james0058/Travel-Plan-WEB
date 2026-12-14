@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Loader2, MapPin, Sparkles, X } from "lucide-react";
+import { ImagePlus, Loader2, MapPin, Palette, Smile, Sparkles, X } from "lucide-react";
 import { CATEGORY_LIST } from "@/lib/constants/categories";
 import {
   JP_DISTRICTS,
@@ -9,6 +9,7 @@ import {
   TH_DISTRICTS,
   TH_PROVINCES,
 } from "@/lib/maps/catalog-helpers";
+import { cartoonizeAndUploadIcon } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import type { Place, PlaceCategory, ResolvedMapLocation, Trip } from "@/types/trip";
 
@@ -19,6 +20,12 @@ interface AddPlaceModalProps {
   onClose: () => void;
   onSave: (data: Omit<Place, "id" | "addedBy" | "voterIds" | "createdAt">) => void;
 }
+
+const CUSTOM_ICON_EMOJIS = [
+  "🧁", "☕", "🧋", "🍰", "🥐", "🍜", "🍕", "🍹",
+  "🏕️", "🏔️", "🏖️", "🌊", "🌸", "⛩️", "📸", "🛍️",
+  "🎡", "🐾", "🚲", "🏨",
+];
 
 export default function AddPlaceModal({
   trip,
@@ -61,6 +68,13 @@ export default function AddPlaceModal({
   const [attachmentUrl, setAttachmentUrl] = useState(
     initialPlace?.attachmentUrls?.[0] || ""
   );
+  const [iconUrl, setIconUrl] = useState(initialPlace?.iconUrl || "");
+  const [customEmoji, setCustomEmoji] = useState(initialPlace?.customEmoji || "");
+  const [lastPhotoDataUrl, setLastPhotoDataUrl] = useState("");
+  const [iconLoading, setIconLoading] = useState(false);
+  const [iconError, setIconError] = useState("");
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const iconFileRef = useRef<HTMLInputElement | null>(null);
 
   const districtOptions = useMemo(() => {
     if (countryCode === "TH") {
@@ -120,6 +134,27 @@ export default function AddPlaceModal({
       setResolveSuccess(
         `พบพิกัด ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} → ${data.provinceName || data.countryName}${data.districtName ? ` (${data.districtName})` : ""}`
       );
+
+      if (data.suggestedPhotoDataUrl) {
+        setLastPhotoDataUrl(data.suggestedPhotoDataUrl);
+        if (!customEmoji) {
+          setIconLoading(true);
+          setIconError("");
+          try {
+            const uploadedIcon = await cartoonizeAndUploadIcon(
+              data.suggestedPhotoDataUrl,
+              data.suggestedName || name || "map"
+            );
+            setIconUrl(uploadedIcon);
+          } catch (iconErr) {
+            setIconError(
+              iconErr instanceof Error ? iconErr.message : "วาดไอคอนไม่สำเร็จ"
+            );
+          } finally {
+            setIconLoading(false);
+          }
+        }
+      }
     } catch {
       setResolveError("เชื่อมต่อระบบแปลงพิกัดไม่สำเร็จ ลองกรอกข้อมูลด้านล่างเองได้ครับ");
     } finally {
@@ -199,9 +234,32 @@ export default function AddPlaceModal({
       endTime: dayNumber === "wishlist" ? undefined : endTime,
       description: description.trim(),
       attachmentUrls: attachmentUrl.trim() ? [attachmentUrl.trim()] : [],
+      iconUrl: iconUrl || undefined,
+      customEmoji: customEmoji || undefined,
     });
     onClose();
   };
+
+  const handleUploadCustomIcon = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIconError("");
+    setIconLoading(true);
+    try {
+      const uploaded = await cartoonizeAndUploadIcon(file, name || "custom");
+      setIconUrl(uploaded);
+      setCustomEmoji("");
+      setShowEmojiPicker(false);
+    } catch (err) {
+      setIconError(err instanceof Error ? err.message : "อัปโหลดไอคอนไม่สำเร็จ");
+    } finally {
+      setIconLoading(false);
+    }
+  };
+
+  const activeCategoryMeta =
+    CATEGORY_LIST.find((c) => c.id === category) || CATEGORY_LIST[0];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/50 p-3 sm:p-4 overflow-y-auto overscroll-contain">
@@ -308,6 +366,138 @@ export default function AddPlaceModal({
                 );
               })}
             </div>
+          </div>
+
+          {/* 4. Cartoon Place Icon (Auto-drawn from Google Maps photo or customizable) */}
+          <div className="p-3 rounded-2xl bg-[#FFFDF9] border-2 border-[#F0D9E8] space-y-2.5">
+            <input
+              ref={iconFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleUploadCustomIcon}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-[#5C4B66]">
+                4. ไอคอนสถานที่ (วาดการ์ตูนจากรูป Map หรือเปลี่ยนเอง)
+              </label>
+              {(iconUrl || customEmoji) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIconUrl("");
+                    setCustomEmoji("");
+                    setIconError("");
+                  }}
+                  className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  รีเซ็ต
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                style={{
+                  backgroundColor: activeCategoryMeta.bgHex,
+                  borderColor: activeCategoryMeta.borderHex,
+                }}
+                className="w-14 h-14 rounded-2xl border-2 flex items-center justify-center overflow-hidden shrink-0 shadow-xs"
+              >
+                {iconLoading ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-[#FF5D8F]" />
+                ) : iconUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={iconUrl}
+                    alt="Place cartoon icon"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-2xl">
+                    {customEmoji || activeCategoryMeta.emoji}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 flex-1">
+                {lastPhotoDataUrl && (
+                  <button
+                    type="button"
+                    disabled={iconLoading}
+                    onClick={async () => {
+                      setIconLoading(true);
+                      setIconError("");
+                      try {
+                        const uploaded = await cartoonizeAndUploadIcon(
+                          lastPhotoDataUrl,
+                          name || "map"
+                        );
+                        setIconUrl(uploaded);
+                        setCustomEmoji("");
+                      } catch (err) {
+                        setIconError(
+                          err instanceof Error ? err.message : "วาดการ์ตูนไม่สำเร็จ"
+                        );
+                      } finally {
+                        setIconLoading(false);
+                      }
+                    }}
+                    className="cartoon-btn px-2.5 py-1.5 rounded-xl bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <Palette className="w-3.5 h-3.5" />
+                    วาดการ์ตูนจาก Map
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowEmojiPicker((v) => !v)}
+                  className="cartoon-btn px-2.5 py-1.5 rounded-xl bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Smile className="w-3.5 h-3.5" />
+                  เลือก Emoji
+                </button>
+
+                <button
+                  type="button"
+                  disabled={iconLoading}
+                  onClick={() => iconFileRef.current?.click()}
+                  className="cartoon-btn px-2.5 py-1.5 rounded-xl bg-[#D6EEFF] text-[#075985] border-2 border-[#7CC6FE] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  อัปโหลดไอคอนเอง
+                </button>
+              </div>
+            </div>
+
+            {showEmojiPicker && (
+              <div className="grid grid-cols-10 gap-1 pt-1">
+                {CUSTOM_ICON_EMOJIS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    onClick={() => {
+                      setCustomEmoji(em);
+                      setIconUrl("");
+                      setShowEmojiPicker(false);
+                    }}
+                    className={`h-8 rounded-lg text-base flex items-center justify-center cursor-pointer border ${
+                      customEmoji === em
+                        ? "bg-[#FFE3EC] border-[#FF8FAB]"
+                        : "bg-white border-[#F0E2EC] hover:bg-[#FFF5FA]"
+                    }`}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {iconError && (
+              <p className="text-[11px] font-bold text-[#D6336C]">{iconError}</p>
+            )}
           </div>
 
           {/* Country / Province / District Mapping */}

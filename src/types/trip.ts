@@ -102,6 +102,8 @@ export interface Place {
   endTime?: string; // HH:mm
   description?: string;
   attachmentUrls?: string[];
+  iconUrl?: string;
+  customEmoji?: string;
   addedBy: UserProfile;
   voterIds: string[];
   createdAt: string;
@@ -140,4 +142,5 @@ export interface ResolvedMapLocation {
   districtId?: string;
   districtName?: string;
   resolvedUrl?: string;
+  suggestedPhotoDataUrl?: string;
 }

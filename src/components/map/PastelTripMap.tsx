@@ -12,6 +12,7 @@ import {
   UNVISITED_MAP_FILL,
   UNVISITED_MAP_STROKE,
 } from "@/lib/constants/categories";
+import { safeDecodeText } from "@/lib/utils/decode-text";
 import type { Place } from "@/types/trip";
 
 interface PastelTripMapProps {
@@ -462,7 +463,9 @@ export default memo(function PastelTripMap({
                 if (!centroid || Number.isNaN(centroid[0]) || Number.isNaN(centroid[1])) {
                   return null;
                 }
-                const topCategory = PLACE_CATEGORIES[matched[0].category];
+                const iconPlace = matched.find((p) => p.iconUrl) || matched[0];
+                const topCategory = PLACE_CATEGORIES[iconPlace.category];
+                const clipId = `prov-icon-${code}-${idx}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 
                 return (
                   <g
@@ -481,14 +484,33 @@ export default memo(function PastelTripMap({
                       stroke={topCategory.borderHex}
                       strokeWidth={2.5}
                     />
-                    <text
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      y={-1}
-                      fontSize="14"
-                    >
-                      {topCategory.emoji}
-                    </text>
+                    {iconPlace.iconUrl ? (
+                      <>
+                        <defs>
+                          <clipPath id={clipId}>
+                            <circle cx={0} cy={0} r={14} />
+                          </clipPath>
+                        </defs>
+                        <image
+                          href={iconPlace.iconUrl}
+                          x={-14}
+                          y={-14}
+                          width={28}
+                          height={28}
+                          clipPath={`url(#${clipId})`}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </>
+                    ) : (
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        y={-1}
+                        fontSize="14"
+                      >
+                        {iconPlace.customEmoji || topCategory.emoji}
+                      </text>
+                    )}
                     <g transform="translate(11, -12)">
                       <circle r={8.5} fill="#FF5D8F" stroke="#FFFFFF" strokeWidth={1.5} />
                       <text
@@ -515,6 +537,8 @@ export default memo(function PastelTripMap({
                 // Gentle radial offset if multiple pins overlap closely
                 const offsetX = (i % 3) * 3 - 3;
                 const offsetY = Math.floor(i / 3) * 3 - 2;
+                const pinClipId = `pin-icon-${place.id}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+                const displayEmoji = place.customEmoji || cat.emoji;
 
                 return (
                   <g
@@ -523,7 +547,7 @@ export default memo(function PastelTripMap({
                     className="cursor-pointer"
                     onMouseEnter={() =>
                       setHoveredName(
-                        `${cat.emoji} ${place.name}${place.districtName ? ` • ${place.districtName}` : ""}`
+                        `${displayEmoji} ${safeDecodeText(place.name)}${place.districtName ? ` • ${place.districtName}` : ""}`
                       )
                     }
                     onMouseLeave={() => setHoveredName(null)}
@@ -545,15 +569,34 @@ export default memo(function PastelTripMap({
                       strokeWidth={2.5}
                     />
                     <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
-                    <text
-                      x={0}
-                      y={-17}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fontSize="12"
-                    >
-                      {cat.emoji}
-                    </text>
+                    {place.iconUrl ? (
+                      <>
+                        <defs>
+                          <clipPath id={pinClipId}>
+                            <circle cx={0} cy={-18} r={8.5} />
+                          </clipPath>
+                        </defs>
+                        <image
+                          href={place.iconUrl}
+                          x={-8.5}
+                          y={-26.5}
+                          width={17}
+                          height={17}
+                          clipPath={`url(#${pinClipId})`}
+                          preserveAspectRatio="xMidYMid slice"
+                        />
+                      </>
+                    ) : (
+                      <text
+                        x={0}
+                        y={-17}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize="12"
+                      >
+                        {displayEmoji}
+                      </text>
+                    )}
                   </g>
                 );
               })}

@@ -80,25 +80,63 @@ function extractLatLngFromString(input: string): {
   return null;
 }
 
-async function expandShortUrl(url: string): Promise<string> {
+function extractOgImageUrl(html: string): string {
+  const m = html.match(
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i
+  );
+  const raw = (m?.[1] || m?.[2] || "").replace(/&amp;/g, "&").trim();
+  if (!raw || raw.includes("default-user")) return "";
+  if (/googleusercontent\.com|ggpht\.com/i.test(raw)) {
+    return /=w\d+-h\d+[^=]*$/.test(raw)
+      ? raw.replace(/=w\d+-h\d+[^=]*$/, "=w256-h256-p-k-no")
+      : `${raw}=w256-h256-p-k-no`;
+  }
+  return raw;
+}
+
+async function fetchImageAsDataUrl(imageUrl: string): Promise<string | undefined> {
+  if (!imageUrl) return undefined;
+  try {
+    const res = await fetch(imageUrl, {
+      signal: AbortSignal.timeout(4500),
+      headers: { "User-Agent": "WhatsApp/2.23.20.0" },
+    });
+    if (!res.ok) return undefined;
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+    if (!contentType.startsWith("image/")) return undefined;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > 800_000) return undefined;
+    return `data:${contentType};base64,${buf.toString("base64")}`;
+  } catch {
+    return undefined;
+  }
+}
+
+async function expandMapUrlWithMeta(url: string): Promise<{
+  resolvedUrl: string;
+  ogImageUrl: string;
+}> {
   try {
     const res = await fetch(url, {
       method: "GET",
       redirect: "follow",
       signal: AbortSignal.timeout(6000),
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; PuffyTripBot/1.0; +https://puffytrip.app)",
+        "User-Agent": "WhatsApp/2.23.20.0",
       },
     });
-    if (res.url && res.url !== url) {
-      return unwrapGoogleRedirect(res.url);
-    }
     const html = await res.text();
+    const ogImageUrl = extractOgImageUrl(html);
+    if (res.url && res.url !== url) {
+      return { resolvedUrl: unwrapGoogleRedirect(res.url), ogImageUrl };
+    }
     const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
-    return unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url);
+    return {
+      resolvedUrl: unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url),
+      ogImageUrl,
+    };
   } catch {
-    return url;
+    return { resolvedUrl: url, ogImageUrl: "" };
   }
 }
 
@@ -114,8 +152,11 @@ export async function POST(req: Request) {
     }
 
     let resolvedUrl = rawInput;
-    if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(rawInput)) {
-      resolvedUrl = await expandShortUrl(rawInput);
+    let ogImageUrl = "";
+    if (/^https?:\/\/([^/]*\.)?(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|google\.com\/maps)/i.test(rawInput)) {
+      const expanded = await expandMapUrlWithMeta(rawInput);
+      resolvedUrl = expanded.resolvedUrl;
+      ogImageUrl = expanded.ogImageUrl;
     }
 
     const coords = extractLatLngFromString(resolvedUrl) ?? extractLatLngFromString(rawInput);
@@ -128,6 +169,10 @@ export async function POST(req: Request) {
         { status: 422 }
       );
     }
+
+    const suggestedPhotoDataUrl = ogImageUrl
+      ? await fetchImageAsDataUrl(ogImageUrl)
+      : undefined;
 
     const { lat, lng } = coords;
     let countryCode = "OTHER";
@@ -283,6 +328,7 @@ export async function POST(req: Request) {
       districtId,
       districtName,
       resolvedUrl,
+      suggestedPhotoDataUrl,
     });
   } catch {
     return NextResponse.json(

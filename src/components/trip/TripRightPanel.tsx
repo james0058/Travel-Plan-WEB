@@ -158,9 +158,18 @@ export default function TripRightPanel({
           <div className="flex items-start gap-2.5 min-w-0">
             <div
               style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
-              className="w-10 h-10 rounded-2xl border-2 flex items-center justify-center text-xl shrink-0"
+              className="w-10 h-10 rounded-2xl border-2 flex items-center justify-center text-xl shrink-0 overflow-hidden"
             >
-              {cat.emoji}
+              {place.iconUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={place.iconUrl}
+                  alt={safeDecodeText(place.name)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                place.customEmoji || cat.emoji
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">

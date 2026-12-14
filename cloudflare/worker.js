@@ -203,19 +203,65 @@ function extractLatLngFromString(input) {
   return null;
 }
 
-async function expandShortUrl(url) {
+function uint8ArrayToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function extractOgImageUrl(html) {
+  const m = html.match(
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i
+  );
+  const raw = String(m?.[1] || m?.[2] || "").replace(/&amp;/g, "&").trim();
+  if (!raw || raw.includes("default-user")) return "";
+  if (/googleusercontent\.com|ggpht\.com/i.test(raw)) {
+    return /=w\d+-h\d+[^=]*$/.test(raw)
+      ? raw.replace(/=w\d+-h\d+[^=]*$/, "=w256-h256-p-k-no")
+      : `${raw}=w256-h256-p-k-no`;
+  }
+  return raw;
+}
+
+async function fetchImageAsDataUrl(imageUrl) {
+  if (!imageUrl) return undefined;
+  try {
+    const res = await fetch(imageUrl, {
+      headers: { "User-Agent": "WhatsApp/2.23.20.0" },
+    });
+    if (!res.ok) return undefined;
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+    if (!contentType.startsWith("image/")) return undefined;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength === 0 || bytes.byteLength > 800000) return undefined;
+    return `data:${contentType};base64,${uint8ArrayToBase64(bytes)}`;
+  } catch {
+    return undefined;
+  }
+}
+
+async function expandMapUrlWithMeta(url) {
   try {
     const res = await fetch(url, {
       method: "GET",
       redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; PuffyTripBot/1.0)" },
+      headers: { "User-Agent": "WhatsApp/2.23.20.0" },
     });
-    if (res.url && res.url !== url) return unwrapGoogleRedirect(res.url);
     const html = await res.text();
+    const ogImageUrl = extractOgImageUrl(html);
+    if (res.url && res.url !== url) {
+      return { resolvedUrl: unwrapGoogleRedirect(res.url), ogImageUrl };
+    }
     const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
-    return unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url);
+    return {
+      resolvedUrl: unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url),
+      ogImageUrl,
+    };
   } catch {
-    return url;
+    return { resolvedUrl: url, ogImageUrl: "" };
   }
 }
 
@@ -227,8 +273,11 @@ async function handleResolveMapLink(request, env) {
   }
 
   let resolvedUrl = rawInput;
-  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(rawInput)) {
-    resolvedUrl = await expandShortUrl(rawInput);
+  let ogImageUrl = "";
+  if (/^https?:\/\/([^/]*\.)?(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|google\.com\/maps)/i.test(rawInput)) {
+    const expanded = await expandMapUrlWithMeta(rawInput);
+    resolvedUrl = expanded.resolvedUrl;
+    ogImageUrl = expanded.ogImageUrl;
   }
 
   const coords = extractLatLngFromString(resolvedUrl) || extractLatLngFromString(rawInput);
@@ -238,6 +287,8 @@ async function handleResolveMapLink(request, env) {
       422
     );
   }
+
+  const suggestedPhotoDataUrl = ogImageUrl ? await fetchImageAsDataUrl(ogImageUrl) : undefined;
 
   const { thCatalog, jpCatalog } = await getCatalogs(env);
   const { lat, lng } = coords;
@@ -378,6 +429,7 @@ async function handleResolveMapLink(request, env) {
     districtId,
     districtName,
     resolvedUrl,
+    suggestedPhotoDataUrl,
   });
 }
 
@@ -539,7 +591,7 @@ async function mirrorStateTablesInD1(db, state) {
       stmts.push(
         db
           .prepare(
-            "INSERT INTO places (id, trip_id, name, category, maps_url, lat, lng, country_code, country_name, province_id, province_name, district_id, district_name, day_number, start_time, end_time, description, added_by_id, voter_ids_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO places (id, trip_id, name, category, maps_url, lat, lng, country_code, country_name, province_id, province_name, district_id, district_name, day_number, start_time, end_time, description, icon_url, custom_emoji, added_by_id, voter_ids_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           )
           .bind(
             String(p.id || ""),
@@ -559,6 +611,8 @@ async function mirrorStateTablesInD1(db, state) {
             p.startTime ? String(p.startTime) : null,
             p.endTime ? String(p.endTime) : null,
             p.description ? String(p.description) : "",
+            p.iconUrl ? String(p.iconUrl) : "",
+            p.customEmoji ? String(p.customEmoji) : "",
             String(p.addedBy?.id || ""),
             JSON.stringify(p.voterIds || []),
             String(p.createdAt || "")

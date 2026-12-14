@@ -110,6 +110,8 @@ CREATE TABLE IF NOT EXISTS places (
   start_time TEXT,
   end_time TEXT,
   description TEXT DEFAULT '',
+  icon_url TEXT DEFAULT '',
+  custom_emoji TEXT DEFAULT '',
   added_by_id TEXT NOT NULL,
   voter_ids_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT NOT NULL
