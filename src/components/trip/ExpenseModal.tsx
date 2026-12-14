@@ -475,6 +475,7 @@ export function ExpenseModal({
                   >
                     <button
                       type="button"
+                      data-ui-sound={included ? "tick-off" : "tick-on"}
                       onClick={() => toggleParticipant(m.userId)}
                       className="flex items-center gap-2 text-left cursor-pointer"
                     >
@@ -530,6 +531,7 @@ export function ExpenseModal({
                         ) : (
                           <button
                             type="button"
+                            data-ui-sound={isSettled ? "tick-off" : "tick-on"}
                             onClick={() => toggleSettledPreset(m.userId)}
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer transition ${
                               isSettled

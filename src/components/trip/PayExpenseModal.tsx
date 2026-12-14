@@ -273,6 +273,7 @@ export function PayExpenseModal({
         {canToggleFocus && (
           <button
             type="button"
+            data-ui-sound={focusSettled ? "tick-off" : "tick-on"}
             onClick={() => {
               onToggleSettled(expense.id, focusUserId);
             }}

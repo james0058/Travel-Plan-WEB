@@ -144,6 +144,11 @@ export function NotificationBell({
                 {browserPermission !== "denied" && (
                   <button
                     type="button"
+                    data-ui-sound={
+                      browserPermission === "granted" && browserAlertsEnabled
+                        ? "tick-off"
+                        : "tick-on"
+                    }
                     onClick={onToggleBrowserAlerts}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 flex items-center gap-1 cursor-pointer ${
                       browserPermission === "granted" && browserAlertsEnabled

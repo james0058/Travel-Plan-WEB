@@ -879,6 +879,7 @@ export default function TripRightPanel({
                           <button
                             key={uid}
                             type="button"
+                            data-ui-sound="tick-off"
                             disabled={!canToggle}
                             onClick={() => canToggle && onToggleExpenseSettled(exp.id, uid)}
                             title={canToggle ? "กดเพื่อเปลี่ยนกลับเป็นค้างจ่าย" : undefined}
@@ -903,6 +904,7 @@ export default function TripRightPanel({
                           {canToggle && (
                             <button
                               type="button"
+                              data-ui-sound="tick-on"
                               onClick={() => onToggleExpenseSettled(exp.id, uid)}
                               className="px-2 py-0.5 rounded-full bg-[#B8F2E6] border border-[#10B981] text-[#065F46] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
                             >
@@ -996,6 +998,7 @@ export default function TripRightPanel({
               >
                 <button
                   type="button"
+                  data-ui-sound={item.isChecked ? "tick-off" : "tick-on"}
                   onClick={() => isMember && onTogglePacking(item.id)}
                   className="flex items-center gap-2.5 text-left flex-1 cursor-pointer"
                 >

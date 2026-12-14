@@ -143,6 +143,7 @@ export default function TopNavbar({
                       <button
                         key={t.id}
                         type="button"
+                        data-ui-sound="dropdown-item"
                         onClick={() => {
                           onSelectTrip(t.id);
                           setDropdownOpen(false);

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Fredoka, Mali } from "next/font/google";
 import FloralPortalTransition from "@/components/auth/FloralPortalTransition";
 import { BrownBearIcon } from "@/components/cartoon/Mascots";
+import GlobalUiSoundEffects from "@/components/ui/GlobalUiSoundEffects";
 import "./globals.css";
 
 const fredoka = Fredoka({
@@ -46,6 +47,7 @@ export default function RootLayout({
   return (
     <html lang="th" className={`${fredoka.variable} ${mali.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#FFF9F0] text-[#4A3B52] selection:bg-[#FFD6E8] selection:text-[#6B2150]">
+        <GlobalUiSoundEffects />
         <FloralPortalTransition />
         <div id="puffytrip-stage" className="flex-1">
           {children}

@@ -48,6 +48,7 @@ export default function BrownDoorLogoutButton({
   return (
     <button
       type="button"
+      data-ui-sound="door"
       onClick={handleClick}
       onMouseEnter={openDoorWithSound}
       onMouseLeave={closeDoor}

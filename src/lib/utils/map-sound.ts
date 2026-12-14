@@ -280,3 +280,144 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
     }
   });
 }
+
+let lastUiSoundAt = 0;
+
+/**
+ * Plays a cute wooden latch pop + soft pastel sparkle chime when pressing buttons/functions.
+ */
+export function playUiPressSound(): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+
+      // 1. Soft wooden latch tap (same warm family as the brown door)
+      const tapOsc = ctx.createOscillator();
+      const tapGain = ctx.createGain();
+      tapOsc.type = "triangle";
+      tapOsc.frequency.setValueAtTime(320, t);
+      tapOsc.frequency.exponentialRampToValueAtTime(135, t + 0.045);
+      tapGain.gain.setValueAtTime(0.11, t);
+      tapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      tapOsc.connect(tapGain);
+      tapGain.connect(ctx.destination);
+      tapOsc.start(t);
+      tapOsc.stop(t + 0.055);
+
+      // 2. Cute pastel sparkle note
+      const bellOsc = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bellOsc.type = "sine";
+      bellOsc.frequency.setValueAtTime(784, t + 0.02);
+      bellOsc.frequency.exponentialRampToValueAtTime(1046.5, t + 0.13);
+      bellGain.gain.setValueAtTime(0.001, t + 0.02);
+      bellGain.gain.linearRampToValueAtTime(0.065, t + 0.045);
+      bellGain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      bellOsc.connect(bellGain);
+      bellGain.connect(ctx.destination);
+      bellOsc.start(t + 0.02);
+      bellOsc.stop(t + 0.17);
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
+
+/**
+ * Plays a crisp cute wooden double-clack ("แต๊กๆ") for dropdown buttons and options.
+ */
+export function playDropdownTapSound(kind: "open" | "pick" = "open"): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+      const clicks = kind === "open" ? [740, 960] : [640, 1080];
+
+      clicks.forEach((startFreq, idx) => {
+        const start = t + idx * 0.052;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(startFreq, start);
+        osc.frequency.exponentialRampToValueAtTime(startFreq * 0.38, start + 0.032);
+
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(1150, start);
+        filter.Q.value = 2.1;
+
+        gain.gain.setValueAtTime(0.15, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.038);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.042);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
+
+/**
+ * Plays a distinct bubbly tick/check sound ("ติ๊ง-ปิ๊ง!" when checking ON, soft pop when OFF).
+ */
+export function playTickCheckSound(checked = true): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+      if (checked) {
+        const notes = [
+          { freq: 659.25, offset: 0, dur: 0.07, peak: 0.08 },
+          { freq: 1174.66, offset: 0.052, dur: 0.14, peak: 0.095 },
+        ];
+        notes.forEach((n) => {
+          const start = t + n.offset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(n.freq, start);
+          if (n.offset > 0) {
+            osc.frequency.exponentialRampToValueAtTime(1567.98, start + 0.09);
+          }
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(n.peak, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + n.dur + 0.01);
+        });
+      } else {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, t);
+        osc.frequency.exponentialRampToValueAtTime(360, t + 0.085);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.085, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.11);
+      }
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
