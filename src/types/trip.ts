@@ -18,6 +18,26 @@ export interface UserProfile {
   avatarUrl: string;
 }
 
+export type AccountRole = "admin" | "user";
+export type AccountStatus = "active" | "suspended";
+
+export interface RegisteredUser extends UserProfile {
+  role: AccountRole;
+  status: AccountStatus;
+  firstSeenAt: string;
+  lastLoginAt: string;
+  loginCount: number;
+}
+
+export interface ActivityLog {
+  id: string;
+  action: "login" | "create_trip" | "add_place" | "join_request" | "approve_member" | "account_status" | "delete_trip";
+  actorEmail: string;
+  actorName: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface Trip {
   id: string;
   title: string;

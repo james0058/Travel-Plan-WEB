@@ -357,31 +357,65 @@ async function handleResolveMapLink(request, env) {
 async function mirrorStateTablesInD1(db, state) {
   const stmts = [];
   const seenUsers = new Map();
+  const nowIso = new Date().toISOString();
 
   if (Array.isArray(state.members)) {
     for (const m of state.members) {
-      if (m?.profile?.id) seenUsers.set(m.profile.id, m.profile);
+      if (m?.profile?.id) {
+        seenUsers.set(m.profile.id, {
+          ...m.profile,
+          role: m.profile.email?.toLowerCase() === "kingofgun0058@gmail.com" ? "admin" : "user",
+          status: "active",
+          firstSeenAt: m.joinedAt || nowIso,
+          lastLoginAt: m.joinedAt || nowIso,
+          loginCount: 1,
+        });
+      }
     }
   }
   if (Array.isArray(state.requests)) {
     for (const r of state.requests) {
-      if (r?.profile?.id) seenUsers.set(r.profile.id, r.profile);
+      if (r?.profile?.id && !seenUsers.has(r.profile.id)) {
+        seenUsers.set(r.profile.id, {
+          ...r.profile,
+          role: r.profile.email?.toLowerCase() === "kingofgun0058@gmail.com" ? "admin" : "user",
+          status: "active",
+          firstSeenAt: r.createdAt || nowIso,
+          lastLoginAt: r.createdAt || nowIso,
+          loginCount: 1,
+        });
+      }
+    }
+  }
+  if (Array.isArray(state.users)) {
+    for (const u of state.users) {
+      if (u?.id) {
+        seenUsers.set(u.id, u);
+      }
     }
   }
 
   if (seenUsers.size > 0) {
-    const nowIso = new Date().toISOString();
     for (const u of seenUsers.values()) {
+      const email = String(u.email || "");
+      const role = String(
+        u.role || (email.toLowerCase() === "kingofgun0058@gmail.com" ? "admin" : "user")
+      );
       stmts.push(
         db
           .prepare(
-            "INSERT OR REPLACE INTO users (id, email, display_name, avatar_url, updated_at) VALUES (?, ?, ?, ?, ?)"
+            "INSERT OR REPLACE INTO users (id, email, display_name, avatar_url, role, status, first_seen_at, last_login_at, login_count, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           )
           .bind(
             String(u.id || ""),
-            String(u.email || ""),
+            email,
             String(u.displayName || ""),
             String(u.avatarUrl || ""),
+            role,
+            String(u.status || "active"),
+            String(u.firstSeenAt || nowIso),
+            String(u.lastLoginAt || nowIso),
+            Number(u.loginCount || 1),
             nowIso
           )
       );
@@ -544,6 +578,26 @@ async function mirrorStateTablesInD1(db, state) {
             pk.isChecked ? 1 : 0,
             pk.assignedTo ? String(pk.assignedTo) : null,
             String(pk.createdBy || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.activityLogs)) {
+    stmts.push(db.prepare("DELETE FROM activity_logs"));
+    for (const log of state.activityLogs.slice(0, 200)) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO activity_logs (id, action, actor_email, actor_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(log.id || ""),
+            String(log.action || "login"),
+            String(log.actorEmail || ""),
+            String(log.actorName || ""),
+            String(log.detail || ""),
+            String(log.createdAt || "")
           )
       );
     }

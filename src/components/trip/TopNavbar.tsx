@@ -2,13 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
-import { History, LogOut, Plus } from "lucide-react";
+import { History, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { isTripActiveOrRecent } from "@/lib/utils/trip-dates";
 import type { Trip, UserProfile } from "@/types/trip";
 
 interface TopNavbarProps {
   currentUser: UserProfile;
+  isAdmin?: boolean;
   trips: Trip[];
   todayUtcMs: number | null;
   activeTripId: string;
@@ -19,6 +20,7 @@ interface TopNavbarProps {
 
 export default function TopNavbar({
   currentUser,
+  isAdmin = false,
   trips,
   todayUtcMs,
   activeTripId,
@@ -77,8 +79,18 @@ export default function TopNavbar({
           </button>
         </div>
 
-        {/* Profile & Logout */}
+        {/* Profile, Admin & Logout */}
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Admin</span>
+            </Link>
+          )}
+
           <Link
             href="/profile"
             className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"

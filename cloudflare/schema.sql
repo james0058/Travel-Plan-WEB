@@ -35,7 +35,21 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL,
   display_name TEXT NOT NULL,
   avatar_url TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'user',
+  status TEXT NOT NULL DEFAULT 'active',
+  first_seen_at TEXT NOT NULL DEFAULT '',
+  last_login_at TEXT NOT NULL DEFAULT '',
+  login_count INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id TEXT PRIMARY KEY,
+  action TEXT NOT NULL,
+  actor_email TEXT NOT NULL,
+  actor_name TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS trips (
@@ -127,3 +141,4 @@ CREATE INDEX IF NOT EXISTS idx_members_trip_id ON trip_members (trip_id);
 CREATE INDEX IF NOT EXISTS idx_requests_trip_id ON trip_requests (trip_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_trip_id ON trip_expenses (trip_id);
 CREATE INDEX IF NOT EXISTS idx_packing_trip_id ON packing_items (trip_id);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs (created_at);

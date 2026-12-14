@@ -1,6 +1,8 @@
 import type {
+  ActivityLog,
   PackingItem,
   Place,
+  RegisteredUser,
   Trip,
   TripExpense,
   TripInvite,
@@ -9,6 +11,7 @@ import type {
 } from "@/types/trip";
 
 export interface SharedTripDatabase {
+  users: RegisteredUser[];
   trips: Trip[];
   members: TripMember[];
   requests: TripRequest[];
@@ -16,10 +19,12 @@ export interface SharedTripDatabase {
   places: Place[];
   expenses: TripExpense[];
   packingItems: PackingItem[];
+  activityLogs: ActivityLog[];
 }
 
 export function createEmptyTripDb(): SharedTripDatabase {
   return {
+    users: [],
     trips: [],
     members: [],
     requests: [],
@@ -27,5 +32,6 @@ export function createEmptyTripDb(): SharedTripDatabase {
     places: [],
     expenses: [],
     packingItems: [],
+    activityLogs: [],
   };
 }

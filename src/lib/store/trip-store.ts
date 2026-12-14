@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEmptyTripDb, type SharedTripDatabase } from "./seed-demo";
 import type {
+  AccountStatus,
+  ActivityLog,
   PackingItem,
   Place,
+  RegisteredUser,
   Trip,
   TripExpense,
   TripInvite,
@@ -16,6 +19,14 @@ import type {
 const STORAGE_KEY = "puffytrip_db_v2";
 const AUTH_USER_KEY = "puffytrip_auth_user_v1";
 const CLIENT_ID_KEY = "puffytrip_google_client_id";
+
+export const ADMIN_EMAILS = ["kingofgun0058@gmail.com"];
+
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  return ADMIN_EMAILS.some((e) => e.toLowerCase() === clean);
+}
 
 declare global {
   interface Window {
@@ -40,21 +51,28 @@ declare global {
   }
 }
 
+function normalizeDb(parsed?: Partial<SharedTripDatabase> | null): SharedTripDatabase {
+  const base = createEmptyTripDb();
+  if (!parsed) return base;
+  return {
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    trips: Array.isArray(parsed.trips) ? parsed.trips : [],
+    members: Array.isArray(parsed.members) ? parsed.members : [],
+    requests: Array.isArray(parsed.requests) ? parsed.requests : [],
+    invites: Array.isArray(parsed.invites) ? parsed.invites : [],
+    places: Array.isArray(parsed.places) ? parsed.places : [],
+    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+    packingItems: Array.isArray(parsed.packingItems) ? parsed.packingItems : [],
+    activityLogs: Array.isArray(parsed.activityLogs) ? parsed.activityLogs : [],
+  };
+}
+
 function loadLocalDb(): SharedTripDatabase {
   if (typeof window === "undefined") return createEmptyTripDb();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createEmptyTripDb();
-    const parsed = JSON.parse(raw) as Partial<SharedTripDatabase>;
-    return {
-      trips: Array.isArray(parsed.trips) ? parsed.trips : [],
-      members: Array.isArray(parsed.members) ? parsed.members : [],
-      requests: Array.isArray(parsed.requests) ? parsed.requests : [],
-      invites: Array.isArray(parsed.invites) ? parsed.invites : [],
-      places: Array.isArray(parsed.places) ? parsed.places : [],
-      expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-      packingItems: Array.isArray(parsed.packingItems) ? parsed.packingItems : [],
-    };
+    return normalizeDb(JSON.parse(raw) as Partial<SharedTripDatabase>);
   } catch {
     return createEmptyTripDb();
   }
@@ -75,6 +93,60 @@ function loadSavedAuthUser(): UserProfile | null {
   } catch {
     return null;
   }
+}
+
+function appendLog(
+  logs: ActivityLog[],
+  entry: Omit<ActivityLog, "id" | "createdAt">
+): ActivityLog[] {
+  const next: ActivityLog = {
+    ...entry,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+  };
+  return [next, ...logs].slice(0, 200);
+}
+
+function upsertUserRecord(
+  users: RegisteredUser[],
+  profile: UserProfile,
+  incrementLogin: boolean
+): RegisteredUser[] {
+  const nowIso = new Date().toISOString();
+  const emailLower = profile.email.toLowerCase();
+  const role = isAdminEmail(profile.email) ? "admin" : "user";
+  const idx = users.findIndex(
+    (u) => u.id === profile.id || u.email.toLowerCase() === emailLower
+  );
+
+  if (idx >= 0) {
+    const existing = users[idx];
+    const updated: RegisteredUser = {
+      ...existing,
+      ...profile,
+      role,
+      status: role === "admin" ? "active" : existing.status || "active",
+      lastLoginAt: incrementLogin ? nowIso : existing.lastLoginAt || nowIso,
+      loginCount: incrementLogin
+        ? (existing.loginCount || 1) + 1
+        : existing.loginCount || 1,
+    };
+    const copy = [...users];
+    copy[idx] = updated;
+    return copy;
+  }
+
+  return [
+    {
+      ...profile,
+      role,
+      status: "active",
+      firstSeenAt: nowIso,
+      lastLoginAt: nowIso,
+      loginCount: 1,
+    },
+    ...users,
+  ];
 }
 
 export function isUserTripMember(
@@ -161,6 +233,25 @@ export function useTripAppStore() {
     []
   );
 
+  const refreshRemoteState = useCallback(async () => {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        revision?: number;
+        state?: Partial<SharedTripDatabase> | null;
+      };
+      if (data.state && Array.isArray(data.state.trips)) {
+        revisionRef.current = data.revision || 0;
+        const next = normalizeDb(data.state);
+        saveLocalDb(next);
+        setDb(next);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(async () => {
@@ -202,23 +293,24 @@ export function useTripAppStore() {
             };
             if (data.state && Array.isArray(data.state.trips)) {
               revisionRef.current = data.revision || 0;
-              currentDb = {
-                trips: data.state.trips || [],
-                members: data.state.members || [],
-                requests: data.state.requests || [],
-                invites: data.state.invites || [],
-                places: data.state.places || [],
-                expenses: data.state.expenses || [],
-                packingItems: data.state.packingItems || [],
-              };
+              currentDb = normalizeDb(data.state);
             }
           }
         } catch {
           // Stay on local cache if offline
         }
+
+        const beforeUsersLen = currentDb.users.length;
+        const ensuredUsers = upsertUserRecord(currentDb.users, savedUser, false);
+        let mutated = ensuredUsers.length !== beforeUsersLen;
+        currentDb = { ...currentDb, users: ensuredUsers };
+
         const acceptedDb = acceptPendingEmailInvites(savedUser, currentDb);
         if (acceptedDb !== currentDb) {
           currentDb = acceptedDb;
+          mutated = true;
+        }
+        if (mutated) {
           void pushSharedState(currentDb);
         }
         saveLocalDb(currentDb);
@@ -245,15 +337,7 @@ export function useTripAppStore() {
           data.revision > revisionRef.current
         ) {
           revisionRef.current = data.revision;
-          const next: SharedTripDatabase = {
-            trips: data.state.trips || [],
-            members: data.state.members || [],
-            requests: data.state.requests || [],
-            invites: data.state.invites || [],
-            places: data.state.places || [],
-            expenses: data.state.expenses || [],
-            packingItems: data.state.packingItems || [],
-          };
+          const next = normalizeDb(data.state);
           saveLocalDb(next);
           setDb(next);
         }
@@ -348,7 +432,6 @@ export function useTripAppStore() {
                 );
                 document.cookie = `puffytrip_session=true; path=/; max-age=${60 * 60 * 24 * 30}`;
 
-                // Fetch latest shared D1 state and auto-accept matching email invites
                 let loadedDb = loadLocalDb();
                 try {
                   const stateRes = await fetch("/api/state", { cache: "no-store" });
@@ -359,26 +442,27 @@ export function useTripAppStore() {
                     };
                     if (stateData.state && Array.isArray(stateData.state.trips)) {
                       revisionRef.current = stateData.revision || 0;
-                      loadedDb = {
-                        trips: stateData.state.trips || [],
-                        members: stateData.state.members || [],
-                        requests: stateData.state.requests || [],
-                        invites: stateData.state.invites || [],
-                        places: stateData.state.places || [],
-                        expenses: stateData.state.expenses || [],
-                        packingItems: stateData.state.packingItems || [],
-                      };
+                      loadedDb = normalizeDb(stateData.state);
                     }
                   }
                 } catch {
                   // Ignore network error
                 }
-                const updatedDb = acceptPendingEmailInvites(userProfile, loadedDb);
+
+                const withUser = {
+                  ...loadedDb,
+                  users: upsertUserRecord(loadedDb.users, userProfile, true),
+                  activityLogs: appendLog(loadedDb.activityLogs, {
+                    action: "login",
+                    actorEmail: userProfile.email,
+                    actorName: userProfile.displayName,
+                    detail: "เข้าสู่ระบบด้วย Google",
+                  }),
+                };
+                const updatedDb = acceptPendingEmailInvites(userProfile, withUser);
                 saveLocalDb(updatedDb);
                 setDb(updatedDb);
-                if (updatedDb !== loadedDb) {
-                  void pushSharedState(updatedDb);
-                }
+                void pushSharedState(updatedDb);
                 resolve(userProfile);
               } catch (err) {
                 reject(err);
@@ -442,6 +526,12 @@ export function useTripAppStore() {
         ...prev,
         trips: [newTrip, ...prev.trips],
         members: [...prev.members, ownerMember],
+        activityLogs: appendLog(prev.activityLogs, {
+          action: "create_trip",
+          actorEmail: currentUser.email,
+          actorName: currentUser.displayName,
+          detail: `สร้างทริป "${newTrip.title}"`,
+        }),
       }));
       return newTrip;
     },
@@ -456,6 +546,55 @@ export function useTripAppStore() {
       }));
     },
     [updateDb]
+  );
+
+  const deleteTripAsAdmin = useCallback(
+    (tripId: string) => {
+      if (!currentUser || !isAdminEmail(currentUser.email)) return;
+      updateDb((prev) => {
+        const target = prev.trips.find((t) => t.id === tripId);
+        return {
+          ...prev,
+          trips: prev.trips.filter((t) => t.id !== tripId),
+          members: prev.members.filter((m) => m.tripId !== tripId),
+          requests: prev.requests.filter((r) => r.tripId !== tripId),
+          invites: prev.invites.filter((i) => i.tripId !== tripId),
+          places: prev.places.filter((p) => p.tripId !== tripId),
+          expenses: prev.expenses.filter((e) => e.tripId !== tripId),
+          packingItems: prev.packingItems.filter((pk) => pk.tripId !== tripId),
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "delete_trip",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `ลบทริป "${target?.title || tripId}"`,
+          }),
+        };
+      });
+    },
+    [currentUser, updateDb]
+  );
+
+  const setUserAccountStatus = useCallback(
+    (userId: string, status: AccountStatus) => {
+      if (!currentUser || !isAdminEmail(currentUser.email)) return;
+      updateDb((prev) => {
+        const target = prev.users.find((u) => u.id === userId);
+        if (!target || target.role === "admin") return prev;
+        return {
+          ...prev,
+          users: prev.users.map((u) =>
+            u.id === userId ? { ...u, status } : u
+          ),
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "account_status",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `${status === "suspended" ? "ระงับบัญชี" : "เปิดใช้งานบัญชี"} ${target.email}`,
+          }),
+        };
+      });
+    },
+    [currentUser, updateDb]
   );
 
   const addPlace = useCallback(
@@ -476,6 +615,12 @@ export function useTripAppStore() {
             ? { ...t, countries: [...t.countries, place.countryCode] }
             : t
         ),
+        activityLogs: appendLog(prev.activityLogs, {
+          action: "add_place",
+          actorEmail: currentUser.email,
+          actorName: currentUser.displayName,
+          detail: `ปักหมุด "${newPlace.name}"`,
+        }),
       }));
       return newPlace;
     },
@@ -550,7 +695,17 @@ export function useTripAppStore() {
           createdAt: new Date().toISOString(),
           profile: currentUser,
         };
-        return { ...prev, requests: [...prev.requests, req] };
+        const trip = prev.trips.find((t) => t.id === tripId);
+        return {
+          ...prev,
+          requests: [...prev.requests, req],
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "join_request",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `ส่งคำขอเข้าทริป "${trip?.title || tripId}"`,
+          }),
+        };
       });
     },
     [currentUser, updateDb]
@@ -558,6 +713,7 @@ export function useTripAppStore() {
 
   const respondJoinRequest = useCallback(
     (requestId: string, decision: "approved" | "rejected") => {
+      if (!currentUser) return;
       updateDb((prev) => {
         const target = prev.requests.find((r) => r.id === requestId);
         if (!target) return prev;
@@ -583,10 +739,20 @@ export function useTripAppStore() {
             },
           ];
         }
-        return { ...prev, requests: nextRequests, members: nextMembers };
+        return {
+          ...prev,
+          requests: nextRequests,
+          members: nextMembers,
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "approve_member",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `${decision === "approved" ? "อนุมัติ" : "ปฏิเสธ"} ${target.profile.email}`,
+          }),
+        };
       });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const sendDirectInvite = useCallback(
@@ -674,16 +840,31 @@ export function useTripAppStore() {
     [updateDb]
   );
 
+  const isAdmin = isAdminEmail(currentUser?.email);
+  const currentUserRecord = currentUser
+    ? db.users.find(
+        (u) =>
+          u.id === currentUser.id ||
+          u.email.toLowerCase() === currentUser.email.toLowerCase()
+      )
+    : undefined;
+  const isSuspended = !isAdmin && currentUserRecord?.status === "suspended";
+
   return {
     ready,
     todayUtcMs,
     currentUser,
+    isAdmin,
+    isSuspended,
     googleClientId,
     db,
+    refreshRemoteState,
     loginWithGoogleOAuth,
     signOut,
     createTrip,
     updateTrip,
+    deleteTripAsAdmin,
+    setUserAccountStatus,
     addPlace,
     updatePlace,
     deletePlace,

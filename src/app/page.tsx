@@ -122,11 +122,40 @@ function HomePageContent() {
     );
   }
 
+  if (store.isSuspended) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4 bg-white/95">
+          <TravelBearMascot className="w-20 h-20 mx-auto" />
+          <div className="space-y-1">
+            <h1 className="text-xl font-extrabold text-[#9D2B54]">
+              บัญชีถูกระงับการใช้งานชั่วคราว
+            </h1>
+            <p className="text-xs text-[#7D6B88]">
+              {store.currentUser.email}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await store.signOut();
+              router.replace("/login");
+            }}
+            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
+          >
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!activeTrip) {
     return (
       <div className="min-h-screen flex flex-col">
         <TopNavbar
           currentUser={store.currentUser}
+          isAdmin={store.isAdmin}
           trips={myTrips}
           todayUtcMs={store.todayUtcMs}
           activeTripId=""
@@ -186,6 +215,7 @@ function HomePageContent() {
     <div className="min-h-screen flex flex-col pb-8">
       <TopNavbar
         currentUser={store.currentUser}
+        isAdmin={store.isAdmin}
         trips={myTrips}
         todayUtcMs={store.todayUtcMs}
         activeTripId={activeTrip.id}

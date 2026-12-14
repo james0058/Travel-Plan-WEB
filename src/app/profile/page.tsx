@@ -77,17 +77,50 @@ export default function ProfilePage() {
     );
   }
 
+  if (store.isSuspended) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4 bg-white/95">
+          <TravelBearMascot className="w-20 h-20 mx-auto" />
+          <h1 className="text-xl font-extrabold text-[#9D2B54]">
+            บัญชีถูกระงับการใช้งานชั่วคราว
+          </h1>
+          <button
+            type="button"
+            onClick={async () => {
+              await store.signOut();
+              router.replace("/login");
+            }}
+            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
+          >
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col pb-10">
       <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FFF9F0]/88 border-b-2 border-[#F5D0E2] shadow-sm">
         <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            กลับหน้าหลัก
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              กลับหน้าหลัก
+            </Link>
+            {store.isAdmin && (
+              <Link
+                href="/admin"
+                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold"
+              >
+                Admin
+              </Link>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5">
             <CloudMascot className="w-9 h-7" />

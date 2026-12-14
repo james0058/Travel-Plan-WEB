@@ -1,0 +1,810 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Activity,
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  Compass,
+  Database,
+  ExternalLink,
+  History,
+  LogOut,
+  MapPin,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { CloudMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
+import {
+  isUserTripMember,
+  useTripAppStore,
+} from "@/lib/store/trip-store";
+import {
+  getTripTimelineStatus,
+  isTripActiveOrRecent,
+} from "@/lib/utils/trip-dates";
+import type { ActivityLog, RegisteredUser } from "@/types/trip";
+
+interface HealthStatus {
+  ok: boolean;
+  revision: number;
+  updatedAt: string | null;
+  database: string;
+}
+
+type AccountFilter = "all" | "active" | "suspended" | "admin";
+type AdminTab = "accounts" | "trips" | "logs";
+
+function formatTimestamp(iso?: string | null): string {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("th-TH", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+const LOG_BADGE: Record<
+  ActivityLog["action"],
+  { label: string; bg: string; text: string }
+> = {
+  login: { label: "เข้าสู่ระบบ", bg: "bg-[#D6EEFF]", text: "text-[#075985]" },
+  create_trip: { label: "สร้างทริป", bg: "bg-[#FFF3B0]", text: "text-[#7A5400]" },
+  add_place: { label: "เพิ่มสถานที่", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
+  join_request: { label: "ขอเข้าทริป", bg: "bg-[#EDE2FF]", text: "text-[#5B328A]" },
+  approve_member: { label: "อนุมัติสมาชิก", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
+  account_status: { label: "สถานะบัญชี", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
+  delete_trip: { label: "ลบทริป", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
+};
+
+export default function AdminPage() {
+  const router = useRouter();
+  const store = useTripAppStore();
+
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<AdminTab>("accounts");
+  const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [confirmDeleteTripId, setConfirmDeleteTripId] = useState<string | null>(null);
+
+  const loadHealth = useCallback(async () => {
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as HealthStatus;
+        setHealth(data);
+        return;
+      }
+      setHealth({ ok: false, revision: 0, updatedAt: null, database: "unknown" });
+    } catch {
+      setHealth({ ok: false, revision: 0, updatedAt: null, database: "offline" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (store.ready && !store.currentUser) {
+      router.replace("/login?next=/admin");
+    }
+  }, [store.ready, store.currentUser, router]);
+
+  useEffect(() => {
+    if (!store.ready || !store.isAdmin) return;
+    let active = true;
+    (async () => {
+      await loadHealth();
+      if (!active) return;
+    })();
+    return () => {
+      active = false;
+    };
+  }, [store.ready, store.isAdmin, loadHealth]);
+
+  const handleRefreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([store.refreshRemoteState(), loadHealth()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const accounts: RegisteredUser[] = useMemo(() => {
+    const map = new Map<string, RegisteredUser>();
+    for (const u of store.db.users || []) {
+      map.set(u.email.toLowerCase(), u);
+    }
+    for (const m of store.db.members || []) {
+      const key = m.profile.email.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          ...m.profile,
+          role: "user",
+          status: "active",
+          firstSeenAt: m.joinedAt,
+          lastLoginAt: m.joinedAt,
+          loginCount: 1,
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) =>
+      (b.lastLoginAt || "").localeCompare(a.lastLoginAt || "")
+    );
+  }, [store.db.users, store.db.members]);
+
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return accounts.filter((u) => {
+      if (accountFilter === "active" && u.status !== "active") return false;
+      if (accountFilter === "suspended" && u.status !== "suspended") return false;
+      if (accountFilter === "admin" && u.role !== "admin") return false;
+      if (
+        q &&
+        !u.displayName.toLowerCase().includes(q) &&
+        !u.email.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [accounts, accountFilter, searchQuery]);
+
+  const stats = useMemo(() => {
+    const activeAccounts = accounts.filter((u) => u.status === "active").length;
+    const suspendedAccounts = accounts.filter((u) => u.status === "suspended").length;
+    const adminAccounts = accounts.filter((u) => u.role === "admin").length;
+    const activeTrips = store.db.trips.filter((t) =>
+      isTripActiveOrRecent(t, store.todayUtcMs)
+    ).length;
+    const archivedTrips = store.db.trips.length - activeTrips;
+    const pendingRequests = store.db.requests.filter(
+      (r) => r.status === "pending"
+    ).length;
+    const pendingInvites = store.db.invites.filter(
+      (i) => i.status === "pending"
+    ).length;
+    const thPlaces = store.db.places.filter((p) => p.countryCode === "TH").length;
+    const jpPlaces = store.db.places.filter((p) => p.countryCode === "JP").length;
+    const otherPlaces = store.db.places.length - thPlaces - jpPlaces;
+
+    return {
+      totalAccounts: accounts.length,
+      activeAccounts,
+      suspendedAccounts,
+      adminAccounts,
+      totalTrips: store.db.trips.length,
+      activeTrips,
+      archivedTrips,
+      pendingRequests,
+      pendingInvites,
+      totalPlaces: store.db.places.length,
+      thPlaces,
+      jpPlaces,
+      otherPlaces,
+      totalExpenses: store.db.expenses.length,
+      totalPacking: store.db.packingItems.length,
+    };
+  }, [accounts, store.db, store.todayUtcMs]);
+
+  if (!store.ready || !store.currentUser) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
+        <TravelBearMascot className="w-24 h-24" />
+      </div>
+    );
+  }
+
+  if (!store.isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4 bg-white/95">
+          <div className="w-16 h-16 mx-auto rounded-full bg-[#FFE3EC] border-2 border-[#FF8FAB] flex items-center justify-center text-[#9D2B54]">
+            <ShieldAlert className="w-8 h-8" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-xl font-extrabold text-[#4A3B52]">
+              สำหรับผู้ดูแลระบบเท่านั้น
+            </h1>
+            <p className="text-xs text-[#7D6B88]">{store.currentUser.email}</p>
+          </div>
+          <Link
+            href="/"
+            className="cartoon-btn inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#D6EEFF] text-[#075985] border-2 border-[#7CC6FE] text-xs font-bold"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            กลับหน้า Trip
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col pb-10">
+      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FFF9F0]/90 border-b-2 border-[#F5D0E2] shadow-sm">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
+            >
+              <Compass className="w-4 h-4" />
+              หน้า Trip
+            </Link>
+            <Link
+              href="/profile"
+              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] text-xs font-bold flex items-center gap-1"
+            >
+              <History className="w-3.5 h-3.5" />
+              Profile
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <CloudMascot className="w-9 h-7" />
+            <ShieldCheck className="w-5 h-5 text-[#B185DB]" />
+            <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
+              Puffy<span className="text-[#B185DB]">Admin</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              disabled={refreshing}
+              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              รีเฟรช
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                await store.signOut();
+                router.replace("/login");
+              }}
+              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              ออก
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-5 space-y-5">
+        {/* Top Admin & System Status Grid */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* System & Database Health */}
+          <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#BCE0FD]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-2xl bg-[#D6EEFF] text-[#0284C7] flex items-center justify-center">
+                  <Database className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-[#7D6B88]">สถานะระบบ</p>
+                  <p className="text-sm font-extrabold text-[#4A3B52]">
+                    {health?.database === "cloudflare-d1"
+                      ? "Cloudflare D1"
+                      : health?.database || "กำลังตรวจสอบ..."}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+                  health?.ok
+                    ? "bg-[#D8F8E8] text-[#166534]"
+                    : "bg-[#FFE3EC] text-[#9D2B54]"
+                }`}
+              >
+                {health?.ok ? "Online" : "Checking"}
+              </span>
+            </div>
+            <div className="text-[11px] text-[#7D6B88] flex items-center justify-between pt-1 border-t border-[#F1E8F6]">
+              <span>Revision: #{health?.revision ?? "-"}</span>
+              <span>อัปเดต: {formatTimestamp(health?.updatedAt)}</span>
+            </div>
+          </div>
+
+          {/* Accounts Summary */}
+          <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#FFD6E8]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-2xl bg-[#FFE3EC] text-[#D6336C] flex items-center justify-center">
+                  <Users className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-[#7D6B88]">บัญชีทั้งหมด</p>
+                  <p className="text-2xl font-extrabold text-[#4A3B52]">
+                    {stats.totalAccounts}
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#EDE2FF] text-[#5B328A] text-[11px] font-extrabold">
+                Admin {stats.adminAccounts}
+              </span>
+            </div>
+            <div className="text-[11px] flex items-center gap-3 pt-1 border-t border-[#F1E8F6]">
+              <span className="text-[#166534] font-bold">
+                ใช้งานปกติ {stats.activeAccounts}
+              </span>
+              <span className="text-[#9D2B54] font-bold">
+                ถูกระงับ {stats.suspendedAccounts}
+              </span>
+            </div>
+          </div>
+
+          {/* Trips & Requests Status */}
+          <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#FFD166]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-2xl bg-[#FFF3B0] text-[#9A6700] flex items-center justify-center">
+                  <Compass className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-[#7D6B88]">ทริปทั้งหมด</p>
+                  <p className="text-2xl font-extrabold text-[#4A3B52]">
+                    {stats.totalTrips}
+                  </p>
+                </div>
+              </div>
+              {stats.pendingRequests > 0 && (
+                <span className="px-2.5 py-1 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[11px] font-extrabold">
+                  รออนุมัติ {stats.pendingRequests}
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] flex items-center gap-3 pt-1 border-t border-[#F1E8F6]">
+              <span className="text-[#075985] font-bold">
+                หน้าหลัก {stats.activeTrips}
+              </span>
+              <span className="text-[#5B328A] font-bold">
+                ประวัติ {stats.archivedTrips}
+              </span>
+              <span className="text-[#7D6B88]">คำเชิญรอ {stats.pendingInvites}</span>
+            </div>
+          </div>
+
+          {/* Places & Data Status */}
+          <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#B185DB]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-2xl bg-[#EDE2FF] text-[#5B328A] flex items-center justify-center">
+                  <MapPin className="w-5 h-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-bold text-[#7D6B88]">สถานที่ & รายการ</p>
+                  <p className="text-2xl font-extrabold text-[#4A3B52]">
+                    {stats.totalPlaces}
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#D8F8E8] text-[#166534] text-[11px] font-extrabold flex items-center gap-1">
+                <Wallet className="w-3 h-3" />
+                {stats.totalExpenses}
+              </span>
+            </div>
+            <div className="text-[11px] text-[#7D6B88] flex items-center gap-2.5 pt-1 border-t border-[#F1E8F6]">
+              <span>ไทย {stats.thPlaces}</span>
+              <span>ญี่ปุ่น {stats.jpPlaces}</span>
+              <span>อื่นๆ {stats.otherPlaces}</span>
+              <span>กระเป๋า {stats.totalPacking}</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Auth & Runtime Status Strip */}
+        <section className="cartoon-card px-4 py-3 bg-white/90 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="px-2.5 py-1 rounded-full bg-[#D8F8E8] text-[#166534] font-bold flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Google OAuth Only
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#FFF9F0] border border-[#FFD6E8] text-[#4A3B52] font-bold">
+              ผู้ดูแลระบบ: {store.currentUser.email}
+            </span>
+          </div>
+          <span className="text-[11px] text-[#7D6B88]">
+            Client ID: {store.googleClientId ? "Configured" : "Not configured"}
+          </span>
+        </section>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("accounts")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold border-2 transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "accounts"
+                ? "bg-[#FF8FAB] text-white border-[#FF5D8F] shadow-[0_3px_0_#FF5D8F]"
+                : "bg-white text-[#4A3B52] border-[#FFD6E8]"
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            บัญชีในระบบ ({accounts.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("trips")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold border-2 transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "trips"
+                ? "bg-[#7CC6FE] text-white border-[#38BDF8] shadow-[0_3px_0_#38BDF8]"
+                : "bg-white text-[#4A3B52] border-[#BCE0FD]"
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+            ทริปทั้งหมด ({store.db.trips.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("logs")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold border-2 transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === "logs"
+                ? "bg-[#B185DB] text-white border-[#8E5CC5] shadow-[0_3px_0_#8E5CC5]"
+                : "bg-white text-[#4A3B52] border-[#EDE2FF]"
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            บันทึกกิจกรรม ({(store.db.activityLogs || []).length})
+          </button>
+        </div>
+
+        {/* Tab 1: Accounts */}
+        {activeTab === "accounts" && (
+          <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <Search className="w-4 h-4 text-[#9A85A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="ค้นหาชื่อหรืออีเมล..."
+                  className="w-full pl-9 pr-3 py-2 rounded-full bg-[#FFF9F0] border-2 border-[#FFD6E8] text-xs sm:text-sm focus:outline-none focus:border-[#FF8FAB]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "all", label: "ทั้งหมด" },
+                    { key: "active", label: "ใช้งานปกติ" },
+                    { key: "suspended", label: "ถูกระงับ" },
+                    { key: "admin", label: "Admin" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setAccountFilter(item.key)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                      accountFilter === item.key
+                        ? "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
+                        : "bg-white text-[#7D6B88] border-[#E7DCF0]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredAccounts.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <TravelBearMascot className="w-16 h-16 mx-auto" />
+                <p className="text-sm font-bold text-[#7D6B88]">
+                  ยังไม่มีบัญชีที่ตรงกับเงื่อนไข
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {filteredAccounts.map((acc) => {
+                  const joinedTrips = store.db.trips.filter((t) => {
+                    const tripMembers = store.db.members.filter(
+                      (m) => m.tripId === t.id
+                    );
+                    return isUserTripMember(t, tripMembers, acc);
+                  }).length;
+                  const pinnedPlaces = store.db.places.filter(
+                    (p) =>
+                      p.addedBy.id === acc.id ||
+                      p.addedBy.email.toLowerCase() === acc.email.toLowerCase()
+                  ).length;
+                  const isSelf =
+                    acc.email.toLowerCase() ===
+                    store.currentUser!.email.toLowerCase();
+
+                  return (
+                    <div
+                      key={acc.id}
+                      className={`p-3.5 rounded-2xl border-2 flex flex-col gap-3 ${
+                        acc.status === "suspended"
+                          ? "bg-[#FFF5F7] border-[#FF8FAB]"
+                          : "bg-[#FFFDF9] border-[#EFE3F7]"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={acc.avatarUrl}
+                            alt={acc.displayName}
+                            className="w-11 h-11 rounded-full border-2 border-[#FFD6E8] shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-sm font-extrabold text-[#4A3B52] truncate">
+                                {acc.displayName}
+                              </p>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  acc.role === "admin"
+                                    ? "bg-[#EDE2FF] text-[#5B328A] border border-[#B185DB]"
+                                    : "bg-[#D6EEFF] text-[#075985]"
+                                }`}
+                              >
+                                {acc.role === "admin" ? "Admin" : "User"}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  acc.status === "active"
+                                    ? "bg-[#D8F8E8] text-[#166534]"
+                                    : "bg-[#FFE3EC] text-[#9D2B54]"
+                                }`}
+                              >
+                                {acc.status === "active" ? "ใช้งานปกติ" : "ถูกระงับ"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#7D6B88] truncate">
+                              {acc.email}
+                            </p>
+                          </div>
+                        </div>
+
+                        {!isSelf && acc.role !== "admin" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              store.setUserAccountStatus(
+                                acc.id,
+                                acc.status === "active" ? "suspended" : "active"
+                              )
+                            }
+                            className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border ${
+                              acc.status === "active"
+                                ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
+                                : "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
+                            }`}
+                          >
+                            {acc.status === "active" ? (
+                              <>
+                                <Ban className="w-3 h-3" />
+                                ระงับ
+                              </>
+                            ) : (
+                              <>
+                                <UserCheck className="w-3 h-3" />
+                                เปิดใช้งาน
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center bg-white rounded-xl p-2 border border-[#F1E8F6]">
+                        <div>
+                          <p className="text-[10px] text-[#7D6B88]">ทริป</p>
+                          <p className="text-xs font-extrabold text-[#4A3B52]">
+                            {joinedTrips}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-[#7D6B88]">สถานที่</p>
+                          <p className="text-xs font-extrabold text-[#4A3B52]">
+                            {pinnedPlaces}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-[#7D6B88]">เข้าสู่ระบบ</p>
+                          <p className="text-xs font-extrabold text-[#4A3B52]">
+                            {acc.loginCount} ครั้ง
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7D6B88]">
+                        <span>เริ่มใช้งาน: {formatTimestamp(acc.firstSeenAt)}</span>
+                        <span>ล่าสุด: {formatTimestamp(acc.lastLoginAt)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Tab 2: Trips */}
+        {activeTab === "trips" && (
+          <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-3">
+            {store.db.trips.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <CloudMascot className="w-20 h-14 mx-auto" />
+                <p className="text-sm font-bold text-[#7D6B88]">
+                  ยังไม่มีทริปในระบบ
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {store.db.trips.map((trip) => {
+                  const status = getTripTimelineStatus(trip, store.todayUtcMs);
+                  const tripMembers = store.db.members.filter(
+                    (m) => m.tripId === trip.id
+                  );
+                  const owner =
+                    accounts.find((u) => u.id === trip.ownerId) ||
+                    tripMembers.find((m) => m.role === "owner")?.profile;
+                  const tripPlaces = store.db.places.filter(
+                    (p) => p.tripId === trip.id
+                  ).length;
+                  const tripRequests = store.db.requests.filter(
+                    (r) => r.tripId === trip.id && r.status === "pending"
+                  ).length;
+
+                  return (
+                    <div
+                      key={trip.id}
+                      className="p-4 rounded-2xl bg-[#FFFDF9] border-2 border-[#BCE0FD] space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-base font-extrabold text-[#4A3B52] truncate">
+                            {trip.title}
+                          </h3>
+                          <p className="text-xs text-[#7D6B88] truncate">
+                            เจ้าของ: {owner?.displayName || trip.ownerId} ({owner?.email || "-"})
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                            status.kind === "archived"
+                              ? "bg-[#EDE2FF] text-[#5B328A]"
+                              : status.kind === "ongoing"
+                              ? "bg-[#D8F8E8] text-[#166534]"
+                              : status.kind === "recent"
+                              ? "bg-[#FFF3B0] text-[#7A5400]"
+                              : "bg-[#D6EEFF] text-[#075985]"
+                          }`}
+                        >
+                          {status.label}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5A78]">
+                        <span>
+                          {trip.startDate} → {trip.endDate}
+                        </span>
+                        <span>•</span>
+                        <span>สมาชิก {tripMembers.length}</span>
+                        <span>•</span>
+                        <span>สถานที่ {tripPlaces}</span>
+                        {tripRequests > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[10px] font-bold">
+                            รออนุมัติ {tripRequests}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-[#F1E8F6]">
+                        <Link
+                          href={`/?tripId=${trip.id}`}
+                          className="px-3 py-1 rounded-full bg-[#D6EEFF] text-[#075985] text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          เปิดดูทริป
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+
+                        {confirmDeleteTripId === trip.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                store.deleteTripAsAdmin(trip.id);
+                                setConfirmDeleteTripId(null);
+                              }}
+                              className="px-3 py-1 rounded-full bg-[#FF5D8F] text-white text-xs font-bold cursor-pointer"
+                            >
+                              ยืนยันลบ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteTripId(null)}
+                              className="px-2.5 py-1 rounded-full bg-[#F1E8F6] text-[#4A3B52] text-xs font-bold cursor-pointer"
+                            >
+                              ยกเลิก
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTripId(trip.id)}
+                            className="px-2.5 py-1 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            ลบทริป
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Tab 3: Activity Logs */}
+        {activeTab === "logs" && (
+          <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-2.5">
+            {(store.db.activityLogs || []).length === 0 ? (
+              <p className="py-8 text-center text-sm font-bold text-[#7D6B88]">
+                ยังไม่มีบันทึกกิจกรรม
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {(store.db.activityLogs || []).slice(0, 60).map((log) => {
+                  const badge = LOG_BADGE[log.action] || {
+                    label: log.action,
+                    bg: "bg-[#F1E8F6]",
+                    text: "text-[#4A3B52]",
+                  };
+                  return (
+                    <div
+                      key={log.id}
+                      className="p-3 rounded-2xl bg-[#FFFDF9] border border-[#EFE3F7] flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${badge.bg} ${badge.text}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="font-bold text-[#4A3B52]">
+                          {log.actorName || log.actorEmail}
+                        </span>
+                        <span className="text-[#7D6B88]">{log.detail}</span>
+                      </div>
+                      <span className="text-[11px] text-[#9A85A8]">
+                        {formatTimestamp(log.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

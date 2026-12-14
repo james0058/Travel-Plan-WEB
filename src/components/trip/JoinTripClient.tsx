@@ -44,6 +44,29 @@ function JoinTripContent() {
     );
   }
 
+  if (store.isSuspended) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4 bg-white/95">
+          <TravelBearMascot className="w-20 h-20 mx-auto" />
+          <h1 className="text-xl font-extrabold text-[#9D2B54]">
+            บัญชีถูกระงับการใช้งานชั่วคราว
+          </h1>
+          <button
+            type="button"
+            onClick={async () => {
+              await store.signOut();
+              router.replace("/login");
+            }}
+            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
+          >
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!trip) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
