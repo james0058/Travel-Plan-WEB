@@ -1,13 +1,13 @@
-import thCatalog from "../src/lib/maps/th-catalog.json";
-import jpCatalog from "../src/lib/maps/jp-catalog.json";
-
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 const CHUNK_CHAR_LIMIT = 700000;
+
+let cachedThCatalog = null;
+let cachedJpCatalog = null;
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -20,13 +20,65 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+function detectMimeFromPath(pathname) {
+  const lower = pathname.toLowerCase();
+  if (lower.endsWith(".html")) return "text/html; charset=utf-8";
+  if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript; charset=utf-8";
+  if (lower.endsWith(".css")) return "text/css; charset=utf-8";
+  if (lower.endsWith(".json")) return "application/json; charset=utf-8";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".gif")) return "image/gif";
+  if (lower.endsWith(".woff2")) return "font/woff2";
+  if (lower.endsWith(".ico")) return "image/x-icon";
+  if (lower.endsWith(".txt")) return "text/plain; charset=utf-8";
+  return "application/octet-stream";
+}
+
+function base64ToUint8Array(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function getCatalogs(env) {
+  if (!cachedThCatalog && env.DB) {
+    const row = await env.DB.prepare("SELECT data_b64 FROM static_assets WHERE path = ?")
+      .bind("/__catalogs/th.json")
+      .first();
+    if (row?.data_b64) {
+      const txt = new TextDecoder().decode(base64ToUint8Array(row.data_b64));
+      cachedThCatalog = JSON.parse(txt);
+    }
+  }
+  if (!cachedJpCatalog && env.DB) {
+    const row = await env.DB.prepare("SELECT data_b64 FROM static_assets WHERE path = ?")
+      .bind("/__catalogs/jp.json")
+      .first();
+    if (row?.data_b64) {
+      const txt = new TextDecoder().decode(base64ToUint8Array(row.data_b64));
+      cachedJpCatalog = JSON.parse(txt);
+    }
+  }
+  return {
+    thCatalog: cachedThCatalog || { provinces: [], districts: [] },
+    jpCatalog: cachedJpCatalog || { prefectures: [], districts: [] },
+  };
+}
+
 function distSq(lat1, lon1, lat2, lon2) {
   const dLat = lat1 - lat2;
   const dLon = lon1 - lon2;
   return dLat * dLat + dLon * dLon;
 }
 
-function findNearestThDistrict(lat, lng) {
+function findNearestThDistrict(thCatalog, lat, lng) {
+  if (!thCatalog.districts.length) return null;
   let bestDist = thCatalog.districts[0];
   let bestScore = Infinity;
   for (const d of thCatalog.districts) {
@@ -42,7 +94,7 @@ function findNearestThDistrict(lat, lng) {
   return { province, district: bestDist };
 }
 
-function matchThProvinceByName(name) {
+function matchThProvinceByName(thCatalog, name) {
   const normalized = String(name || "")
     .replace(/จังหวัด|จ\.|Province|Changwat/gi, "")
     .trim()
@@ -60,7 +112,7 @@ function matchThProvinceByName(name) {
   );
 }
 
-function matchJpPrefectureByName(name) {
+function matchJpPrefectureByName(jpCatalog, name) {
   const normalized = String(name || "")
     .replace(/都|府|県|Prefecture|Fu|Ken|To/gi, "")
     .trim()
@@ -75,7 +127,7 @@ function matchJpPrefectureByName(name) {
   );
 }
 
-function matchJpDistrictByName(prefCode, name) {
+function matchJpDistrictByName(jpCatalog, prefCode, name) {
   const clean = String(name || "").trim();
   if (!clean) return undefined;
   const list = jpCatalog.districts.filter((d) => d.prefCode === prefCode);
@@ -143,7 +195,7 @@ async function expandShortUrl(url) {
   }
 }
 
-async function handleResolveMapLink(request) {
+async function handleResolveMapLink(request, env) {
   const body = await request.json().catch(() => ({}));
   const rawInput = String(body.input || "").trim();
   if (!rawInput) {
@@ -163,6 +215,7 @@ async function handleResolveMapLink(request) {
     );
   }
 
+  const { thCatalog, jpCatalog } = await getCatalogs(env);
   const { lat, lng } = coords;
   let countryCode = "OTHER";
   let countryName = "Other";
@@ -191,7 +244,7 @@ async function handleResolveMapLink(request) {
           (isoProvCode
             ? thCatalog.provinces.find((p) => p.code === isoProvCode)
             : undefined) ||
-          matchThProvinceByName(addr.province || addr.state || addr.city || "");
+          matchThProvinceByName(thCatalog, addr.province || addr.state || addr.city || "");
         const distCandidate =
           addr.county || addr.city_district || addr.district || addr.suburb || "";
         if (matchedProv) {
@@ -211,11 +264,13 @@ async function handleResolveMapLink(request) {
           }
         }
         if (!provinceId || !districtId) {
-          const nearest = findNearestThDistrict(lat, lng);
-          provinceId = provinceId || nearest.province.code;
-          provinceName = provinceName || nearest.province.th;
-          districtId = districtId || nearest.district.code;
-          districtName = districtName || nearest.district.th;
+          const nearest = findNearestThDistrict(thCatalog, lat, lng);
+          if (nearest) {
+            provinceId = provinceId || nearest.province.code;
+            provinceName = provinceName || nearest.province.th;
+            districtId = districtId || nearest.district.code;
+            districtName = districtName || nearest.district.th;
+          }
         }
       } else if (countryCode === "JP") {
         const iso = addr["ISO3166-2-lvl4"] || "";
@@ -226,13 +281,13 @@ async function handleResolveMapLink(request) {
           (isoPrefCode
             ? jpCatalog.prefectures.find((p) => p.code === isoPrefCode)
             : undefined) ||
-          matchJpPrefectureByName(addr.province || addr.state || addr.city || "");
+          matchJpPrefectureByName(jpCatalog, addr.province || addr.state || addr.city || "");
         if (matchedPref) {
           provinceId = matchedPref.code;
           provinceName = `${matchedPref.en} (${matchedPref.ja})`;
           let cityCandidate =
             addr.city || addr.ward || addr.town || addr.village || addr.county || "";
-          let matchedDist = matchJpDistrictByName(matchedPref.code, cityCandidate);
+          let matchedDist = matchJpDistrictByName(jpCatalog, matchedPref.code, cityCandidate);
           if (!matchedDist) {
             const jaRes = await fetch(
               `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=ja`,
@@ -248,7 +303,7 @@ async function handleResolveMapLink(request) {
                 jaAddr.village ||
                 jaAddr.county ||
                 cityCandidate;
-              matchedDist = matchJpDistrictByName(matchedPref.code, cityCandidate);
+              matchedDist = matchJpDistrictByName(jpCatalog, matchedPref.code, cityCandidate);
             }
           }
           if (matchedDist) {
@@ -276,11 +331,13 @@ async function handleResolveMapLink(request) {
   ) {
     countryCode = "TH";
     countryName = "Thailand";
-    const nearest = findNearestThDistrict(lat, lng);
-    provinceId = nearest.province.code;
-    provinceName = nearest.province.th;
-    districtId = nearest.district.code;
-    districtName = nearest.district.th;
+    const nearest = findNearestThDistrict(thCatalog, lat, lng);
+    if (nearest) {
+      provinceId = nearest.province.code;
+      provinceName = nearest.province.th;
+      districtId = nearest.district.code;
+      districtName = nearest.district.th;
+    }
   }
 
   return jsonResponse({
@@ -497,8 +554,44 @@ async function mirrorStateTablesInD1(db, state) {
   }
 }
 
+async function serveStaticFromD1(request, env, pathname) {
+  const candidates = [];
+  if (pathname === "/" || pathname === "") {
+    candidates.push("/index.html");
+  } else if (pathname.startsWith("/join/") && !pathname.includes(".")) {
+    candidates.push(`${pathname.replace(/\/$/, "")}.html`, "/join/invite.html");
+  } else if (!pathname.includes(".")) {
+    const clean = pathname.replace(/\/$/, "");
+    candidates.push(`${clean}.html`, `${clean}/index.html`);
+  } else {
+    candidates.push(pathname);
+  }
+
+  for (const p of candidates) {
+    const row = await env.DB.prepare(
+      "SELECT mime_type, data_b64 FROM static_assets WHERE path = ?"
+    )
+      .bind(p)
+      .first();
+    if (row?.data_b64) {
+      const bytes = base64ToUint8Array(row.data_b64);
+      const isImmutable = p.startsWith("/_next/static/") || p.startsWith("/maps/");
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": row.mime_type || detectMimeFromPath(p),
+          "Cache-Control": isImmutable
+            ? "public, max-age=31536000, immutable"
+            : "public, max-age=300",
+        },
+      });
+    }
+  }
+  return null;
+}
+
 const worker = {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
@@ -536,7 +629,33 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/resolve-map-link") {
-      return handleResolveMapLink(request);
+      return handleResolveMapLink(request, env);
+    }
+
+    if (request.method === "PUT" && pathname === "/api/seed-static") {
+      if (!env.DEPLOY_TOKEN) {
+        return jsonResponse({ error: "Not enabled" }, 403);
+      }
+      const auth = request.headers.get("Authorization") || "";
+      if (auth !== `Bearer ${env.DEPLOY_TOKEN}`) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const body = await request.json().catch(() => null);
+      const items = Array.isArray(body?.items) ? body.items : [];
+      if (!items.length) return jsonResponse({ error: "No items" }, 400);
+      const nowIso = new Date().toISOString();
+      const stmts = items.map((it) =>
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO static_assets (path, mime_type, data_b64, updated_at) VALUES (?, ?, ?, ?)"
+        ).bind(
+          String(it.path),
+          String(it.mimeType || detectMimeFromPath(it.path)),
+          String(it.dataB64),
+          nowIso
+        )
+      );
+      await env.DB.batch(stmts);
+      return jsonResponse({ ok: true, count: items.length });
     }
 
     if (request.method === "GET" && pathname === "/api/state") {
@@ -619,9 +738,7 @@ const worker = {
         .bind(filename)
         .all();
       const b64 = (chunks.results || []).map((r) => r.data_b64).join("");
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const bytes = base64ToUint8Array(b64);
       return new Response(bytes, {
         status: 200,
         headers: {
@@ -631,7 +748,7 @@ const worker = {
       });
     }
 
-    // Serve static Next.js export assets
+    // 1. Workers Static Assets (used when deployed via wrangler / CI)
     if (env.ASSETS) {
       let assetResp = await env.ASSETS.fetch(request);
       if (assetResp.status === 404 && pathname.startsWith("/join/")) {
@@ -646,24 +763,16 @@ const worker = {
       if (assetResp.ok) return assetResp;
     }
 
-    // Edge-cached fallback for large TopoJSON map layers (/maps/*)
-    if (request.method === "GET" && pathname.startsWith("/maps/")) {
+    // 2. D1 Static Asset Store + Cloudflare Edge Cache
+    if (request.method === "GET" && env.DB) {
       const cache = caches.default;
       const cached = await cache.match(request);
       if (cached) return cached;
-      const ghUrl = `https://raw.githubusercontent.com/james0058/Travel-Plan-WEB/main/public${pathname}`;
-      const ghResp = await fetch(ghUrl);
-      if (ghResp.ok) {
-        const resp = new Response(ghResp.body, {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json; charset=utf-8",
-            "Cache-Control": "public, max-age=2592000",
-            ...CORS_HEADERS,
-          },
-        });
-        await cache.put(request, resp.clone());
-        return resp;
+
+      const d1Resp = await serveStaticFromD1(request, env, pathname);
+      if (d1Resp) {
+        ctx.waitUntil(cache.put(request, d1Resp.clone()));
+        return d1Resp;
       }
     }
 

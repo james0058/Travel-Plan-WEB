@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS media_chunks (
   PRIMARY KEY (filename, chunk_index)
 );
 
+CREATE TABLE IF NOT EXISTS static_assets (
+  path TEXT PRIMARY KEY,
+  mime_type TEXT NOT NULL,
+  data_b64 TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 -- Relational mirror tables for direct SQL inspection & queries
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
