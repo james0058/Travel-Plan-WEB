@@ -3,12 +3,13 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Camera, History, Plus, Sparkles } from "lucide-react";
+import { Calendar, Camera, Edit3, History, Plus, Sparkles } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
 import CreateTripModal from "@/components/trip/CreateTripModal";
 import EditTripCoverModal from "@/components/trip/EditTripCoverModal";
+import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
 import MembersBar from "@/components/trip/MembersBar";
 import TopNavbar from "@/components/trip/TopNavbar";
@@ -38,6 +39,7 @@ function HomePageContent() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddPlace, setShowAddPlace] = useState(false);
   const [showEditCover, setShowEditCover] = useState(false);
+  const [showEditDates, setShowEditDates] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
   useEffect(() => {
@@ -303,10 +305,25 @@ function HomePageContent() {
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-bold">
-                  <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54]">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
-                  </span>
+                  {isMember ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowEditDates(true)}
+                      title="แก้ไขช่วงเวลาทริป"
+                      className="cartoon-btn inline-flex items-center gap-1.5 bg-white hover:bg-[#FFF5FA] px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>
+                        {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
+                      </span>
+                      <Edit3 className="w-3 h-3 opacity-80" />
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54]">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#BCE0FD] text-[#075985]">
                     <Sparkles className="w-3.5 h-3.5 text-[#7CC6FE]" />
                     ปักหมุดแล้ว {tripPlaces.length} สถานที่
@@ -398,6 +415,16 @@ function HomePageContent() {
             store.updateTrip(activeTrip.id, {
               coverGifUrl: nextUrl || undefined,
             })
+          }
+        />
+      )}
+
+      {showEditDates && (
+        <EditTripDatesModal
+          trip={activeTrip}
+          onClose={() => setShowEditDates(false)}
+          onSave={(startDate, endDate) =>
+            store.updateTrip(activeTrip.id, { startDate, endDate })
           }
         />
       )}

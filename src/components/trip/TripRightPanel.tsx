@@ -160,11 +160,27 @@ export default function TripRightPanel({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 {place.startTime && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#D6EEFF] text-[#075985] px-2 py-0.5 rounded-full">
-                    <Clock className="w-3 h-3" />
-                    {place.startTime}
-                    {place.endTime ? ` - ${place.endTime}` : ""}
-                  </span>
+                  isMember ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onEditPlace(place);
+                      }}
+                      title="แก้ไขช่วงเวลา"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] px-2 py-0.5 rounded-full cursor-pointer"
+                    >
+                      <Clock className="w-3 h-3" />
+                      {place.startTime}
+                      {place.endTime ? ` - ${place.endTime}` : ""}
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#D6EEFF] text-[#075985] px-2 py-0.5 rounded-full">
+                      <Clock className="w-3 h-3" />
+                      {place.startTime}
+                      {place.endTime ? ` - ${place.endTime}` : ""}
+                    </span>
+                  )
                 )}
                 <span
                   style={{ backgroundColor: cat.bgHex, color: cat.textHex }}
