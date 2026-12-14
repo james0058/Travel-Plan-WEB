@@ -642,7 +642,7 @@ export function useTripAppStore() {
         ...place,
         id: crypto.randomUUID(),
         addedBy: currentUser,
-        voterIds: [currentUser.id],
+        voterIds: [],
         createdAt: new Date().toISOString(),
       };
       updateDb((prev) => ({
