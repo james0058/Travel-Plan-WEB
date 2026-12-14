@@ -1100,16 +1100,37 @@ const worker = {
     }
 
     if (pathname === "/api/health") {
-      const row = await env.DB.prepare(
-        "SELECT revision, updated_at FROM app_state WHERE id = ?"
-      )
-        .bind("main")
-        .first();
+      const res = await env.DB.prepare(
+        `SELECT
+          (SELECT revision FROM app_state WHERE id = 'main') AS revision,
+          (SELECT updated_at FROM app_state WHERE id = 'main') AS updated_at,
+          COALESCE((SELECT LENGTH(state_json) FROM app_state WHERE id = 'main'), 0) AS state_bytes,
+          (SELECT COUNT(*) FROM media_files) AS media_count,
+          COALESCE((SELECT SUM(size_bytes) FROM media_files), 0) AS media_bytes,
+          (SELECT COUNT(*) FROM static_assets) AS static_count,
+          COALESCE((SELECT SUM(LENGTH(data_b64)) FROM static_assets), 0) AS static_b64_bytes`
+      ).all();
+      const row = res?.results?.[0] || null;
+      const usedBytes = Number(res?.meta?.size_after || 0);
+      const limitBytes = 500 * 1024 * 1024; // 500 MB per DB (Workers Free)
+      const paidLimitBytes = 10 * 1024 * 1024 * 1024; // 10 GB per DB (Workers Paid)
       return jsonResponse({
         ok: true,
-        revision: row ? Number(row.revision) : 0,
+        revision: row ? Number(row.revision || 0) : 0,
         updatedAt: row ? row.updated_at : null,
         database: "cloudflare-d1",
+        storage: {
+          usedBytes,
+          limitBytes,
+          paidLimitBytes,
+          breakdown: {
+            appStateBytes: Number(row?.state_bytes || 0),
+            mediaBytes: Number(row?.media_bytes || 0),
+            mediaCount: Number(row?.media_count || 0),
+            staticBytes: Number(row?.static_b64_bytes || 0),
+            staticCount: Number(row?.static_count || 0),
+          },
+        },
       });
     }
 

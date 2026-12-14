@@ -11,6 +11,7 @@ import {
   Compass,
   Database,
   ExternalLink,
+  HardDrive,
   History,
   LogOut,
   MapPin,
@@ -34,11 +35,34 @@ import {
 } from "@/lib/utils/trip-dates";
 import type { ActivityLog, RegisteredUser } from "@/types/trip";
 
+interface DatabaseStorageStats {
+  usedBytes: number;
+  limitBytes: number;
+  paidLimitBytes?: number;
+  diskFreeBytes?: number;
+  breakdown?: {
+    appStateBytes: number;
+    mediaBytes: number;
+    mediaCount: number;
+    staticBytes: number;
+    staticCount: number;
+  };
+}
+
 interface HealthStatus {
   ok: boolean;
   revision: number;
   updatedAt: string | null;
   database: string;
+  storage?: DatabaseStorageStats;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 type AccountFilter = "all" | "active" | "suspended" | "admin";
@@ -81,6 +105,7 @@ export default function AdminPage() {
   const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState<string | null>(null);
+  const [d1QuotaMode, setD1QuotaMode] = useState<"free" | "paid">("free");
 
   const loadHealth = useCallback(async () => {
     try {
@@ -411,6 +436,106 @@ export default function AdminPage() {
             </div>
           </div>
         </section>
+
+        {/* Database Capacity Meter */}
+        {health?.storage && (() => {
+          const st = health.storage;
+          const isD1 = health.database === "cloudflare-d1";
+          const effectiveLimit =
+            isD1 && d1QuotaMode === "paid" && st.paidLimitBytes
+              ? st.paidLimitBytes
+              : st.limitBytes;
+          const usedPct =
+            effectiveLimit > 0
+              ? Math.min(100, (st.usedBytes / effectiveLimit) * 100)
+              : 0;
+          const remainingBytes = Math.max(0, effectiveLimit - st.usedBytes);
+          const barClass =
+            usedPct >= 85
+              ? "from-[#FF5D8F] to-[#E11D48]"
+              : usedPct >= 60
+                ? "from-[#FBBF24] to-[#F59E0B]"
+                : "from-[#7CC6FE] via-[#6EE7B7] to-[#34D399]";
+
+          return (
+            <section className="cartoon-card p-4 sm:p-5 bg-white/95 border-[#BCE0FD] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-10 h-10 rounded-2xl bg-[#EEF7FF] border border-[#BCE0FD] text-[#075985] flex items-center justify-center shrink-0">
+                    <HardDrive className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-extrabold text-[#4A3B52]">
+                      ความจุฐานข้อมูล ({isD1 ? "Cloudflare D1" : "Docker Volume / Local"})
+                    </h2>
+                    <p className="text-xs font-bold text-[#075985]">
+                      ใช้ไป {formatBytes(st.usedBytes)} / ทั้งหมด{" "}
+                      {formatBytes(effectiveLimit)} ({usedPct.toFixed(2)}%) • คงเหลือ{" "}
+                      {formatBytes(remainingBytes)}
+                    </p>
+                  </div>
+                </div>
+
+                {isD1 && st.paidLimitBytes && (
+                  <div className="inline-flex items-center gap-1 bg-[#F4FAFF] p-1 rounded-full border border-[#BCE0FD]">
+                    <button
+                      type="button"
+                      onClick={() => setD1QuotaMode("free")}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                        d1QuotaMode === "free"
+                          ? "bg-[#7CC6FE] text-white"
+                          : "text-[#075985] hover:bg-white"
+                      }`}
+                    >
+                      Free (500 MB)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setD1QuotaMode("paid")}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                        d1QuotaMode === "paid"
+                          ? "bg-[#B185DB] text-white"
+                          : "text-[#5B328A] hover:bg-white"
+                      }`}
+                    >
+                      Paid (10 GB)
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="h-3.5 rounded-full bg-[#F1F5F9] border border-[#CBD5E1] overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r ${barClass} transition-all duration-300`}
+                  style={{ width: `${Math.max(usedPct > 0 ? 1.5 : 0, usedPct)}%` }}
+                />
+              </div>
+
+              {st.breakdown && (
+                <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                  <span className="px-2.5 py-1 rounded-full bg-[#FFF7FB] border border-[#FFD6E8] text-[#9D2B54]">
+                    🗂️ ข้อมูลทริป & บัญชี: {formatBytes(st.breakdown.appStateBytes)}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-[#FFF3B0]/60 border border-[#FFD166] text-[#7A4E00]">
+                    🖼️ รูปภาพอัปโหลด ({st.breakdown.mediaCount} ไฟล์):{" "}
+                    {formatBytes(st.breakdown.mediaBytes)}
+                  </span>
+                  {st.breakdown.staticCount > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-[#EEF7FF] border border-[#BCE0FD] text-[#075985]">
+                      🗺️ ไฟล์แผนที่ & เว็บ ({st.breakdown.staticCount} ไฟล์):{" "}
+                      {formatBytes(st.breakdown.staticBytes)}
+                    </span>
+                  )}
+                  {typeof st.diskFreeBytes === "number" && st.diskFreeBytes > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]">
+                      💾 พื้นที่ว่างดิสก์เครื่อง: {formatBytes(st.diskFreeBytes)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* Auth & Runtime Status Strip */}
         <section className="cartoon-card px-4 py-3 bg-white/90 flex flex-wrap items-center justify-between gap-2 text-xs">
