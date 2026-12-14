@@ -10,6 +10,7 @@ import { CloudMascot } from "@/components/cartoon/Mascots";
 import {
   CartoonBalloon,
   CartoonBird,
+  CartoonCompass,
   CartoonDonut,
   CartoonIceCream,
   CartoonLollipop,
@@ -18,6 +19,7 @@ import {
   CartoonSun,
   CartoonToffee,
   CartoonTree,
+  SvgMiniLandDecor,
 } from "@/components/map/MapDecorations";
 import {
   getDistinctRegionColor,
@@ -569,6 +571,74 @@ export default memo(function PastelTripMap({
     return found && found.matchedPlaces.length > 0 ? found : null;
   }, [regions, sweetPreviewKey]);
 
+  // Chronological dashed pastel route arcs connecting stops on the map
+  const travelRoutePaths = useMemo(() => {
+    const pts: Array<[number, number]> = [];
+    const sorted = [...(selectedProvince ? provincePlaces : countryPlaces)].sort(
+      (a, b) => {
+        const da = a.dayNumber ?? 999;
+        const db = b.dayNumber ?? 999;
+        if (da !== db) return da - db;
+        return (a.startTime || "99:99").localeCompare(b.startTime || "99:99");
+      }
+    );
+
+    if (selectedProvince || activeCountry === "OTHER") {
+      if (projection) {
+        for (const p of sorted) {
+          const pt = projection([p.lng, p.lat]);
+          if (pt && !Number.isNaN(pt[0]) && !Number.isNaN(pt[1])) {
+            const last = pts[pts.length - 1];
+            if (!last || Math.hypot(last[0] - pt[0], last[1] - pt[1]) > 8) {
+              pts.push([pt[0], pt[1] - 4]);
+            }
+          }
+        }
+      }
+    } else {
+      for (const p of sorted) {
+        const reg = regions.find(
+          (r) =>
+            r.matchedPlaces.some((mp) => mp.id === p.id) ||
+            r.code === p.provinceId ||
+            r.label === p.provinceName
+        );
+        if (
+          reg &&
+          !Number.isNaN(reg.centroid[0]) &&
+          !Number.isNaN(reg.centroid[1])
+        ) {
+          const last = pts[pts.length - 1];
+          if (
+            !last ||
+            Math.hypot(last[0] - reg.centroid[0], last[1] - reg.centroid[1]) > 8
+          ) {
+            pts.push([reg.centroid[0], reg.centroid[1] - 6]);
+          }
+        }
+      }
+    }
+
+    const curves: Array<{ d: string; mid: [number, number] }> = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const arc = Math.min(34, len * 0.24);
+      const cx = mx - (dy / len) * arc;
+      const cy = my + (dx / len) * arc;
+      curves.push({
+        d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`,
+        mid: [(x1 + 2 * cx + x2) / 4, (y1 + 2 * cy + y2) / 4],
+      });
+    }
+    return curves;
+  }, [activeCountry, countryPlaces, projection, provincePlaces, regions, selectedProvince]);
+
   const canDrillIntoProvince = (region: RenderedRegionItem): boolean => {
     if (selectedProvince) return false;
     if (activeCountry !== "TH" && activeCountry !== "JP") return false;
@@ -719,7 +789,10 @@ export default memo(function PastelTripMap({
         className="relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB] overflow-hidden shadow-inner select-none"
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat) */}
+        {/* Subtle dashed storybook frame inside the map */}
+        <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-dashed border-white/85 z-[1]" />
+
+        {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat, Compass) */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
           <CloudMascot className="w-12 h-8" />
           <CartoonBird className="w-7 h-6 animate-fly-plane -mt-3" color="#FFD166" />
@@ -731,8 +804,11 @@ export default memo(function PastelTripMap({
         <div className="pointer-events-none absolute top-20 left-3 opacity-80 animate-bounce-soft">
           <CartoonBalloon className="w-8 h-10" />
         </div>
-        <div className="pointer-events-none absolute top-24 right-2.5 opacity-75 animate-float-cloud">
+        <div className="pointer-events-none absolute top-24 right-2.5 opacity-80 animate-float-cloud">
           <CloudMascot className="w-10 h-7" />
+        </div>
+        <div className="pointer-events-none absolute bottom-24 left-3 opacity-90 animate-wiggle-cute">
+          <CartoonCompass className="w-10 h-10" />
         </div>
         <div className="pointer-events-none absolute bottom-12 left-2.5 flex items-end gap-0.5 opacity-90">
           <CartoonMountain className="w-14 h-11" />
@@ -871,6 +947,16 @@ export default memo(function PastelTripMap({
             }}
           >
             <defs>
+              {/* Soft pastel polka-dot texture on active visited regions */}
+              <pattern
+                id="map-pastel-dots"
+                width="10"
+                height="10"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="3" cy="3" r="1.15" fill="#FFFFFF" fillOpacity="0.34" />
+                <circle cx="8" cy="8" r="0.9" fill="#FFFFFF" fillOpacity="0.24" />
+              </pattern>
               {/* Whole map extruded 3D plateau drop-shadow */}
               <filter
                 id="map-plateau-shadow"
@@ -936,6 +1022,17 @@ export default memo(function PastelTripMap({
               </filter>
             </defs>
 
+            {/* Subtle ocean waves & sea sparkles inside SVG (zooms with map) */}
+            <g className="pointer-events-none" opacity={0.55}>
+              <path d="M85 170 Q98 164 111 170 T137 170" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+              <path d="M465 185 Q478 179 491 185 T517 185" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+              <path d="M120 430 Q135 424 150 430 T180 430" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+              <path d="M430 460 Q445 454 460 460 T490 460" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+              <circle cx="150" cy="245" r="2.5" fill="#FFE699" />
+              <circle cx="485" cy="320" r="2.8" fill="#FFB5CC" />
+              <circle cx="165" cy="510" r="2.2" fill="#FFFFFF" />
+            </g>
+
             {/* WHOLE MAP 3D EXTRUDED PLATEAU BASE (Raises entire Trip & Profile map off sea canvas!) */}
             <g className="pointer-events-none">
               <g transform="translate(0, 6.5)" filter="url(#map-plateau-shadow)">
@@ -962,9 +1059,9 @@ export default memo(function PastelTripMap({
               </g>
             </g>
 
-            {/* BASE REGION TILES (Lifted cleanly above plateau wall + distinct color + hardcoded labels) */}
+            {/* BASE REGION TILES (Lifted cleanly above plateau wall + distinct color + hardcoded labels + mini land icons) */}
             <g transform={`translate(0, ${baseTileLiftY})`}>
-              {regions.map((region) => {
+              {regions.map((region, idx) => {
                 const isElevated = region.key === activeElevatedKey;
                 const isPermanentRaised = !selectedProvince && region.hasPlaces;
                 const clickable = canDrillIntoProvince(region);
@@ -976,6 +1073,15 @@ export default memo(function PastelTripMap({
                   (selectedProvince
                     ? region.boxWidth >= 20 && region.boxHeight >= 13
                     : region.boxWidth >= 32 && region.boxHeight >= 20);
+                const showLandDecor =
+                  !isElevated &&
+                  !region.hasPlaces &&
+                  !Number.isNaN(region.centroid[0]) &&
+                  !Number.isNaN(region.centroid[1]) &&
+                  region.boxWidth >= 34 &&
+                  region.boxHeight >= 26 &&
+                  idx % 2 === 0;
+                const decorKind = ((idx + region.code.length) % 5) as 0 | 1 | 2 | 3 | 4;
 
                 return (
                   <g
@@ -1019,10 +1125,24 @@ export default memo(function PastelTripMap({
                       }
                       strokeWidth={region.hasPlaces ? 1.6 : 0.9}
                     />
+                    {region.hasPlaces && (
+                      <path
+                        d={region.dPath}
+                        fill="url(#map-pastel-dots)"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {showLandDecor && (
+                      <SvgMiniLandDecor
+                        kind={decorKind}
+                        x={region.centroid[0]}
+                        y={region.centroid[1] + (showInlineLabel ? -10 : 0)}
+                      />
+                    )}
                     {showInlineLabel && (
                       <text
                         x={region.centroid[0]}
-                        y={region.centroid[1]}
+                        y={region.centroid[1] + (showLandDecor ? 3 : 0)}
                         textAnchor="middle"
                         dominantBaseline="central"
                         fontSize={selectedProvince ? 7.5 : 6.8}
@@ -1045,10 +1165,11 @@ export default memo(function PastelTripMap({
             </g>
 
             {/* PERMANENTLY RAISED 3D IN-TRIP PROVINCES (Layer 1 — sits higher above base plateau) */}
-            {inTripRaisedRegions.map((region) => {
+            {inTripRaisedRegions.map((region, idx) => {
               if (region.key === activeElevatedKey) return null;
               const [cx, cy] = region.centroid;
               if (Number.isNaN(cx) || Number.isNaN(cy)) return null;
+              const decorKind = (idx % 2 === 0 ? 2 : 3) as 2 | 3;
               return (
                 <g key={`raised-trip-${region.key}`} className="pointer-events-none">
                   <g
@@ -1073,6 +1194,8 @@ export default memo(function PastelTripMap({
                       stroke="#FFFFFF"
                       strokeWidth={2.2}
                     />
+                    <path d={region.dPath} fill="url(#map-pastel-dots)" />
+                    <SvgMiniLandDecor kind={decorKind} x={cx - 19} y={cy + 8} />
                     <text
                       x={cx}
                       y={cy + 20}
@@ -1158,6 +1281,41 @@ export default memo(function PastelTripMap({
                   </g>
                 );
               })()}
+
+            {/* Travel route dashed pastel trails between trip stops */}
+            {travelRoutePaths.length > 0 && (
+              <g className="pointer-events-none">
+                {travelRoutePaths.map((seg, i) => (
+                  <g key={`route-${i}`}>
+                    <path
+                      d={seg.d}
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth={4.2}
+                      strokeLinecap="round"
+                      opacity={0.75}
+                    />
+                    <path
+                      d={seg.d}
+                      fill="none"
+                      stroke="#FF5D8F"
+                      strokeWidth={2.2}
+                      strokeDasharray="6 5"
+                      strokeLinecap="round"
+                      opacity={0.85}
+                    />
+                    <circle
+                      cx={seg.mid[0]}
+                      cy={seg.mid[1]}
+                      r={3.2}
+                      fill="#FFD166"
+                      stroke="#FFFFFF"
+                      strokeWidth={1.2}
+                    />
+                  </g>
+                ))}
+              </g>
+            )}
 
             {/* LAYER 1 BADGES: Cute Icons on Provinces with Places */}
             {!selectedProvince &&

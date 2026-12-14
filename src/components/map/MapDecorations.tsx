@@ -237,3 +237,85 @@ export function CartoonToffee({ className = "w-9 h-7" }: { className?: string })
     </svg>
   );
 }
+
+export function CartoonCompass({ className = "w-11 h-11" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
+      <circle cx="32" cy="34" r="22" fill="#FFFDF9" stroke="#C88A56" strokeWidth="3.2" />
+      <circle cx="32" cy="34" r="17" fill="#FFF6EA" stroke="#DFB995" strokeWidth="1.5" strokeDasharray="3 2" />
+      <circle cx="32" cy="9" r="4" fill="#FFD166" stroke="#C88A56" strokeWidth="2" />
+      {/* North pointer (pink) & South pointer (sky) */}
+      <path d="M32 19 L37 34 L32 31 L27 34 Z" fill="#FF5D8F" stroke="#4A3B52" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M32 49 L37 34 L32 37 L27 34 Z" fill="#7CC6FE" stroke="#4A3B52" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="32" cy="34" r="3.2" fill="#FFD166" stroke="#4A3B52" strokeWidth="1.6" />
+      <text x="32" y="17.5" textAnchor="middle" fontSize="6.5" fontWeight="900" fill="#9D2B54">N</text>
+    </svg>
+  );
+}
+
+/** Lightweight vector landmarks rendered directly onto SVG map tiles */
+export function SvgMiniLandDecor({
+  kind,
+  x,
+  y,
+}: {
+  kind: 0 | 1 | 2 | 3 | 4;
+  x: number;
+  y: number;
+}) {
+  if (kind === 0) {
+    // Mini pastel mountain
+    return (
+      <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity={0.85}>
+        <path d="M-7 4 L0 -6 L7 4 Z" fill="#9AE6B4" stroke="#4A3B52" strokeWidth="1.1" strokeLinejoin="round" />
+        <path d="M-2.5 -2 L0 -6 L2.5 -2 L0 -0.8 Z" fill="#FFFFFF" />
+      </g>
+    );
+  }
+  if (kind === 1) {
+    // Mini tree
+    return (
+      <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity={0.85}>
+        <rect x="-1.2" y="1" width="2.4" height="4" rx="0.8" fill="#B67B52" />
+        <circle cx="0" cy="-1.8" r="4.3" fill="#A7F3D0" stroke="#4A3B52" strokeWidth="1" />
+      </g>
+    );
+  }
+  if (kind === 2) {
+    // Mini sakura / pastel blossom
+    return (
+      <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity={0.9}>
+        <circle cx="0" cy="-3" r="2.2" fill="#FFB5CC" />
+        <circle cx="3" cy="-0.5" r="2.2" fill="#FFB5CC" />
+        <circle cx="1.8" cy="2.8" r="2.2" fill="#FFB5CC" />
+        <circle cx="-1.8" cy="2.8" r="2.2" fill="#FFB5CC" />
+        <circle cx="-3" cy="-0.5" r="2.2" fill="#FFB5CC" />
+        <circle cx="0" cy="0" r="1.6" fill="#FFE699" />
+      </g>
+    );
+  }
+  if (kind === 3) {
+    // Mini sparkle star
+    return (
+      <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity={0.88}>
+        <path
+          d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z"
+          fill="#FFE699"
+          stroke="#D97706"
+          strokeWidth="0.7"
+        />
+      </g>
+    );
+  }
+  // Mini cloud puff
+  return (
+    <g transform={`translate(${x}, ${y})`} pointerEvents="none" opacity={0.8}>
+      <path
+        d="M-5 2.5 H5 C6.8 2.5 7.5 0.5 6.2 -0.6 C5.8 -2.8 3.2 -3.6 1.5 -2.2 C0.2 -3.8 -2.6 -3.5 -3.6 -1.4 C-5.5 -1.4 -6.6 0.8 -5 2.5 Z"
+        fill="#FFFFFF"
+        stroke="#7CC6FE"
+        strokeWidth="0.8"
+      />
+    </g>
+  );
+}
