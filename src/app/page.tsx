@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Camera, Clock, Edit3, History, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Calendar, Camera, Clock, Edit3, History, Plus, QrCode, Sparkles, Trash2, Wallet } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
@@ -14,6 +14,7 @@ import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
 import ManageMembersModal from "@/components/trip/ManageMembersModal";
 import MembersBar from "@/components/trip/MembersBar";
+import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripRightPanel from "@/components/trip/TripRightPanel";
 import {
@@ -22,6 +23,10 @@ import {
   isUserTripOwner,
   useTripAppStore,
 } from "@/lib/store/trip-store";
+import {
+  getExpenseMemberShare,
+  isExpenseMemberSettled,
+} from "@/lib/utils/expense-math";
 import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
@@ -53,6 +58,7 @@ function HomePageContent() {
   const [showManageMembers, setShowManageMembers] = useState(false);
   const [showDeleteTrip, setShowDeleteTrip] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
+  const [quickPayExpenseId, setQuickPayExpenseId] = useState<string | null>(null);
 
   useEffect(() => {
     if (store.ready && !store.currentUser) {
@@ -231,6 +237,23 @@ function HomePageContent() {
   const isArchivedTrip = !isTripActiveOrRecent(activeTrip, store.todayUtcMs);
   const tripTimeline = getTripTimelineStatus(activeTrip, store.todayUtcMs);
 
+  const myUnpaidExpenses = store.currentUser
+    ? tripExpenses
+        .filter((exp) => {
+          if (!exp.splitAmong?.includes(store.currentUser!.id)) return false;
+          if (isExpenseMemberSettled(exp, store.currentUser!.id)) return false;
+          return getExpenseMemberShare(exp, store.currentUser!.id) > 0;
+        })
+        .map((exp) => ({
+          expense: exp,
+          share: getExpenseMemberShare(exp, store.currentUser!.id),
+        }))
+    : [];
+  const myUnpaidTotal = myUnpaidExpenses.reduce((sum, item) => sum + item.share, 0);
+  const quickPayExpense = quickPayExpenseId
+    ? tripExpenses.find((e) => e.id === quickPayExpenseId) || null
+    : null;
+
   return (
     <div className="flex flex-col pb-2">
       <TopNavbar
@@ -374,6 +397,46 @@ function HomePageContent() {
             )}
           </div>
         </section>
+
+        {myUnpaidExpenses.length > 0 && (
+          <section className="cartoon-card px-4 py-3 bg-gradient-to-r from-[#FFE3EC] via-[#FFF6FA] to-[#E0F2FE] border-2 border-[#FF8FAB] flex flex-wrap items-center justify-between gap-2.5 animate-pop-in">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-2xl bg-[#FF8FAB] text-white flex items-center justify-center shrink-0 shadow-[0_2px_0_#E05780]">
+                <Wallet className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-[#9D2B54]">
+                  คุณมียอดค้างจ่าย {myUnpaidExpenses.length} บิล (รวม{" "}
+                  {myUnpaidTotal.toFixed(2).replace(/\.00$/, "")} {activeTrip.currency})
+                </p>
+                <p className="text-[11px] font-semibold text-[#6E5A78]">
+                  กดปุ่ม &ldquo;จ่ายเงิน&rdquo; เพื่อดูเลขบัญชี / PromptPay / QR Code หรือกดยืนยันจ่ายแล้ว
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {myUnpaidExpenses.map(({ expense, share }) => {
+                const payer = tripMembers.find((m) => m.userId === expense.paidBy)?.profile;
+                const shareLabel = share.toFixed(2).replace(/\.00$/, "");
+                return (
+                  <button
+                    key={expense.id}
+                    type="button"
+                    onClick={() => setQuickPayExpenseId(expense.id)}
+                    className="cartoon-btn px-3.5 py-1.5 rounded-full bg-[#FF477E] hover:bg-[#E0356B] text-white border-2 border-[#9D2B54] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#9D2B54]"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>
+                      จ่ายเงิน: {expense.title} ({shareLabel} {expense.currency}
+                      {payer ? ` • ให้ ${payer.displayName}` : ""})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* RESPONSIVE WORKSPACE:
             Desktop (lg+): Top = Members, Bottom-Left = Map, Bottom-Right = Trip Plan
@@ -533,6 +596,17 @@ function HomePageContent() {
               setSelectedPlaceId(created.id);
             }
           }}
+        />
+      )}
+
+      {quickPayExpense && store.currentUser && (
+        <PayExpenseModal
+          expense={quickPayExpense}
+          members={tripMembers}
+          currentUserId={store.currentUser.id}
+          canManageAll={isOwner}
+          onClose={() => setQuickPayExpenseId(null)}
+          onToggleSettled={store.toggleExpenseSettled}
         />
       )}
     </div>

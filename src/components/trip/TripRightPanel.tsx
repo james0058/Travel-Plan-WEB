@@ -355,6 +355,13 @@ export default function TripRightPanel({
     );
   };
 
+  const myUnpaidCount = expenses.filter(
+    (exp) =>
+      exp.splitAmong?.includes(currentUser.id) &&
+      !isExpenseMemberSettled(exp, currentUser.id) &&
+      getExpenseMemberShare(exp, currentUser.id) > 0
+  ).length;
+
   return (
     <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-white/95">
       {/* Top Sub-tabs + Add Place CTA */}
@@ -363,7 +370,13 @@ export default function TripRightPanel({
           {[
             { id: "timeline" as SubTab, label: `🗓️ แพลน (${scheduledPlaces.length})` },
             { id: "wishlist" as SubTab, label: `📌 Wishlist (${wishlistPlaces.length})` },
-            { id: "budget" as SubTab, label: "💰 งบ & หารบิล" },
+            {
+              id: "budget" as SubTab,
+              label:
+                myUnpaidCount > 0
+                  ? `💰 งบ & หารบิล (ค้าง ${myUnpaidCount})`
+                  : `💰 งบ & หารบิล (${expenses.length})`,
+            },
             { id: "packing" as SubTab, label: `🎒 กระเป๋า (${packingDoneCount}/${packingItems.length})` },
             { id: "info" as SubTab, label: "📝 รายละเอียด" },
           ].map((item) => (
