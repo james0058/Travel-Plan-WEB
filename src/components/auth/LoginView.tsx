@@ -58,7 +58,7 @@ export default function LoginView() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-[calc(100vh-56px)] flex items-center justify-center p-4 sm:p-6">
       <div className="cartoon-card w-full max-w-md p-6 sm:p-8 bg-white/95 space-y-6 animate-pop-in">
         <div className="flex flex-col items-center text-center space-y-2">
           <div className="flex items-center gap-2">

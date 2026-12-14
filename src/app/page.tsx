@@ -168,7 +168,7 @@ function HomePageContent() {
 
   if (!activeTrip) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="flex flex-col pb-3">
         <TopNavbar
           currentUser={store.currentUser}
           isAdmin={store.isAdmin}
@@ -232,7 +232,7 @@ function HomePageContent() {
   const tripTimeline = getTripTimelineStatus(activeTrip, store.todayUtcMs);
 
   return (
-    <div className="min-h-screen flex flex-col pb-8">
+    <div className="flex flex-col pb-2">
       <TopNavbar
         currentUser={store.currentUser}
         isAdmin={store.isAdmin}

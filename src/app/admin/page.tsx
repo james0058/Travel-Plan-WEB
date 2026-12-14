@@ -234,7 +234,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col pb-10">
+    <div className="flex flex-col pb-2">
       <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
