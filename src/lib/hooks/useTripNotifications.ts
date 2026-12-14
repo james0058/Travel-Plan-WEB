@@ -83,6 +83,7 @@ export function useTripNotifications({
     useState<NotificationPermission>("default");
   const [browserSupported, setBrowserSupported] = useState(false);
   const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState<boolean>(true);
+  const [promptDismissed, setPromptDismissed] = useState<boolean>(true);
 
   const prevDbRef = useRef<SharedTripDatabase | null>(null);
   const dismissedToastTimerMap = useRef<Map<string, number>>(new Map());
@@ -111,6 +112,10 @@ export function useTripNotifications({
         if ("Notification" in window) {
           setBrowserSupported(true);
           setBrowserPermission(Notification.permission);
+          const dismissed = window.localStorage.getItem(
+            `puffytrip_notif_prompt_dismissed_${userId}`
+          );
+          setPromptDismissed(dismissed === "1");
         }
       } catch {
         // Ignore storage errors
@@ -472,6 +477,28 @@ export function useTripNotifications({
     }
   }, [browserAlertsEnabled, userId]);
 
+  const dismissPermissionPrompt = useCallback(() => {
+    setPromptDismissed(true);
+    if (userId && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          `puffytrip_notif_prompt_dismissed_${userId}`,
+          "1"
+        );
+      } catch {
+        // Ignore
+      }
+    }
+  }, [userId]);
+
+  const shouldShowPermissionPrompt = Boolean(
+    ready &&
+      currentUser &&
+      browserSupported &&
+      browserPermission === "default" &&
+      !promptDismissed
+  );
+
   return {
     notifications,
     unreadCount,
@@ -483,5 +510,7 @@ export function useTripNotifications({
     browserPermission,
     browserAlertsEnabled,
     toggleBrowserAlerts,
+    shouldShowPermissionPrompt,
+    dismissPermissionPrompt,
   };
 }

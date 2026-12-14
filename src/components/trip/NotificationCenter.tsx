@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, BellOff, BellRing, CheckCheck, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CheckCheck, Sparkles, X } from "lucide-react";
+import { PlaneMascot, SparkleDecor } from "@/components/cartoon/Mascots";
 import type {
   TripNotificationItem,
   TripNotificationKind,
@@ -252,6 +253,72 @@ export function NotificationToastStack({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export function NotificationPermissionModal({
+  onAllow,
+  onLater,
+}: {
+  onAllow: () => void | Promise<void>;
+  onLater: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 bg-[#4A3B52]/35 flex items-center justify-center p-4">
+      <div className="cartoon-card w-full max-w-sm bg-gradient-to-b from-[#FFF7FB] via-white to-[#F2FAFF] border-2 border-[#FF8FAB] shadow-[0_14px_32px_rgba(74,59,82,0.2)] p-5 sm:p-6 text-center space-y-4 animate-pop-in relative overflow-hidden">
+        <button
+          type="button"
+          onClick={onLater}
+          aria-label="ปิดหน้าต่าง"
+          className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#FFE3EC] text-[#9D2B54] flex items-center justify-center cursor-pointer hover:brightness-95"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        {/* Cute wiggling mascot + bell */}
+        <div className="flex items-center justify-center gap-2 pt-1">
+          <PlaneMascot className="w-12 h-12" />
+          <div className="relative w-14 h-14 rounded-3xl bg-[#FFE3EC] border-2 border-[#FF8FAB] shadow-[0_4px_0_#FFB5CC] flex items-center justify-center animate-bell-wiggle">
+            <BellRing className="w-7 h-7 text-[#FF477E]" />
+            <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#FFD166] border-2 border-white flex items-center justify-center text-[10px] font-extrabold text-[#7A4E00]">
+              !
+            </span>
+          </div>
+          <SparkleDecor className="w-6 h-6" />
+        </div>
+
+        <div className="space-y-1.5">
+          <h3 className="text-lg font-extrabold text-[#4A3B52]">
+            เปิดแจ้งเตือนทริปด้วยน้า~ 🔔
+          </h3>
+          <p className="text-xs text-[#6E5A78] leading-relaxed">
+            จะได้ไม่พลาดเวลาเพื่อน{" "}
+            <span className="font-bold text-[#9D2B54]">เพิ่มบิล / หารเงิน</span>{" "}
+            กดจ่ายคืน ขอเข้าทริป หรือปักหมุดที่เที่ยวใหม่!
+          </p>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <button
+            type="button"
+            onClick={onAllow}
+            className="cartoon-btn w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#FF8FAB] to-[#FF5D8F] text-white border-2 border-[#D6336C] shadow-[0_4px_0_#D6336C] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer animate-wiggle-cute hover:brightness-105"
+          >
+            <Bell className="w-4 h-4 animate-bell-wiggle" />
+            <span>อนุญาตแจ้งเตือนเลย!</span>
+            <Sparkles className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onLater}
+            className="w-full py-1.5 rounded-full text-xs font-bold text-[#8C7A96] hover:text-[#4A3B52] cursor-pointer"
+          >
+            ไว้คราวหลัง
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

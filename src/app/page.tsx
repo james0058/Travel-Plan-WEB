@@ -14,7 +14,10 @@ import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
 import ManageMembersModal from "@/components/trip/ManageMembersModal";
 import MembersBar from "@/components/trip/MembersBar";
-import { NotificationToastStack } from "@/components/trip/NotificationCenter";
+import {
+  NotificationPermissionModal,
+  NotificationToastStack,
+} from "@/components/trip/NotificationCenter";
 import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripRightPanel from "@/components/trip/TripRightPanel";
@@ -268,6 +271,12 @@ function HomePageContent() {
               const created = store.createTrip(input);
               setSelectedTripId(created.id);
             }}
+          />
+        )}
+        {notifCenter.shouldShowPermissionPrompt && (
+          <NotificationPermissionModal
+            onAllow={notifCenter.toggleBrowserAlerts}
+            onLater={notifCenter.dismissPermissionPrompt}
           />
         )}
       </div>
@@ -660,6 +669,13 @@ function HomePageContent() {
           canManageAll={isOwner}
           onClose={() => setQuickPayExpenseId(null)}
           onToggleSettled={store.toggleExpenseSettled}
+        />
+      )}
+
+      {notifCenter.shouldShowPermissionPrompt && (
+        <NotificationPermissionModal
+          onAllow={notifCenter.toggleBrowserAlerts}
+          onLater={notifCenter.dismissPermissionPrompt}
         />
       )}
     </div>

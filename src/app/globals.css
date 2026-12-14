@@ -53,6 +53,27 @@ body {
   }
 }
 
+@keyframes bellWiggle {
+  0%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  15% {
+    transform: rotate(-14deg) scale(1.08);
+  }
+  30% {
+    transform: rotate(14deg) scale(1.08);
+  }
+  45% {
+    transform: rotate(-10deg) scale(1.05);
+  }
+  60% {
+    transform: rotate(10deg) scale(1.05);
+  }
+  75% {
+    transform: rotate(-4deg) scale(1.02);
+  }
+}
+
 @keyframes flyPlane {
   0% {
     transform: translate(0px, 0px) rotate(-6deg);
@@ -103,6 +124,11 @@ body {
 
 .animate-wiggle-cute {
   animation: wiggleCute 3s ease-in-out infinite;
+}
+
+.animate-bell-wiggle {
+  animation: bellWiggle 1.6s ease-in-out infinite;
+  transform-origin: top center;
 }
 
 .animate-fly-plane {
