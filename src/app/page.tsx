@@ -11,10 +11,16 @@ import CreateTripModal from "@/components/trip/CreateTripModal";
 import EditTripCoverModal from "@/components/trip/EditTripCoverModal";
 import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
+import ManageMembersModal from "@/components/trip/ManageMembersModal";
 import MembersBar from "@/components/trip/MembersBar";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripRightPanel from "@/components/trip/TripRightPanel";
-import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
+import {
+  getUserTripRole,
+  isUserTripMember,
+  isUserTripOwner,
+  useTripAppStore,
+} from "@/lib/store/trip-store";
 import { isTripActiveOrRecent } from "@/lib/utils/trip-dates";
 import type { Place } from "@/types/trip";
 
@@ -40,6 +46,7 @@ function HomePageContent() {
   const [showAddPlace, setShowAddPlace] = useState(false);
   const [showEditCover, setShowEditCover] = useState(false);
   const [showEditDates, setShowEditDates] = useState(false);
+  const [showManageMembers, setShowManageMembers] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
   useEffect(() => {
@@ -210,8 +217,11 @@ function HomePageContent() {
     );
   }
 
-  const isOwner = activeTrip.ownerId === store.currentUser.id;
-  const isMember = isUserTripMember(activeTrip, tripMembers, store.currentUser);
+  const isOwner = isUserTripOwner(activeTrip, tripMembers, store.currentUser);
+  const myTripRole = getUserTripRole(activeTrip, tripMembers, store.currentUser);
+  const isMember = myTripRole !== null;
+  const canEditTrip = isMember && myTripRole !== "viewer";
+  const canManageMembers = isOwner || myTripRole === "co_owner";
   const dayCount = countTripDays(activeTrip.startDate, activeTrip.endDate);
   const isArchivedTrip = !isTripActiveOrRecent(activeTrip, store.todayUtcMs);
 
@@ -254,7 +264,7 @@ function HomePageContent() {
         <section className="cartoon-card p-4 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              {isMember ? (
+              {canEditTrip ? (
                 <button
                   type="button"
                   onClick={() => setShowEditCover(true)}
@@ -305,7 +315,7 @@ function HomePageContent() {
                   </p>
                 ) : null}
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-bold">
-                  {isMember ? (
+                  {canEditTrip ? (
                     <button
                       type="button"
                       onClick={() => setShowEditDates(true)}
@@ -345,7 +355,11 @@ function HomePageContent() {
               currentUser={store.currentUser}
               isOwner={isOwner}
               isMember={isMember}
+              canInvite={canEditTrip}
+              canApproveRequests={canManageMembers}
+              canManageMembers={canManageMembers}
               onOpenInvite={() => setShowInviteModal(true)}
+              onOpenManageMembers={() => setShowManageMembers(true)}
               onRespondRequest={store.respondJoinRequest}
               onSendJoinRequest={() => store.sendJoinRequest(activeTrip.id)}
             />
@@ -370,7 +384,7 @@ function HomePageContent() {
               expenses={tripExpenses}
               packingItems={tripPacking}
               currentUser={store.currentUser}
-              isMember={isMember}
+              isMember={canEditTrip}
               selectedPlaceId={selectedPlaceId}
               onSelectPlace={setSelectedPlaceId}
               onOpenAddPlace={() => {
@@ -425,6 +439,21 @@ function HomePageContent() {
           onClose={() => setShowEditDates(false)}
           onSave={(startDate, endDate) =>
             store.updateTrip(activeTrip.id, { startDate, endDate })
+          }
+        />
+      )}
+
+      {showManageMembers && (
+        <ManageMembersModal
+          trip={activeTrip}
+          members={tripMembers}
+          isOwner={isOwner}
+          onClose={() => setShowManageMembers(false)}
+          onChangeRole={(memberId, role) =>
+            store.updateTripMemberRole(activeTrip.id, memberId, role)
+          }
+          onRemoveMember={(memberId) =>
+            store.removeTripMember(activeTrip.id, memberId)
           }
         />
       )}

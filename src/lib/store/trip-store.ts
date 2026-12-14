@@ -12,6 +12,7 @@ import type {
   TripExpense,
   TripInvite,
   TripMember,
+  TripMemberRole,
   TripRequest,
   UserProfile,
 } from "@/types/trip";
@@ -149,19 +150,36 @@ function upsertUserRecord(
   ];
 }
 
+export function getUserTripRole(
+  trip: Trip,
+  members: TripMember[],
+  user: UserProfile | null
+): TripMemberRole | null {
+  if (!user) return null;
+  const userEmail = user.email.toLowerCase();
+  if (trip.ownerId === user.id) return "owner";
+  const matched = members.find(
+    (m) =>
+      m.tripId === trip.id &&
+      (m.userId === user.id || m.profile.email.toLowerCase() === userEmail)
+  );
+  return matched ? matched.role : null;
+}
+
+export function isUserTripOwner(
+  trip: Trip,
+  members: TripMember[],
+  user: UserProfile | null
+): boolean {
+  return getUserTripRole(trip, members, user) === "owner";
+}
+
 export function isUserTripMember(
   trip: Trip,
   members: TripMember[],
   user: UserProfile | null
 ): boolean {
-  if (!user) return false;
-  const userEmail = user.email.toLowerCase();
-  if (trip.ownerId === user.id) return true;
-  return members.some(
-    (m) =>
-      m.tripId === trip.id &&
-      (m.userId === user.id || m.profile.email.toLowerCase() === userEmail)
-  );
+  return getUserTripRole(trip, members, user) !== null;
 }
 
 export function useTripAppStore() {
@@ -724,7 +742,11 @@ export function useTripAppStore() {
         if (
           decision === "approved" &&
           !prev.members.some(
-            (m) => m.tripId === target.tripId && m.userId === target.userId
+            (m) =>
+              m.tripId === target.tripId &&
+              (m.userId === target.userId ||
+                m.profile.email.toLowerCase() ===
+                  target.profile.email.toLowerCase())
           )
         ) {
           nextMembers = [
@@ -748,6 +770,106 @@ export function useTripAppStore() {
             actorEmail: currentUser.email,
             actorName: currentUser.displayName,
             detail: `${decision === "approved" ? "อนุมัติ" : "ปฏิเสธ"} ${target.profile.email}`,
+          }),
+        };
+      });
+    },
+    [currentUser, updateDb]
+  );
+
+  const updateTripMemberRole = useCallback(
+    (tripId: string, memberId: string, nextRole: TripMemberRole) => {
+      if (!currentUser) return;
+      updateDb((prev) => {
+        const trip = prev.trips.find((t) => t.id === tripId);
+        if (!trip) return prev;
+        const actorRole = getUserTripRole(trip, prev.members, currentUser);
+        if (actorRole !== "owner" && actorRole !== "co_owner") return prev;
+
+        const target = prev.members.find(
+          (m) => m.id === memberId && m.tripId === tripId
+        );
+        if (!target || target.role === "owner") return prev;
+
+        if (nextRole === "owner") {
+          if (actorRole !== "owner") return prev;
+          return {
+            ...prev,
+            trips: prev.trips.map((t) =>
+              t.id === tripId ? { ...t, ownerId: target.userId } : t
+            ),
+            members: prev.members.map((m) => {
+              if (m.tripId !== tripId) return m;
+              if (m.id === memberId) return { ...m, role: "owner" };
+              if (m.role === "owner") return { ...m, role: "co_owner" };
+              return m;
+            }),
+            activityLogs: appendLog(prev.activityLogs, {
+              action: "member_role",
+              actorEmail: currentUser.email,
+              actorName: currentUser.displayName,
+              detail: `โอนหัวหน้าทริป "${trip.title}" ให้ ${target.profile.email}`,
+            }),
+          };
+        }
+
+        if (actorRole === "co_owner" && nextRole === "co_owner") {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          members: prev.members.map((m) =>
+            m.id === memberId && m.tripId === tripId
+              ? { ...m, role: nextRole }
+              : m
+          ),
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "member_role",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `เปลี่ยนสิทธิ์ ${target.profile.email} เป็น ${nextRole} ในทริป "${trip.title}"`,
+          }),
+        };
+      });
+    },
+    [currentUser, updateDb]
+  );
+
+  const removeTripMember = useCallback(
+    (tripId: string, memberId: string) => {
+      if (!currentUser) return;
+      updateDb((prev) => {
+        const trip = prev.trips.find((t) => t.id === tripId);
+        if (!trip) return prev;
+        const actorRole = getUserTripRole(trip, prev.members, currentUser);
+        if (actorRole !== "owner" && actorRole !== "co_owner") return prev;
+
+        const target = prev.members.find(
+          (m) => m.id === memberId && m.tripId === tripId
+        );
+        if (!target || target.role === "owner") return prev;
+        if (actorRole === "co_owner" && target.role === "co_owner") return prev;
+
+        return {
+          ...prev,
+          members: prev.members.filter(
+            (m) => !(m.tripId === tripId && m.id === memberId)
+          ),
+          requests: prev.requests.filter(
+            (r) =>
+              !(
+                r.tripId === tripId &&
+                (r.userId === target.userId ||
+                  r.profile.email.toLowerCase() ===
+                    target.profile.email.toLowerCase())
+              )
+          ),
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "member_role",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `นำ ${target.profile.email} ออกจากทริป "${trip.title}"`,
           }),
         };
       });
@@ -871,6 +993,8 @@ export function useTripAppStore() {
     togglePlaceVote,
     sendJoinRequest,
     respondJoinRequest,
+    updateTripMemberRole,
+    removeTripMember,
     sendDirectInvite,
     addExpense,
     deleteExpense,

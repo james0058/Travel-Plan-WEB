@@ -31,7 +31,7 @@ export interface RegisteredUser extends UserProfile {
 
 export interface ActivityLog {
   id: string;
-  action: "login" | "create_trip" | "add_place" | "join_request" | "approve_member" | "account_status" | "delete_trip";
+  action: "login" | "create_trip" | "add_place" | "join_request" | "approve_member" | "member_role" | "account_status" | "delete_trip";
   actorEmail: string;
   actorName: string;
   detail: string;
@@ -53,11 +53,13 @@ export interface Trip {
   createdAt: string;
 }
 
+export type TripMemberRole = "owner" | "co_owner" | "member" | "viewer";
+
 export interface TripMember {
   id: string;
   tripId: string;
   userId: string;
-  role: "owner" | "member";
+  role: TripMemberRole;
   joinedAt: string;
   profile: UserProfile;
 }

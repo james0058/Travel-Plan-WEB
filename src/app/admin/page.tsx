@@ -66,6 +66,7 @@ const LOG_BADGE: Record<
   add_place: { label: "เพิ่มสถานที่", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
   join_request: { label: "ขอเข้าทริป", bg: "bg-[#EDE2FF]", text: "text-[#5B328A]" },
   approve_member: { label: "อนุมัติสมาชิก", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
+  member_role: { label: "สิทธิ์สมาชิก", bg: "bg-[#EDE2FF]", text: "text-[#5B328A]" },
   account_status: { label: "สถานะบัญชี", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
   delete_trip: { label: "ลบทริป", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
 };
