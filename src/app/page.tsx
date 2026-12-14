@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calendar, Camera, Clock, Edit3, History, Plus, QrCode, Sparkles, Trash2, Wallet } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
@@ -201,16 +202,14 @@ function HomePageContent() {
               {store.currentUser.email}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={async () => {
-              await store.signOut();
-              router.replace("/login");
-            }}
-            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
-          >
-            ออกจากระบบ
-          </button>
+          <div className="flex justify-center">
+            <BrownDoorLogoutButton
+              onSignOut={async () => {
+                await store.signOut();
+                router.replace("/login");
+              }}
+            />
+          </div>
         </div>
       </div>
     );

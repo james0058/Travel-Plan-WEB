@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Clock, History, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Clock, History, Plus, ShieldCheck } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
 import type { TripNotificationItem } from "@/lib/hooks/useTripNotifications";
@@ -32,7 +33,7 @@ interface TopNavbarProps {
   activeTripId: string;
   onSelectTrip: (id: string) => void;
   onOpenCreateTrip: () => void;
-  onSignOut: () => void;
+  onSignOut: () => void | Promise<void>;
   notificationProps?: TopNavbarNotificationsProps;
 }
 
@@ -243,14 +244,7 @@ export default function TopNavbar({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="p-2 rounded-full bg-[#FFE3EC] text-[#9D2B54] cursor-pointer hover:bg-[#FFD6E8]"
-            title="ออกจากระบบ"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <BrownDoorLogoutButton onSignOut={onSignOut} />
         </div>
       </div>
     </header>

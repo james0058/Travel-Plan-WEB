@@ -137,3 +137,145 @@ export function playEarthShiftSound(intensity: "hover" | "thud" = "hover"): void
     // Ignore audio context restrictions
   }
 }
+
+let lastDoorSoundAt = 0;
+
+function runWithAudioContext(fn: (ctx: AudioContext) => void): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === "running") {
+    fn(ctx);
+    return;
+  }
+  ctx
+    .resume()
+    .then(() => {
+      if (ctx.state === "running") fn(ctx);
+    })
+    .catch(() => {});
+}
+
+/**
+ * Plays a cute wooden door creak + soft chime when hovering or touching the brown logout door.
+ */
+export function playDoorOpenSound(): void {
+  const nowMs = Date.now();
+  if (nowMs - lastDoorSoundAt < 260) return;
+  lastDoorSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+
+      // 1. Soft wooden latch click
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = "triangle";
+      clickOsc.frequency.setValueAtTime(220, t);
+      clickOsc.frequency.exponentialRampToValueAtTime(95, t + 0.045);
+      clickGain.gain.setValueAtTime(0.14, t);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      clickOsc.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickOsc.start(t);
+      clickOsc.stop(t + 0.055);
+
+      // 2. Cute gentle wooden door creak glide
+      const creakOsc = ctx.createOscillator();
+      const creakFilter = ctx.createBiquadFilter();
+      const creakGain = ctx.createGain();
+      creakOsc.type = "sawtooth";
+      creakOsc.frequency.setValueAtTime(260, t + 0.04);
+      creakOsc.frequency.exponentialRampToValueAtTime(410, t + 0.14);
+      creakOsc.frequency.exponentialRampToValueAtTime(320, t + 0.23);
+
+      creakFilter.type = "bandpass";
+      creakFilter.frequency.setValueAtTime(680, t + 0.04);
+      creakFilter.Q.value = 3.2;
+
+      creakGain.gain.setValueAtTime(0.001, t + 0.03);
+      creakGain.gain.linearRampToValueAtTime(0.08, t + 0.08);
+      creakGain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+
+      creakOsc.connect(creakFilter);
+      creakFilter.connect(creakGain);
+      creakGain.connect(ctx.destination);
+      creakOsc.start(t + 0.03);
+      creakOsc.stop(t + 0.26);
+
+      // 3. Tiny warm pastel sparkle note
+      const bellOsc = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bellOsc.type = "sine";
+      bellOsc.frequency.setValueAtTime(784, t + 0.08);
+      bellOsc.frequency.exponentialRampToValueAtTime(1046.5, t + 0.22);
+      bellGain.gain.setValueAtTime(0.001, t + 0.08);
+      bellGain.gain.linearRampToValueAtTime(0.06, t + 0.11);
+      bellGain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      bellOsc.connect(bellGain);
+      bellGain.connect(ctx.destination);
+      bellOsc.start(t + 0.08);
+      bellOsc.stop(t + 0.29);
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
+
+/**
+ * Plays a swirling floral vortex portal whoosh + pastel chime for login/logout transitions.
+ */
+export function playFloralPortalSound(mode: "enter" | "exit"): void {
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+
+      // 1. Swirling flower-wind whoosh (bandpass noise sweep)
+      const noise = ctx.createBufferSource();
+      noise.buffer = getNoiseBuffer(ctx);
+      const band = ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.Q.value = 2.6;
+      if (mode === "enter") {
+        band.frequency.setValueAtTime(320, t);
+        band.frequency.exponentialRampToValueAtTime(1450, t + 0.45);
+        band.frequency.exponentialRampToValueAtTime(620, t + 0.7);
+      } else {
+        band.frequency.setValueAtTime(1180, t);
+        band.frequency.exponentialRampToValueAtTime(380, t + 0.65);
+      }
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.001, t);
+      noiseGain.gain.linearRampToValueAtTime(0.14, t + 0.14);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.68);
+      noise.connect(band);
+      band.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(t);
+      noise.stop(t + 0.7);
+
+      // 2. Magical arpeggio chime
+      const notes =
+        mode === "enter"
+          ? [523.25, 659.25, 783.99, 1046.5] // C5 E5 G5 C6
+          : [987.77, 783.99, 659.25, 523.25]; // B5 G5 E5 C5
+
+      notes.forEach((freq, idx) => {
+        const start = t + idx * 0.095;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.085, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.38);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}

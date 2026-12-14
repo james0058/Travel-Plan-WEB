@@ -13,7 +13,6 @@ import {
   ExternalLink,
   HardDrive,
   History,
-  LogOut,
   MapPin,
   RefreshCw,
   Search,
@@ -24,6 +23,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, PlaneMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
 import {
   isUserTripMember,
@@ -304,17 +304,12 @@ export default function AdminPage() {
               รีเฟรช
             </button>
 
-            <button
-              type="button"
-              onClick={async () => {
+            <BrownDoorLogoutButton
+              onSignOut={async () => {
                 await store.signOut();
                 router.replace("/login");
               }}
-              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              ออก
-            </button>
+            />
           </div>
         </div>
       </header>

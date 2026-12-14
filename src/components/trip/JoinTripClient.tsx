@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Calendar, CheckCircle2, MapPin, Send, Users } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
 import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 
@@ -62,16 +63,14 @@ function JoinTripContent() {
           <h1 className="text-xl font-extrabold text-[#9D2B54]">
             บัญชีถูกระงับการใช้งานชั่วคราว
           </h1>
-          <button
-            type="button"
-            onClick={async () => {
-              await store.signOut();
-              router.replace("/login");
-            }}
-            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
-          >
-            ออกจากระบบ
-          </button>
+          <div className="flex justify-center">
+            <BrownDoorLogoutButton
+              onSignOut={async () => {
+                await store.signOut();
+                router.replace("/login");
+              }}
+            />
+          </div>
         </div>
       </div>
     );

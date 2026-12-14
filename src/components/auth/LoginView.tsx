@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Compass, LogOut, ShieldCheck } from "lucide-react";
+import { AlertCircle, Compass, ShieldCheck } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
+import { triggerFloralPortalNavigation } from "@/components/auth/FloralPortalTransition";
 import {
   CloudMascot,
   PlaneMascot,
@@ -22,16 +24,27 @@ export default function LoginView() {
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const handlingLoginPortalRef = useRef(false);
 
   const isCurrentAdmin = isAdminEmail(currentUser?.email);
   const hasSpecificNext = Boolean(rawNext && rawNext !== "/");
 
   useEffect(() => {
-    if (!ready || !currentUser) return;
+    if (!ready || !currentUser || handlingLoginPortalRef.current) return;
     if (!isCurrentAdmin || hasSpecificNext) {
       router.replace(nextPath);
     }
   }, [ready, currentUser, isCurrentAdmin, hasSpecificNext, router, nextPath]);
+
+  const navigateWithPortal = (target: string) => {
+    handlingLoginPortalRef.current = true;
+    triggerFloralPortalNavigation({
+      mode: "enter",
+      onNavigate: () => {
+        router.replace(target);
+      },
+    });
+  };
 
   const handleGoogleSignIn = async () => {
     setAuthError(null);
@@ -41,12 +54,16 @@ export default function LoginView() {
     }
 
     setIsAuthenticating(true);
+    handlingLoginPortalRef.current = true;
     try {
       const user = await loginWithGoogleOAuth();
       if (!isAdminEmail(user.email) || hasSpecificNext) {
-        router.replace(nextPath);
+        navigateWithPortal(nextPath);
+      } else {
+        handlingLoginPortalRef.current = false;
       }
     } catch (err) {
+      handlingLoginPortalRef.current = false;
       setAuthError(
         err instanceof Error
           ? err.message
@@ -109,7 +126,7 @@ export default function LoginView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => router.replace("/")}
+                onClick={() => navigateWithPortal("/")}
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#FFF0F6] to-[#D6EEFF] border-2 border-[#7CC6FE] shadow-[0_4px_0_#7CC6FE] flex flex-col items-center justify-center gap-2 cursor-pointer"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BCE0FD] flex items-center justify-center text-[#0284C7]">
@@ -122,7 +139,7 @@ export default function LoginView() {
 
               <button
                 type="button"
-                onClick={() => router.replace("/admin")}
+                onClick={() => navigateWithPortal("/admin")}
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#EDE2FF] to-[#FFF3B0] border-2 border-[#B185DB] shadow-[0_4px_0_#B185DB] flex flex-col items-center justify-center gap-2 cursor-pointer"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#D8B4FE] flex items-center justify-center text-[#5B328A]">
@@ -134,16 +151,13 @@ export default function LoginView() {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={async () => {
-                await signOut();
-              }}
-              className="w-full py-2.5 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>ออกจากระบบ</span>
-            </button>
+            <div className="flex justify-center pt-1">
+              <BrownDoorLogoutButton
+                onSignOut={async () => {
+                  await signOut();
+                }}
+              />
+            </div>
           </div>
         ) : (
           <button

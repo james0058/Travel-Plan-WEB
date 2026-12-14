@@ -8,12 +8,12 @@ import {
   Calendar,
   ExternalLink,
   History,
-  LogOut,
   MapPin,
   Sparkles,
   Users,
   Wallet,
 } from "lucide-react";
+import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import {
   PlaneMascot,
   SparkleDecor,
@@ -85,16 +85,14 @@ export default function ProfilePage() {
           <h1 className="text-xl font-extrabold text-[#9D2B54]">
             บัญชีถูกระงับการใช้งานชั่วคราว
           </h1>
-          <button
-            type="button"
-            onClick={async () => {
-              await store.signOut();
-              router.replace("/login");
-            }}
-            className="cartoon-btn px-5 py-2.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold cursor-pointer"
-          >
-            ออกจากระบบ
-          </button>
+          <div className="flex justify-center">
+            <BrownDoorLogoutButton
+              onSignOut={async () => {
+                await store.signOut();
+                router.replace("/login");
+              }}
+            />
+          </div>
         </div>
       </div>
     );
@@ -129,17 +127,12 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={async () => {
+          <BrownDoorLogoutButton
+            onSignOut={async () => {
               await store.signOut();
               router.replace("/login");
             }}
-            className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold flex items-center gap-1 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            ออกจากระบบ
-          </button>
+          />
         </div>
       </header>
 
