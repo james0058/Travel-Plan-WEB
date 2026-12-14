@@ -13,6 +13,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
+import DateRangePicker from "@/components/trip/DateRangePicker";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
 import type {
   PackingItem,
@@ -645,6 +646,7 @@ export default function TripRightPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!editStart || !editEnd) return;
             onUpdateTrip({
               title: editTitle.trim() || trip.title,
               description: editDesc.trim(),
@@ -669,32 +671,19 @@ export default function TripRightPanel({
               className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-                วันเริ่มทริป
-              </label>
-              <input
-                type="date"
-                disabled={!isMember}
-                value={editStart}
-                onChange={(e) => setEditStart(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-                วันจบทริป
-              </label>
-              <input
-                type="date"
-                disabled={!isMember}
-                value={editEnd}
-                min={editStart}
-                onChange={(e) => setEditEnd(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              วันที่เดินทาง
+            </label>
+            <DateRangePicker
+              disabled={!isMember}
+              startDate={editStart}
+              endDate={editEnd}
+              onChange={(s, e) => {
+                setEditStart(s);
+                setEditEnd(e);
+              }}
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1">

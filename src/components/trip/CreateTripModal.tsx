@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import confetti from "canvas-confetti";
 import { X } from "lucide-react";
+import DateRangePicker from "@/components/trip/DateRangePicker";
 import { CUTE_GIF_PRESETS } from "@/lib/constants/categories";
 
 interface CreateTripModalProps {
@@ -24,8 +25,9 @@ export default function CreateTripModal({
 }: CreateTripModalProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [startDate, setStartDate] = useState("2027-02-10");
-  const [endDate, setEndDate] = useState("2027-02-13");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [dateError, setDateError] = useState(false);
   const [countries, setCountries] = useState<string[]>(["TH"]);
   const [coverGifUrl, setCoverGifUrl] = useState(CUTE_GIF_PRESETS[0].url);
   const [currency, setCurrency] = useState("THB");
@@ -43,6 +45,10 @@ export default function CreateTripModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (!startDate || !endDate) {
+      setDateError(true);
+      return;
+    }
     onCreate({
       title: title.trim(),
       description: description.trim(),
@@ -95,32 +101,24 @@ export default function CreateTripModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-                วันออกเดินทาง
-              </label>
-              <input
-                type="date"
-                required
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-                วันกลับ
-              </label>
-              <input
-                type="date"
-                required
-                value={endDate}
-                min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              วันที่เดินทาง *
+            </label>
+            <DateRangePicker
+              startDate={startDate}
+              endDate={endDate}
+              onChange={(s, e) => {
+                setStartDate(s);
+                setEndDate(e);
+                if (s && e) setDateError(false);
+              }}
+            />
+            {dateError && (
+              <p className="text-[11px] font-bold text-[#D6336C] mt-1">
+                กรุณากดเลือกวันเริ่มและวันสิ้นสุด
+              </p>
+            )}
           </div>
 
           <div>
