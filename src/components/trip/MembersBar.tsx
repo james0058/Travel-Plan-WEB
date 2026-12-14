@@ -99,7 +99,7 @@ export default function MembersBar({
             </button>
           ) : myPending ? (
             <span className="px-3.5 py-1.5 rounded-full bg-[#FFF3B0] text-[#92400E] border-2 border-[#FFD166] text-xs font-bold">
-              ⏳ ส่ง Request ขอเข้าทริปแล้ว รอเจ้าของทริปอนุมัติ
+              ⏳ รอการอนุมัติ
             </span>
           ) : (
             <button
@@ -118,7 +118,7 @@ export default function MembersBar({
       {showRequests && pendingRequests.length > 0 && (
         <div className="mt-3 pt-3 border-t-2 border-dashed border-[#F5D0E2]">
           <p className="text-xs font-bold text-[#9D2B54] mb-2">
-            💌 รายชื่อคนที่ Request ขอเข้าทริป ({pendingRequests.length} คน)
+            💌 คำขอเข้าทริป ({pendingRequests.length})
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {pendingRequests.map((req) => (

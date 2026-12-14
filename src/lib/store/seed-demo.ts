@@ -88,8 +88,8 @@ export function createInitialDemoDb(): DemoDatabase {
       },
       {
         id: pastTripId,
-        title: "ทริปแม่ฮ่องสอน-ปาย (จบทริปแล้ว) 🍁",
-        description: "ทริปย้อนหลังเกิน 7 วัน จะถูกซ่อนจากตัวเลือกหน้าหลักและมาอยู่ในหน้า Profile → Trip History",
+        title: "ทริปแม่ฮ่องสอน-ปาย 🍁",
+        description: "ทริปแม่ฮ่องสอน ชมทะเลหมอกปางอุ๋ง และจิบกาแฟที่ปาย",
         startDate: "2026-11-10",
         endDate: "2026-11-13",
         inviteCode: "PAI2026",

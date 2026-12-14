@@ -382,7 +382,7 @@ export default function TripRightPanel({
                     </div>
                     {dayPlaces.length === 0 ? (
                       <div className="text-center py-4 rounded-2xl border-2 border-dashed border-[#F0D9E8] text-xs text-[#8C7A96]">
-                        ยังไม่มีสถานที่ใน Day {day} — กด &ldquo;+ เพิ่มสถานที่&rdquo; หรือย้ายจาก Wishlist ได้เลย
+                        ยังไม่มีสถานที่ใน Day {day}
                       </div>
                     ) : (
                       <div className="space-y-2.5">{dayPlaces.map(renderPlaceCard)}</div>
@@ -399,7 +399,7 @@ export default function TripRightPanel({
         <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
           {wishlistPlaces.length === 0 ? (
             <div className="text-center py-10 text-xs text-[#8C7A96]">
-              📌 กล่อง Wishlist ว่างอยู่ — แปะสถานที่ที่อยากไปก่อน แล้วค่อยจัดลงวันทีหลังได้นะ!
+              ยังไม่มีรายการใน Wishlist
             </div>
           ) : (
             wishlistPlaces.map(renderPlaceCard)

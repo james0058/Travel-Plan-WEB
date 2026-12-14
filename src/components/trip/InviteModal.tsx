@@ -65,7 +65,7 @@ export default function InviteModal({
         <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD] mb-3.5">
           <p className="text-xs font-bold text-[#075985] mb-1.5 flex items-center gap-1">
             <Link2 className="w-3.5 h-3.5" />
-            ลิงก์คำเชิญ (เพื่อนกดเข้ามาส่ง Request รออนุมัติได้)
+            ลิงก์คำเชิญ
           </p>
           <div className="flex gap-2">
             <input
@@ -106,7 +106,7 @@ export default function InviteModal({
         >
           <p className="text-xs font-bold text-[#9D2B54] mb-1.5 flex items-center gap-1">
             <Mail className="w-3.5 h-3.5" />
-            เชิญตรงด้วยอีเมล Google (เพื่อนเข้าทริปได้ทันที)
+            เชิญด้วยอีเมล Google
           </p>
           <div className="flex gap-2">
             <input

@@ -129,11 +129,8 @@ function HomePageContent() {
           <div className="cartoon-card max-w-md w-full p-6 text-center space-y-3">
             <TravelBearMascot className="w-20 h-20 mx-auto" />
             <h1 className="text-xl font-extrabold text-[#4A3B52]">
-              ยังไม่มีทริปที่กำลังจะเดินทาง
+              ยังไม่มีทริป
             </h1>
-            <p className="text-xs text-[#6E5A78]">
-              ทริปที่จบไปแล้วเกิน 7 วันจะถูกเก็บไว้ในหน้า Profile → Trip History ครับ
-            </p>
             <div className="flex justify-center gap-2 pt-2">
               <button
                 type="button"
@@ -194,13 +191,13 @@ function HomePageContent() {
           <div className="cartoon-card px-4 py-2.5 bg-[#EDE2FF]/90 border-[#B185DB] flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#5B328A] flex items-center gap-1.5">
               <History className="w-4 h-4" />
-              กำลังเปิดดูประวัติทริปย้อนหลัง (จบทริปไปแล้วเกิน 7 วัน จึงไม่ได้แสดงในตัวเลือกหน้าหลัก)
+              ประวัติทริป
             </span>
             <Link
               href="/profile"
               className="px-3 py-1 rounded-full bg-white text-[#5B328A] text-xs font-bold border border-[#B185DB]"
             >
-              กลับไปหน้า Profile → Trip History
+              กลับหน้า Profile
             </Link>
           </div>
         )}
@@ -229,9 +226,11 @@ function HomePageContent() {
                   </h1>
                   <SparkleDecor className="w-5 h-5" />
                 </div>
-                <p className="text-xs sm:text-sm text-[#5C4B66] mt-0.5 max-w-2xl">
-                  {activeTrip.description || "มาช่วยกันปักหมุดสถานที่น่ารักๆ ลงทริปนี้กันเถอะ!"}
-                </p>
+                {activeTrip.description ? (
+                  <p className="text-xs sm:text-sm text-[#5C4B66] mt-0.5 max-w-2xl">
+                    {activeTrip.description}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-bold">
                   <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54]">
                     <Calendar className="w-3.5 h-3.5" />

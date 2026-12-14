@@ -83,14 +83,14 @@ export default function CreateTripModal({
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-              ชื่อทริปสุดคิวท์ *
+              ชื่อทริป *
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="เช่น ตะลุยคาเฟ่เชียงใหม่ หรือ ทัวร์โตเกียว-ฟูจิ 🌸"
+              placeholder="เช่น ทริปเชียงใหม่, ทริปโตเกียว"
               className="w-full px-3.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-sm focus:outline-none focus:border-[#FF8FAB]"
             />
           </div>
@@ -125,7 +125,7 @@ export default function CreateTripModal({
 
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1.5">
-              ประเทศที่จะไป (แสดงบนแผนที่การ์ตูน)
+              ประเทศ
             </label>
             <div className="flex flex-wrap gap-2">
               {[

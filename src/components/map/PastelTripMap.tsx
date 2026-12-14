@@ -5,7 +5,7 @@ import { geoMercator, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { ArrowLeft, Compass, MapPin, Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import {
   MAP_PASTEL_PALETTE,
   PLACE_CATEGORIES,
@@ -311,12 +311,7 @@ export default function PastelTripMap({
             <ArrowLeft className="w-3.5 h-3.5" />
             กลับภาพรวมประเทศ
           </button>
-        ) : (
-          <span className="text-[11px] sm:text-xs font-semibold text-[#6E5A78] bg-white/80 px-2.5 py-1 rounded-full border border-[#E5D4FF] flex items-center gap-1">
-            <Compass className="w-3.5 h-3.5 text-[#B185DB]" />
-            กดจังหวัดเพื่อดูอำเภอ/เมือง
-          </span>
-        )}
+        ) : null}
       </div>
 
       {/* Sub-header Layer Info */}
@@ -325,13 +320,12 @@ export default function PastelTripMap({
           <Sparkles className="w-4 h-4 text-[#FF8FAB]" />
           {selectedProvince ? (
             <span>
-              ระดับจังหวัด/มณฑล:{" "}
               <span className="text-[#D6336C]">{selectedProvince.label}</span> (
-              {provincePlaces.length} หมุด)
+              {provincePlaces.length})
             </span>
           ) : (
             <span>
-              แผนที่ระดับประเทศ ({activeCountry === "TH" ? "77 จังหวัด" : activeCountry === "JP" ? "47 จังหวัด" : "ทั่วโลก"})
+              {activeCountry === "TH" ? "ประเทศไทย" : activeCountry === "JP" ? "ญี่ปุ่น" : "แผนที่โลก"}
             </span>
           )}
         </div>
@@ -394,9 +388,7 @@ export default function PastelTripMap({
                       }
                       onMouseEnter={() =>
                         setHoveredName(
-                          hasPlaces
-                            ? `${label} (${matchedPlaces.length} ที่)`
-                            : `${label} (ยังไม่มีในทริป)`
+                          hasPlaces ? `${label} (${matchedPlaces.length})` : label
                         )
                       }
                       onMouseLeave={() => setHoveredName(null)}
@@ -569,13 +561,6 @@ export default function PastelTripMap({
               ยังไม่ไป
             </span>
           </div>
-
-          {selectedProvince && provincePlaces.length === 0 && (
-            <div className="bg-[#FFF3B0] text-[#7A4E00] px-3 py-1 rounded-full text-[11px] font-bold border border-[#F59E0B] flex items-center gap-1">
-              <MapPin className="w-3 h-3" />
-              จังหวัดนี้ยังไม่มีหมุด กดปุ่ม &ldquo;+ เพิ่มสถานที่&rdquo; ได้เลย!
-            </div>
-          )}
         </div>
       </div>
     </div>

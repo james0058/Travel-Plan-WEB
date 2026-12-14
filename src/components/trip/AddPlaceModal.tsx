@@ -214,14 +214,14 @@ export default function AddPlaceModal({
           {/* Google Maps Link / Coords Box */}
           <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD]">
             <label className="block text-xs font-bold text-[#075985] mb-1.5">
-              1. วางลิงก์ Google Maps (maps.app.goo.gl / ลิงก์เต็ม) หรือพิกัด Lat, Lng
+              1. ลิงก์ Google Maps หรือพิกัด
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={mapsInput}
                 onChange={(e) => setMapsInput(e.target.value)}
-                placeholder="เช่น https://maps.app.goo.gl/... หรือ 18.7961, 98.9673"
+                placeholder="https://maps.app.goo.gl/... หรือ 18.7961, 98.9673"
                 className="flex-1 px-3.5 py-2 rounded-xl border-2 border-[#BCE0FD] bg-white text-sm focus:outline-none focus:border-[#7CC6FE]"
               />
               <button
@@ -269,7 +269,7 @@ export default function AddPlaceModal({
           {/* 9 Cute Pastel Categories */}
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1.5">
-              3. เลือกประเภทสถานที่ (แสดงเป็นไอคอนบนแผนที่)
+              3. ประเภทสถานที่
             </label>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {CATEGORY_LIST.map((cat) => {

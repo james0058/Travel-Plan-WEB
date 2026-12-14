@@ -1,22 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
-  Check,
   ChevronDown,
   ChevronUp,
-  Copy,
-  ExternalLink,
-  Key,
-  Lock,
-  Settings,
-  ShieldCheck,
   UserCheck,
-  X,
 } from "lucide-react";
 import {
   CloudMascot,
@@ -31,18 +23,8 @@ export default function LoginView() {
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/";
 
-  const {
-    googleClientId,
-    setGoogleClientId,
-    loginWithGoogleOAuth,
-    loginWithManualGoogle,
-  } = useTripAppStore();
-
-  const [origin, setOrigin] = useState("http://localhost:3200");
-  const [showSetupModal, setShowSetupModal] = useState(false);
-  const [inputClientId, setInputClientId] = useState(googleClientId || "");
-  const [copiedOrigin, setCopiedOrigin] = useState(false);
-  const [saveMessage, setSaveMessage] = useState("");
+  const { googleClientId, loginWithGoogleOAuth, loginWithManualGoogle } =
+    useTripAppStore();
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -52,18 +34,10 @@ export default function LoginView() {
   const [directName, setDirectName] = useState("");
   const [isDirectLoading, setIsDirectLoading] = useState(false);
 
-  useEffect(() => {
-    Promise.resolve().then(() => {
-      if (typeof window !== "undefined") {
-        setOrigin(window.location.origin);
-      }
-    });
-  }, []);
-
   const handleGoogleSignIn = async () => {
     setAuthError(null);
     if (!googleClientId) {
-      setShowSetupModal(true);
+      setAuthError("ยังไม่ได้เชื่อมต่อ Google Client ID");
       return;
     }
 
@@ -72,11 +46,11 @@ export default function LoginView() {
       await loginWithGoogleOAuth();
       router.push(nextPath);
     } catch (err) {
-      const msg =
+      setAuthError(
         err instanceof Error
           ? err.message
-          : "เกิดข้อผิดพลาดในการเชื่อมต่อ Google OAuth (ตรวจสอบ Authorized JavaScript origins ใน Google Cloud Console หรือใช้โหมดอีเมลด้านล่าง)";
-      setAuthError(msg);
+          : "ไม่สามารถเชื่อมต่อ Google ได้ กรุณาลองใหม่"
+      );
     } finally {
       setIsAuthenticating(false);
     }
@@ -85,7 +59,7 @@ export default function LoginView() {
   const handleDirectSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!directEmail.trim() || !directEmail.includes("@")) {
-      setAuthError("กรุณาระบุอีเมล Google ที่ถูกต้อง");
+      setAuthError("กรุณาระบุอีเมลที่ถูกต้อง");
       return;
     }
     setIsDirectLoading(true);
@@ -101,24 +75,8 @@ export default function LoginView() {
     }
   };
 
-  const handleSaveClientId = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanId = inputClientId.trim();
-    if (!cleanId.includes(".apps.googleusercontent.com")) {
-      setSaveMessage("รูปแบบไม่ถูกต้อง: ต้องลงท้ายด้วย .apps.googleusercontent.com");
-      return;
-    }
-    setGoogleClientId(cleanId);
-    setSaveMessage("บันทึก Client ID เรียบร้อย! พร้อมใช้งานแล้ว ✨");
-    setTimeout(() => {
-      setShowSetupModal(false);
-      setSaveMessage("");
-    }, 1000);
-  };
-
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6">
-      {/* Header */}
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <Link
           href="/"
@@ -127,29 +85,8 @@ export default function LoginView() {
           <ArrowLeft className="w-4 h-4" />
           กลับหน้าหลัก
         </Link>
-
-        <div className="flex items-center gap-2">
-          {googleClientId ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border-2 border-[#6EE7B7] text-[11px] font-bold text-[#166534]">
-              <span className="w-2 h-2 rounded-full bg-[#22C55E] animate-pulse" />
-              Google OAuth พร้อมใช้งาน
-            </span>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setInputClientId(googleClientId || "");
-              setShowSetupModal(true);
-            }}
-            className="px-3 py-1 rounded-full bg-white border-2 border-[#EDE2FF] text-[11px] font-bold text-[#5B328A] flex items-center gap-1 cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            ตั้งค่า Client ID
-          </button>
-        </div>
       </header>
 
-      {/* Main Card */}
       <main className="flex-1 flex items-center justify-center py-6">
         <div className="cartoon-card w-full max-w-md p-6 sm:p-8 bg-white/95 space-y-5 animate-pop-in">
           <div className="flex flex-col items-center text-center space-y-2">
@@ -159,33 +96,21 @@ export default function LoginView() {
               <PlaneMascot className="w-10 h-10" />
             </div>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#EDE2FF] text-[#5B328A] border border-[#B185DB]">
-              <Lock className="w-3 h-3" />
-              เข้าสู่ระบบอย่างปลอดภัยด้วยบัญชี Google
-            </span>
-
             <div className="flex items-center gap-1.5">
               <h1 className="text-2xl font-extrabold text-[#4A3B52]">
                 เข้าสู่ระบบ Puffy<span className="text-[#FF5D8F]">Trip</span>
               </h1>
               <SparkleDecor className="w-5 h-5" />
             </div>
-            <p className="text-xs text-[#6E5A78]">
-              ล็อกอินเพื่อสร้างแพลนเที่ยว ชวนเพื่อน Request เข้าทริป และปักหมุดแผนที่ร่วมกัน
-            </p>
           </div>
 
           {authError && (
             <div className="p-3 rounded-2xl bg-[#FFE3EC] border-2 border-[#FF8FAB] text-xs text-[#9D2B54] flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold">ไม่สามารถเข้าสู่ระบบ Google Pop-up ได้</p>
-                <p className="text-[11px] mt-0.5">{authError}</p>
-              </div>
+              <p>{authError}</p>
             </div>
           )}
 
-          {/* Primary Google Sign-In Button */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
@@ -195,7 +120,7 @@ export default function LoginView() {
             {isAuthenticating ? (
               <>
                 <span className="w-4 h-4 border-2 border-[#FF8FAB] border-t-transparent rounded-full animate-spin" />
-                <span>กำลังเชื่อมต่อไปยัง Google...</span>
+                <span>กำลังเข้าสู่ระบบ...</span>
               </>
             ) : (
               <>
@@ -217,19 +142,18 @@ export default function LoginView() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>เข้าสู่ระบบด้วย Google (Sign in with Google)</span>
+                <span>เข้าสู่ระบบด้วย Google</span>
               </>
             )}
           </button>
 
-          {/* Direct Email / Quick Login */}
           <div>
             <button
               type="button"
               onClick={() => setShowDirectLogin((v) => !v)}
               className="w-full flex items-center justify-center gap-1.5 text-xs font-bold text-[#6E5A78] hover:text-[#FF5D8F] py-1 cursor-pointer"
             >
-              <span>หรือ เข้าสู่ระบบด่วนด้วยอีเมล Google</span>
+              <span>เข้าสู่ระบบด้วยอีเมล</span>
               {showDirectLogin ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
@@ -254,7 +178,7 @@ export default function LoginView() {
                   type="text"
                   value={directName}
                   onChange={(e) => setDirectName(e.target.value)}
-                  placeholder="ชื่อเล่นที่แสดงในทริป (ไม่บังคับ)"
+                  placeholder="ชื่อเล่น"
                   className="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#F0D9E8] text-xs"
                 />
                 <button
@@ -263,97 +187,15 @@ export default function LoginView() {
                   className="cartoon-btn w-full py-2 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] shadow-[0_2px_0_#E05780] flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <UserCheck className="w-4 h-4" />
-                  เข้าใช้งานด้วยบัญชีนี้
+                  เข้าสู่ระบบ
                 </button>
               </form>
             )}
           </div>
-
-          <div className="pt-2 border-t border-dashed border-[#F0D9E8] flex items-center justify-center gap-3 text-[11px] font-semibold text-[#7A6685]">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
-              Google OAuth 2.0
-            </span>
-            <span>•</span>
-            <span>Cloudflare D1 Sync</span>
-          </div>
         </div>
       </main>
 
-      <footer className="text-center text-[11px] text-[#8C7A96]">
-        PuffyTrip Pastel Travel Planner ✈️🌸
-      </footer>
-
-      {/* Google OAuth Setup Modal */}
-      {showSetupModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#4A3B52]/40 backdrop-blur-sm">
-          <div className="cartoon-card w-full max-w-md bg-white p-5 space-y-4 animate-pop-in">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-[#4A3B52] flex items-center gap-1.5">
-                <Key className="w-4 h-4 text-[#FF8FAB]" />
-                ตั้งค่า Google OAuth Client ID
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowSetupModal(false)}
-                className="p-1.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-[#EEF7FF] border border-[#BCE0FD] text-xs space-y-1.5">
-              <p className="font-bold text-[#075985]">
-                Origin ปัจจุบัน (ใส่ใน Google Cloud Console):
-              </p>
-              <div className="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-[#BCE0FD]">
-                <code className="font-mono text-[11px] text-[#075985]">{origin}</code>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(origin);
-                    setCopiedOrigin(true);
-                    setTimeout(() => setCopiedOrigin(false), 1800);
-                  }}
-                  className="text-[11px] font-bold text-[#075985] flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedOrigin ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                  {copiedOrigin ? "คัดลอกแล้ว" : "คัดลอก"}
-                </button>
-              </div>
-              <a
-                href="https://console.cloud.google.com/apis/credentials"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#075985] underline"
-              >
-                เปิด Google Cloud Console
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-
-            <form onSubmit={handleSaveClientId} className="space-y-2.5">
-              <input
-                type="text"
-                required
-                value={inputClientId}
-                onChange={(e) => setInputClientId(e.target.value)}
-                placeholder="xxx.apps.googleusercontent.com"
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs font-mono"
-              />
-              {saveMessage && (
-                <p className="text-xs font-bold text-[#15803D]">{saveMessage}</p>
-              )}
-              <button
-                type="submit"
-                className="cartoon-btn w-full py-2 rounded-xl bg-[#7CC6FE] text-white text-xs font-bold border-2 border-[#3B9AE1] cursor-pointer"
-              >
-                บันทึก Client ID
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      <div />
     </div>
   );
 }

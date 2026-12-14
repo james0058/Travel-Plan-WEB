@@ -110,10 +110,10 @@ export default function ProfilePage() {
               }
               className="px-3 py-1.5 rounded-full border-2 border-[#EDE2FF] bg-white text-xs font-bold text-[#4A3B52] cursor-pointer"
             >
-              <option value="ploy">พลอย (Owner)</option>
-              <option value="mikk">มิกซ์ (Member)</option>
-              <option value="fern">เฟิร์น (Member)</option>
-              <option value="pao">เปา (Guest)</option>
+              <option value="ploy">พลอย</option>
+              <option value="mikk">มิกซ์</option>
+              <option value="fern">เฟิร์น</option>
+              <option value="pao">เปา</option>
             </select>
           ) : (
             <span className="text-xs font-bold text-[#166534] bg-[#DCFCE7] px-3 py-1 rounded-full">
@@ -149,13 +149,13 @@ export default function ProfilePage() {
                     ✈️ ทริปทั้งหมด {myTrips.length}
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[#D6EEFF] border border-[#7CC6FE] text-[#075985]">
-                    🌟 ทริปปัจจุบัน/≤7 วัน ({activeCount})
+                    🌟 ปัจจุบัน ({activeCount})
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[#EDE2FF] border border-[#B185DB] text-[#5B328A]">
-                    📜 ประวัติทริป &gt;7 วัน ({archivedCount})
+                    📜 ประวัติ ({archivedCount})
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[#FFF3B0] border border-[#FFD166] text-[#7A4E00]">
-                    📍 ปักหมุดแล้ว {totalPlacesCount} ที่
+                    📍 สถานที่ {totalPlacesCount}
                   </span>
                 </div>
               </div>
@@ -189,19 +189,16 @@ export default function ProfilePage() {
               <div>
                 <h2 className="text-lg sm:text-xl font-extrabold text-[#4A3B52] flex items-center gap-2">
                   <History className="w-5 h-5 text-[#B185DB]" />
-                  Trip History (ประวัติการเดินทางทั้งหมด)
+                  Trip History
                 </h2>
-                <p className="text-xs text-[#6E5A78]">
-                  ทริปที่จบไปแล้วเกิน 7 วันจะถูกเก็บไว้ที่นี่และซ่อนจากตัวเลือกหน้าหลักอัตโนมัติ
-                </p>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: "all" as HistoryFilter, label: `ทั้งหมด (${myTrips.length})` },
-                { id: "active" as HistoryFilter, label: `ปัจจุบัน ≤ 7 วัน (${activeCount})` },
-                { id: "archived" as HistoryFilter, label: `ประวัติ > 7 วัน (${archivedCount})` },
+                { id: "active" as HistoryFilter, label: `ปัจจุบัน (${activeCount})` },
+                { id: "archived" as HistoryFilter, label: `ประวัติ (${archivedCount})` },
               ].map((t) => (
                 <button
                   key={t.id}

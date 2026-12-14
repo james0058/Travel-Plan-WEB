@@ -43,17 +43,9 @@ export default function TopNavbar({
             <PlaneMascot className="w-8 h-8 -ml-3 -mt-3" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
-                Puffy<span className="text-[#FF5D8F]">Trip</span>
-              </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFF3B0] text-[#92400E] border border-[#FFD166]">
-                {authMode === "google" ? "Google Account" : "Demo Mode"}
-              </span>
-            </div>
-            <p className="text-[10px] sm:text-[11px] text-[#7A6685] hidden sm:block">
-              วางแผนเที่ยวพาสเทล ปักหมุดลงแผนที่กับแก๊งเพื่อน ✨
-            </p>
+            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
+              Puffy<span className="text-[#FF5D8F]">Trip</span>
+            </span>
           </div>
         </div>
 
@@ -126,10 +118,10 @@ export default function TopNavbar({
                 }
                 className="text-xs font-bold text-[#4A3B52] bg-transparent focus:outline-none cursor-pointer"
               >
-                <option value="ploy">พลอย (Owner)</option>
-                <option value="mikk">มิกซ์ (Member)</option>
-                <option value="fern">เฟิร์น (Member)</option>
-                <option value="pao">เปา (Guest / Request)</option>
+                <option value="ploy">พลอย</option>
+                <option value="mikk">มิกซ์</option>
+                <option value="fern">เฟิร์น</option>
+                <option value="pao">เปา</option>
               </select>
               <button
                 type="button"

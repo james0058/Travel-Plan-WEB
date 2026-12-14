@@ -137,12 +137,9 @@ function JoinTripContent() {
             </Link>
           </div>
         ) : myRequest?.status === "pending" || submitted ? (
-          <div className="p-4 rounded-2xl bg-[#FFF3B0] border-2 border-[#FFD166] text-center space-y-2">
+          <div className="p-4 rounded-2xl bg-[#FFF3B0] border-2 border-[#FFD166] text-center space-y-1">
             <p className="text-sm font-bold text-[#7A4E00]">
-              ⏳ ส่งคำขอเข้าร่วมทริปเรียบร้อยแล้ว!
-            </p>
-            <p className="text-xs text-[#92400E]">
-              รอเจ้าของทริป ({members.find((m) => m.role === "owner")?.profile.displayName}) กดอนุมัติในหน้าทริปนะครับ
+              ⏳ รอเจ้าของทริปอนุมัติ
             </p>
           </div>
         ) : (
