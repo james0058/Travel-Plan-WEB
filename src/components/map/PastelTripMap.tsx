@@ -5,7 +5,7 @@ import { geoMercator, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { ArrowLeft, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { CloudMascot } from "@/components/cartoon/Mascots";
 import {
   CartoonBalloon,
@@ -24,18 +24,26 @@ import {
   getHardcodedProvinceLabel,
   getHardcodedProvinceShortLabel,
 } from "@/lib/maps/hardcoded-regions";
-import {
-  isMapSoundEnabled,
-  playEarthShiftSound,
-  setMapSoundEnabled,
-} from "@/lib/utils/map-sound";
+import { playEarthShiftSound } from "@/lib/utils/map-sound";
 import type { Place } from "@/types/trip";
+
+export interface MapSelectedProvince {
+  code: string;
+  label: string;
+}
 
 interface PastelTripMapProps {
   places: Place[];
   tripCountries: string[];
   selectedPlaceId: string | null;
   onSelectPlace: (placeId: string) => void;
+  /** When false (main trip view), unvisited provinces/prefectures cannot be clicked into Layer 2. */
+  allowExploreAllRegions?: boolean;
+  /** When true (Profile atlas), always expose all system countries (TH, JP, OTHER). */
+  alwaysShowSystemCountries?: boolean;
+  controlledCountry?: string;
+  onCountryChange?: (code: string) => void;
+  onProvinceChange?: (province: MapSelectedProvince | null) => void;
 }
 
 type MapProps = Record<string, unknown>;
@@ -123,9 +131,16 @@ export default memo(function PastelTripMap({
   tripCountries,
   selectedPlaceId,
   onSelectPlace,
+  allowExploreAllRegions = false,
+  alwaysShowSystemCountries = false,
+  controlledCountry,
+  onCountryChange,
+  onProvinceChange,
 }: PastelTripMapProps) {
   const availableTabs = useMemo(() => {
-    const set = new Set<string>(tripCountries);
+    const set = new Set<string>(
+      alwaysShowSystemCountries ? ["TH", "JP", "OTHER"] : tripCountries
+    );
     for (const p of places) {
       set.add(
         p.countryCode === "TH" || p.countryCode === "JP"
@@ -135,19 +150,46 @@ export default memo(function PastelTripMap({
     }
     if (set.size === 0) set.add("TH");
     return Array.from(set);
-  }, [places, tripCountries]);
+  }, [alwaysShowSystemCountries, places, tripCountries]);
 
-  const [selectedCountry, setSelectedCountry] = useState<string>(
+  const [internalCountry, setInternalCountry] = useState<string>(
     availableTabs[0] || "TH"
   );
-  const activeCountry = availableTabs.includes(selectedCountry)
-    ? selectedCountry
+  const rawCountry = controlledCountry || internalCountry;
+  const activeCountry = availableTabs.includes(rawCountry)
+    ? rawCountry
     : availableTabs[0] || "TH";
 
-  const [selectedProvince, setSelectedProvince] = useState<{
+  const [selectedProvinceState, setSelectedProvinceState] = useState<{
+    country: string;
     code: string;
     label: string;
   } | null>(null);
+
+  const selectedProvince = useMemo<MapSelectedProvince | null>(() => {
+    if (!selectedProvinceState || selectedProvinceState.country !== activeCountry) {
+      return null;
+    }
+    return {
+      code: selectedProvinceState.code,
+      label: selectedProvinceState.label,
+    };
+  }, [activeCountry, selectedProvinceState]);
+
+  const setSelectedProvince = (prov: MapSelectedProvince | null) => {
+    setSelectedProvinceState(
+      prov ? { country: activeCountry, code: prov.code, label: prov.label } : null
+    );
+    onProvinceChange?.(prov);
+  };
+
+  const selectCountry = (code: string) => {
+    setInternalCountry(code);
+    onCountryChange?.(code);
+    setSelectedProvince(null);
+    setHoveredKey(null);
+    setPressedKey(null);
+  };
 
   const [countryGeoState, setCountryGeoState] = useState<{
     key: string;
@@ -160,20 +202,8 @@ export default memo(function PastelTripMap({
 
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const holdTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
-
-  // Hydrate persisted sound preference cleanly after mount
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (!cancelled) setSoundEnabled(isMapSoundEnabled());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Release held state if pointer leaves window / cancels anywhere
   useEffect(() => {
@@ -374,27 +404,57 @@ export default memo(function PastelTripMap({
 
   // Precompute unified region entries with hardcoded Thai/JP/World names and distinct per-tile colors
   const regions: RenderedRegionItem[] = useMemo(() => {
-    return computedFeatures.map(({ feat, dPath, centroid, boxWidth, boxHeight }, idx) => {
-      const props = feat.properties || {};
-      if (!selectedProvince) {
-        const { code, rawLabel } = getFeatureProvinceCode(activeCountry, props);
-        const label = getHardcodedProvinceLabel(activeCountry, code, rawLabel);
-        const shortLabel = getHardcodedProvinceShortLabel(
-          activeCountry,
-          code,
-          rawLabel
+    return computedFeatures.map(
+      ({ feat, dPath, centroid, boxWidth, boxHeight }, idx) => {
+        const props = feat.properties || {};
+        if (!selectedProvince) {
+          const { code, rawLabel } = getFeatureProvinceCode(activeCountry, props);
+          const label = getHardcodedProvinceLabel(activeCountry, code, rawLabel);
+          const shortLabel = getHardcodedProvinceShortLabel(
+            activeCountry,
+            code,
+            rawLabel
+          );
+          const matched =
+            placesByProvince.get(code) ||
+            placesByProvince.get(rawLabel) ||
+            placesByProvince.get(label) ||
+            [];
+          const hasPlaces = matched.length > 0;
+          return {
+            key: `prov-${activeCountry}-${code}-${idx}`,
+            code,
+            label,
+            shortLabel,
+            dPath,
+            centroid,
+            boxWidth,
+            boxHeight,
+            fill: getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
+            hasPlaces,
+            matchedPlaces: matched,
+          };
+        }
+
+        const { code, rawLabel } = getDistrictInfo(activeCountry, props);
+        const label = getHardcodedDistrictLabel(activeCountry, code, rawLabel);
+        const matched = provincePlaces.filter(
+          (p) =>
+            p.districtId === code ||
+            p.districtName === label ||
+            p.districtName === rawLabel
         );
-        const matched =
-          placesByProvince.get(code) ||
-          placesByProvince.get(rawLabel) ||
-          placesByProvince.get(label) ||
-          [];
-        const hasPlaces = matched.length > 0;
+        const hasPlaces =
+          matched.length > 0 ||
+          visitedDistrictKeys.has(code) ||
+          visitedDistrictKeys.has(label) ||
+          visitedDistrictKeys.has(rawLabel);
+
         return {
-          key: `prov-${activeCountry}-${code}-${idx}`,
+          key: `dist-${activeCountry}-${selectedProvince.code}-${code}-${idx}`,
           code,
           label,
-          shortLabel,
+          shortLabel: label,
           dPath,
           centroid,
           boxWidth,
@@ -404,35 +464,7 @@ export default memo(function PastelTripMap({
           matchedPlaces: matched,
         };
       }
-
-      const { code, rawLabel } = getDistrictInfo(activeCountry, props);
-      const label = getHardcodedDistrictLabel(activeCountry, code, rawLabel);
-      const matched = provincePlaces.filter(
-        (p) =>
-          p.districtId === code ||
-          p.districtName === label ||
-          p.districtName === rawLabel
-      );
-      const hasPlaces =
-        matched.length > 0 ||
-        visitedDistrictKeys.has(code) ||
-        visitedDistrictKeys.has(label) ||
-        visitedDistrictKeys.has(rawLabel);
-
-      return {
-        key: `dist-${activeCountry}-${selectedProvince.code}-${code}-${idx}`,
-        code,
-        label,
-        shortLabel: label,
-        dPath,
-        centroid,
-        boxWidth,
-        boxHeight,
-        fill: getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
-        hasPlaces,
-        matchedPlaces: matched,
-      };
-    });
+    );
   }, [
     activeCountry,
     computedFeatures,
@@ -442,9 +474,16 @@ export default memo(function PastelTripMap({
     visitedDistrictKeys,
   ]);
 
+  // Regions in Layer 1 that have places permanently protrude slightly in 3D!
+  const inTripRaisedRegions = useMemo(
+    () => (!selectedProvince ? regions.filter((r) => r.hasPlaces) : []),
+    [regions, selectedProvince]
+  );
+
   // Identify the region matching the currently selected Place Pin so that cell pops up too!
   const selectedPlace = useMemo(
-    () => (selectedPlaceId ? places.find((p) => p.id === selectedPlaceId) || null : null),
+    () =>
+      selectedPlaceId ? places.find((p) => p.id === selectedPlaceId) || null : null,
     [places, selectedPlaceId]
   );
 
@@ -487,6 +526,12 @@ export default memo(function PastelTripMap({
     ? regions.find((r) => r.key === hoveredKey) || null
     : null;
 
+  const canDrillIntoProvince = (region: RenderedRegionItem): boolean => {
+    if (selectedProvince) return false;
+    if (activeCountry !== "TH" && activeCountry !== "JP") return false;
+    return allowExploreAllRegions || region.hasPlaces;
+  };
+
   const startHold = (region: RenderedRegionItem) => {
     if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current);
     longPressFiredRef.current = false;
@@ -505,18 +550,11 @@ export default memo(function PastelTripMap({
     setPressedKey(null);
   };
 
-  const handleToggleSound = () => {
-    const next = !soundEnabled;
-    setSoundEnabled(next);
-    setMapSoundEnabled(next);
-    if (next) {
-      playEarthShiftSound("thud");
-    }
-  };
-
   const isPressedLift = Boolean(pressedKey && pressedKey === activeElevatedKey);
-  const activeLiftY = isPressedLift ? -11 : -7.5;
-  const activeScale = isPressedLift ? 1.055 : 1.038;
+  const activeLiftY = isPressedLift ? -12.5 : -9;
+  const activeScale = isPressedLift ? 1.06 : 1.042;
+  const inTripBaseLiftY = -4.5;
+  const inTripBaseScale = 1.018;
 
   return (
     <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-gradient-to-b from-[#E6F4FF]/90 via-[#FFF9F0]/95 to-[#FFEBF3]/80">
@@ -543,10 +581,7 @@ export default memo(function PastelTripMap({
                 type="button"
                 onClick={() => {
                   playEarthShiftSound("thud");
-                  setSelectedCountry(code);
-                  setSelectedProvince(null);
-                  setHoveredKey(null);
-                  setPressedKey(null);
+                  selectCountry(code);
                 }}
                 className={`cartoon-btn px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border-2 flex items-center gap-1.5 cursor-pointer ${
                   active
@@ -659,7 +694,23 @@ export default memo(function PastelTripMap({
             aria-label="Interactive Pastel Travel Map"
           >
             <defs>
-              {/* Crisp 3D extruded tile shadow for hovered / held / pin-selected cells */}
+              {/* Soft permanent 3D lift for in-trip provinces */}
+              <filter
+                id="tile-intrip-shadow"
+                x="-20%"
+                y="-20%"
+                width="140%"
+                height="150%"
+              >
+                <feDropShadow
+                  dx="0"
+                  dy="4.5"
+                  stdDeviation="2.6"
+                  floodColor="#3F2E56"
+                  floodOpacity="0.34"
+                />
+              </filter>
+              {/* Crisp high 3D extruded tile shadow for hovered / held / pin-selected cells */}
               <filter
                 id="tile-extrude-shadow"
                 x="-25%"
@@ -669,10 +720,10 @@ export default memo(function PastelTripMap({
               >
                 <feDropShadow
                   dx="0"
-                  dy="8"
-                  stdDeviation="4.5"
+                  dy="9"
+                  stdDeviation="4.8"
                   floodColor="#2D2338"
-                  floodOpacity="0.45"
+                  floodOpacity="0.48"
                 />
               </filter>
               <filter
@@ -692,33 +743,33 @@ export default memo(function PastelTripMap({
               </filter>
             </defs>
 
-            {/* BASE REGION TILES (Distinct color per cell + hardcoded labels) */}
+            {/* BASE REGION TILES (Distinct color per cell + hit targets + hardcoded labels) */}
             <g>
               {regions.map((region) => {
                 const isElevated = region.key === activeElevatedKey;
+                const isPermanentRaised = !selectedProvince && region.hasPlaces;
+                const clickable = canDrillIntoProvince(region);
                 const showInlineLabel =
                   !isElevated &&
+                  !isPermanentRaised &&
                   !Number.isNaN(region.centroid[0]) &&
                   !Number.isNaN(region.centroid[1]) &&
                   (selectedProvince
                     ? region.boxWidth >= 20 && region.boxHeight >= 13
-                    : region.hasPlaces ||
-                      (region.boxWidth >= 32 && region.boxHeight >= 20));
+                    : region.boxWidth >= 32 && region.boxHeight >= 20);
 
                 return (
                   <g
                     key={region.key}
-                    className={
-                      activeCountry === "TH" || activeCountry === "JP"
-                        ? "cursor-pointer"
-                        : "cursor-grab"
-                    }
+                    className={clickable ? "cursor-pointer" : "cursor-default"}
                     onPointerEnter={() => {
                       setHoveredKey(region.key);
                       playEarthShiftSound("hover");
                     }}
                     onPointerLeave={() => {
-                      setHoveredKey((prev) => (prev === region.key ? null : prev));
+                      setHoveredKey((prev) =>
+                        prev === region.key ? null : prev
+                      );
                       endHold();
                     }}
                     onPointerDown={() => startHold(region)}
@@ -728,10 +779,7 @@ export default memo(function PastelTripMap({
                         longPressFiredRef.current = false;
                         return;
                       }
-                      if (
-                        !selectedProvince &&
-                        (activeCountry === "TH" || activeCountry === "JP")
-                      ) {
+                      if (canDrillIntoProvince(region)) {
                         playEarthShiftSound("thud");
                         setSelectedProvince({
                           code: region.code,
@@ -746,13 +794,15 @@ export default memo(function PastelTripMap({
                       d={region.dPath}
                       fill={region.fill}
                       fillOpacity={region.hasPlaces ? 0.96 : 0.86}
-                      stroke={region.hasPlaces ? "#FFFFFF" : "rgba(255,255,255,0.45)"}
+                      stroke={
+                        region.hasPlaces ? "#FFFFFF" : "rgba(255,255,255,0.45)"
+                      }
                       strokeWidth={region.hasPlaces ? 1.5 : 0.85}
                     />
                     {showInlineLabel && (
                       <text
                         x={region.centroid[0]}
-                        y={region.centroid[1] + (region.hasPlaces && !selectedProvince ? 20 : 0)}
+                        y={region.centroid[1]}
                         textAnchor="middle"
                         dominantBaseline="central"
                         fontSize={selectedProvince ? 7.5 : 6.8}
@@ -774,10 +824,59 @@ export default memo(function PastelTripMap({
               })}
             </g>
 
-            {/* RAISED 3D EXTRUDED TILE OVERLAY (Hover / Press-Hold / Pinned Place Selection) */}
+            {/* PERMANENTLY RAISED 3D IN-TRIP PROVINCES (Layer 1) */}
+            {inTripRaisedRegions.map((region) => {
+              if (region.key === activeElevatedKey) return null;
+              const [cx, cy] = region.centroid;
+              if (Number.isNaN(cx) || Number.isNaN(cy)) return null;
+              return (
+                <g key={`raised-trip-${region.key}`} className="pointer-events-none">
+                  <g
+                    transform={`translate(${cx}, ${cy + 0.5}) scale(${inTripBaseScale}) translate(${-cx}, ${-cy})`}
+                    filter="url(#tile-intrip-shadow)"
+                  >
+                    <path
+                      d={region.dPath}
+                      fill="#3B2B4B"
+                      fillOpacity={0.42}
+                      stroke="#3B2B4B"
+                      strokeWidth={1.8}
+                    />
+                  </g>
+                  <g
+                    transform={`translate(${cx}, ${cy + inTripBaseLiftY}) scale(${inTripBaseScale}) translate(${-cx}, ${-cy})`}
+                  >
+                    <path
+                      d={region.dPath}
+                      fill={region.fill}
+                      fillOpacity={0.99}
+                      stroke="#FFFFFF"
+                      strokeWidth={2.1}
+                    />
+                    <text
+                      x={cx}
+                      y={cy + 20}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={7.2}
+                      fontWeight="800"
+                      fill="#4A3B52"
+                      stroke="rgba(255,255,255,0.95)"
+                      strokeWidth={2.6}
+                      style={{ paintOrder: "stroke" }}
+                    >
+                      {region.shortLabel}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+
+            {/* ACTIVE HIGHEST 3D EXTRUDED TILE OVERLAY (Hover / Press-Hold / Pinned Place Selection) */}
             {activeElevatedRegion &&
               !Number.isNaN(activeElevatedRegion.centroid[0]) &&
-              !Number.isNaN(activeElevatedRegion.centroid[1]) && (() => {
+              !Number.isNaN(activeElevatedRegion.centroid[1]) &&
+              (() => {
                 const [cx, cy] = activeElevatedRegion.centroid;
                 const isPinnedHighlight =
                   pinnedRegionKey === activeElevatedRegion.key &&
@@ -793,9 +892,9 @@ export default memo(function PastelTripMap({
                       <path
                         d={activeElevatedRegion.dPath}
                         fill="#2A2036"
-                        fillOpacity={0.55}
+                        fillOpacity={0.58}
                         stroke="#2A2036"
-                        strokeWidth={2.4}
+                        strokeWidth={2.5}
                       />
                     </g>
 
@@ -803,7 +902,8 @@ export default memo(function PastelTripMap({
                     <g
                       transform={`translate(${cx}, ${cy + activeLiftY}) scale(${activeScale}) translate(${-cx}, ${-cy})`}
                       style={{
-                        transition: "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
+                        transition:
+                          "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
                       }}
                     >
                       <path
@@ -815,7 +915,12 @@ export default memo(function PastelTripMap({
                       />
                       <text
                         x={cx}
-                        y={cy + (activeElevatedRegion.hasPlaces && !selectedProvince ? 21 : 0)}
+                        y={
+                          cy +
+                          (activeElevatedRegion.hasPlaces && !selectedProvince
+                            ? 21
+                            : 0)
+                        }
                         textAnchor="middle"
                         dominantBaseline="central"
                         fontSize={9}
@@ -852,22 +957,29 @@ export default memo(function PastelTripMap({
                   "_"
                 );
                 const liftOffset =
-                  region.key === activeElevatedKey ? activeLiftY : 0;
+                  region.key === activeElevatedKey
+                    ? activeLiftY
+                    : inTripBaseLiftY;
 
                 return (
                   <g
                     key={`badge-${region.key}`}
                     transform={`translate(${cx}, ${cy + liftOffset})`}
-                    className="cursor-pointer"
+                    className={
+                      canDrillIntoProvince(region) ? "cursor-pointer" : "cursor-default"
+                    }
                     style={{
-                      transition: "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
+                      transition:
+                        "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
                     }}
                     onPointerEnter={() => {
                       setHoveredKey(region.key);
                       playEarthShiftSound("hover");
                     }}
                     onPointerLeave={() => {
-                      setHoveredKey((prev) => (prev === region.key ? null : prev));
+                      setHoveredKey((prev) =>
+                        prev === region.key ? null : prev
+                      );
                       endHold();
                     }}
                     onPointerDown={() => startHold(region)}
@@ -877,7 +989,7 @@ export default memo(function PastelTripMap({
                         longPressFiredRef.current = false;
                         return;
                       }
-                      if (activeCountry === "TH" || activeCountry === "JP") {
+                      if (canDrillIntoProvince(region)) {
                         playEarthShiftSound("thud");
                         setSelectedProvince({
                           code: region.code,
@@ -944,120 +1056,122 @@ export default memo(function PastelTripMap({
 
             {/* LAYER 2 (OR WORLD FALLBACK) PLACE PINS */}
             {(selectedProvince || activeCountry === "OTHER") &&
-              (selectedProvince ? provincePlaces : countryPlaces).map((place, i) => {
-                const pt = projection([place.lng, place.lat]);
-                if (!pt) return null;
-                const cat = PLACE_CATEGORIES[place.category];
-                const isSelected = selectedPlaceId === place.id;
-                const offsetX = (i % 3) * 3 - 3;
-                const offsetY = Math.floor(i / 3) * 3 - 2;
-                const pinClipId = `pin-icon-${place.id}`.replace(
-                  /[^a-zA-Z0-9_-]/g,
-                  "_"
-                );
-                const displayEmoji = place.customEmoji || cat.emoji;
+              (selectedProvince ? provincePlaces : countryPlaces).map(
+                (place, i) => {
+                  const pt = projection([place.lng, place.lat]);
+                  if (!pt) return null;
+                  const cat = PLACE_CATEGORIES[place.category];
+                  const isSelected = selectedPlaceId === place.id;
+                  const offsetX = (i % 3) * 3 - 3;
+                  const offsetY = Math.floor(i / 3) * 3 - 2;
+                  const pinClipId = `pin-icon-${place.id}`.replace(
+                    /[^a-zA-Z0-9_-]/g,
+                    "_"
+                  );
+                  const displayEmoji = place.customEmoji || cat.emoji;
 
-                // Elevate the pin along with its parent raised tile!
-                const parentRegion = regions.find(
-                  (r) =>
-                    r.matchedPlaces.some((p) => p.id === place.id) ||
-                    r.code === place.districtId ||
-                    r.label === place.districtName ||
-                    (activeCountry === "OTHER" &&
-                      r.code.toLowerCase() === place.countryName.toLowerCase())
-                );
-                const pinLiftY =
-                  (parentRegion && parentRegion.key === activeElevatedKey) ||
-                  isSelected
-                    ? activeLiftY
-                    : 0;
+                  const parentRegion = regions.find(
+                    (r) =>
+                      r.matchedPlaces.some((p) => p.id === place.id) ||
+                      r.code === place.districtId ||
+                      r.label === place.districtName ||
+                      (activeCountry === "OTHER" &&
+                        r.code.toLowerCase() === place.countryName.toLowerCase())
+                  );
+                  const pinLiftY =
+                    (parentRegion && parentRegion.key === activeElevatedKey) ||
+                    isSelected
+                      ? activeLiftY
+                      : 0;
 
-                return (
-                  <g
-                    key={place.id}
-                    transform={`translate(${pt[0] + offsetX}, ${
-                      pt[1] + offsetY + pinLiftY
-                    })`}
-                    className="cursor-pointer"
-                    style={{
-                      transition: "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
-                    }}
-                    filter="url(#pin-soft-shadow)"
-                    onPointerEnter={() => {
-                      if (parentRegion) setHoveredKey(parentRegion.key);
-                      playEarthShiftSound("hover");
-                    }}
-                    onPointerLeave={() => {
-                      setHoveredKey(null);
-                    }}
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      playEarthShiftSound("thud");
-                      if (parentRegion) {
-                        setPressedKey(parentRegion.key);
-                      }
-                    }}
-                    onPointerUp={(e) => {
-                      e.stopPropagation();
-                      endHold();
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playEarthShiftSound("thud");
-                      onSelectPlace(place.id);
-                    }}
-                  >
-                    {isSelected && (
-                      <circle
-                        r={23}
-                        fill="none"
-                        stroke="#FF5D8F"
-                        strokeWidth={3}
-                        strokeDasharray="4 3"
-                      />
-                    )}
-                    <path
-                      d="M0 0 C-10 -12 -15 -22 0 -30 C15 -22 10 -12 0 0 Z"
-                      fill={cat.pinBg}
-                      stroke="#FFFFFF"
-                      strokeWidth={2.5}
-                    />
-                    <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
-                    {place.iconUrl ? (
-                      <>
-                        <defs>
-                          <clipPath id={pinClipId}>
-                            <circle cx={0} cy={-18} r={8.5} />
-                          </clipPath>
-                        </defs>
-                        <image
-                          href={place.iconUrl}
-                          x={-8.5}
-                          y={-26.5}
-                          width={17}
-                          height={17}
-                          clipPath={`url(#${pinClipId})`}
-                          preserveAspectRatio="xMidYMid slice"
+                  return (
+                    <g
+                      key={place.id}
+                      transform={`translate(${pt[0] + offsetX}, ${
+                        pt[1] + offsetY + pinLiftY
+                      })`}
+                      className="cursor-pointer"
+                      style={{
+                        transition:
+                          "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
+                      }}
+                      filter="url(#pin-soft-shadow)"
+                      onPointerEnter={() => {
+                        if (parentRegion) setHoveredKey(parentRegion.key);
+                        playEarthShiftSound("hover");
+                      }}
+                      onPointerLeave={() => {
+                        setHoveredKey(null);
+                      }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        playEarthShiftSound("thud");
+                        if (parentRegion) {
+                          setPressedKey(parentRegion.key);
+                        }
+                      }}
+                      onPointerUp={(e) => {
+                        e.stopPropagation();
+                        endHold();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playEarthShiftSound("thud");
+                        onSelectPlace(place.id);
+                      }}
+                    >
+                      {isSelected && (
+                        <circle
+                          r={23}
+                          fill="none"
+                          stroke="#FF5D8F"
+                          strokeWidth={3}
+                          strokeDasharray="4 3"
                         />
-                      </>
-                    ) : (
-                      <text
-                        x={0}
-                        y={-17}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fontSize="12"
-                      >
-                        {displayEmoji}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
+                      )}
+                      <path
+                        d="M0 0 C-10 -12 -15 -22 0 -30 C15 -22 10 -12 0 0 Z"
+                        fill={cat.pinBg}
+                        stroke="#FFFFFF"
+                        strokeWidth={2.5}
+                      />
+                      <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
+                      {place.iconUrl ? (
+                        <>
+                          <defs>
+                            <clipPath id={pinClipId}>
+                              <circle cx={0} cy={-18} r={8.5} />
+                            </clipPath>
+                          </defs>
+                          <image
+                            href={place.iconUrl}
+                            x={-8.5}
+                            y={-26.5}
+                            width={17}
+                            height={17}
+                            clipPath={`url(#${pinClipId})`}
+                            preserveAspectRatio="xMidYMid slice"
+                          />
+                        </>
+                      ) : (
+                        <text
+                          x={0}
+                          y={-17}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize="12"
+                        >
+                          {displayEmoji}
+                        </text>
+                      )}
+                    </g>
+                  );
+                }
+              )}
           </svg>
         )}
 
-        {/* Map Legend & Sound Toggle */}
+        {/* Map Legend (Sound always active — toggle removed as requested) */}
         <div className="absolute bottom-2.5 left-2.5 right-2.5 z-[2] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-2.5 bg-white/95 px-3 py-1.5 rounded-full border border-[#F0D9E8] text-[11px] font-semibold shadow-sm">
             <span className="flex items-center gap-1">
@@ -1069,24 +1183,6 @@ export default memo(function PastelTripMap({
               ยังไม่ไป
             </span>
           </div>
-
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            title={soundEnabled ? "ปิดเสียงแผ่นดินขยับ" : "เปิดเสียงแผ่นดินขยับ"}
-            className={`pointer-events-auto cartoon-btn px-2.5 py-1 rounded-full border text-[11px] font-bold flex items-center gap-1 shadow-sm cursor-pointer ${
-              soundEnabled
-                ? "bg-[#FFF7EC] border-[#D4A373] text-[#7A4B2C]"
-                : "bg-white/90 border-[#E5D7E4] text-[#8C7A96]"
-            }`}
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-3.5 h-3.5 text-[#B67B52]" />
-            ) : (
-              <VolumeX className="w-3.5 h-3.5" />
-            )}
-            <span>{soundEnabled ? "เสียงขยับ" : "ปิดเสียง"}</span>
-          </button>
         </div>
       </div>
     </div>

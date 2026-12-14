@@ -19,6 +19,7 @@ import {
   SparkleDecor,
   TravelBearMascot,
 } from "@/components/cartoon/Mascots";
+import TravelAtlasSection from "@/components/profile/TravelAtlasSection";
 import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 import {
   getTripTimelineStatus,
@@ -179,6 +180,9 @@ export default function ProfilePage() {
             </div>
           </div>
         </section>
+
+        {/* Cumulative Travel Atlas Map Section */}
+        <TravelAtlasSection myTrips={myTrips} allPlaces={store.db.places} />
 
         {/* Trip History Section */}
         <section className="cartoon-card p-4 sm:p-6 bg-white/95 space-y-4">
