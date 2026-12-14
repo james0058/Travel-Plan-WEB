@@ -5,14 +5,18 @@ import { geoMercator, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft, Minus, Plus, Sparkles } from "lucide-react";
 import { CloudMascot } from "@/components/cartoon/Mascots";
 import {
   CartoonBalloon,
   CartoonBird,
+  CartoonDonut,
+  CartoonIceCream,
+  CartoonLollipop,
   CartoonMountain,
   CartoonSailboat,
   CartoonSun,
+  CartoonToffee,
   CartoonTree,
 } from "@/components/map/MapDecorations";
 import {
@@ -24,6 +28,7 @@ import {
   getHardcodedProvinceLabel,
   getHardcodedProvinceShortLabel,
 } from "@/lib/maps/hardcoded-regions";
+import { safeDecodeText } from "@/lib/utils/decode-text";
 import { playEarthShiftSound } from "@/lib/utils/map-sound";
 import type { Place } from "@/types/trip";
 
@@ -63,6 +68,10 @@ interface RenderedRegionItem {
 }
 
 const topoCache = new Map<string, FeatureCollection<Geometry, MapProps>>();
+
+const ZOOM_MIN = 0.7;
+const ZOOM_MAX = 3.0;
+const ZOOM_STEP = 0.1;
 
 async function loadTopoFeatures(
   url: string,
@@ -176,10 +185,15 @@ export default memo(function PastelTripMap({
     };
   }, [activeCountry, selectedProvinceState]);
 
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
   const setSelectedProvince = (prov: MapSelectedProvince | null) => {
     setSelectedProvinceState(
       prov ? { country: activeCountry, code: prov.code, label: prov.label } : null
     );
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
     onProvinceChange?.(prov);
   };
 
@@ -189,6 +203,8 @@ export default memo(function PastelTripMap({
     setSelectedProvince(null);
     setHoveredKey(null);
     setPressedKey(null);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
   };
 
   const [countryGeoState, setCountryGeoState] = useState<{
@@ -204,8 +220,18 @@ export default memo(function PastelTripMap({
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    origPanX: number;
+    origPanY: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, origPanX: 0, origPanY: 0 });
+  const dragSuppressClickRef = useRef(false);
 
-  // Release held state if pointer leaves window / cancels anywhere
+  // Release held state & drag if pointer leaves window / cancels anywhere
   useEffect(() => {
     const clearPress = () => {
       if (holdTimerRef.current) {
@@ -213,6 +239,15 @@ export default memo(function PastelTripMap({
         holdTimerRef.current = null;
       }
       setPressedKey(null);
+      if (dragStateRef.current.active) {
+        if (dragStateRef.current.moved) {
+          dragSuppressClickRef.current = true;
+          window.setTimeout(() => {
+            dragSuppressClickRef.current = false;
+          }, 80);
+        }
+        dragStateRef.current.active = false;
+      }
     };
     window.addEventListener("pointerup", clearPress);
     window.addEventListener("pointercancel", clearPress);
@@ -474,7 +509,7 @@ export default memo(function PastelTripMap({
     visitedDistrictKeys,
   ]);
 
-  // Regions in Layer 1 that have places permanently protrude slightly in 3D!
+  // Regions in Layer 1 that have places protrude higher on top of the raised map plateau
   const inTripRaisedRegions = useMemo(
     () => (!selectedProvince ? regions.filter((r) => r.hasPlaces) : []),
     [regions, selectedProvince]
@@ -526,6 +561,14 @@ export default memo(function PastelTripMap({
     ? regions.find((r) => r.key === hoveredKey) || null
     : null;
 
+  // Sweet-Treats Province Popup Card when hovering or holding a region in Country Layer
+  const sweetPreviewKey = !selectedProvince ? pressedKey || hoveredKey : null;
+  const sweetPreviewRegion = useMemo(() => {
+    if (!sweetPreviewKey) return null;
+    const found = regions.find((r) => r.key === sweetPreviewKey) || null;
+    return found && found.matchedPlaces.length > 0 ? found : null;
+  }, [regions, sweetPreviewKey]);
+
   const canDrillIntoProvince = (region: RenderedRegionItem): boolean => {
     if (selectedProvince) return false;
     if (activeCountry !== "TH" && activeCountry !== "JP") return false;
@@ -550,14 +593,35 @@ export default memo(function PastelTripMap({
     setPressedKey(null);
   };
 
+  const handleZoomStep = (delta: number) => {
+    setZoom((prev) => {
+      const next = Math.round((prev + delta) * 10) / 10;
+      const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next));
+      if (clamped <= 1) setPan({ x: 0, y: 0 });
+      return clamped;
+    });
+    playEarthShiftSound("hover");
+  };
+
+  // Compute sharp SVG viewBox from zoom & pan
+  const vbW = 600 / zoom;
+  const vbH = 620 / zoom;
+  const maxPanX = Math.max(0, (600 - vbW) / 2 + 120);
+  const maxPanY = Math.max(0, (620 - vbH) / 2 + 120);
+  const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, pan.x));
+  const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, pan.y));
+  const vbX = (600 - vbW) / 2 + clampedPanX;
+  const vbY = (620 - vbH) / 2 + clampedPanY;
+
   const isPressedLift = Boolean(pressedKey && pressedKey === activeElevatedKey);
-  const activeLiftY = isPressedLift ? -12.5 : -9;
-  const activeScale = isPressedLift ? 1.06 : 1.042;
-  const inTripBaseLiftY = -4.5;
-  const inTripBaseScale = 1.018;
+  const activeLiftY = isPressedLift ? -14.5 : -10.5;
+  const activeScale = isPressedLift ? 1.062 : 1.044;
+  const inTripBaseLiftY = -6;
+  const inTripBaseScale = 1.022;
+  const baseTileLiftY = -2;
 
   return (
-    <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-gradient-to-b from-[#E6F4FF]/90 via-[#FFF9F0]/95 to-[#FFEBF3]/80">
+    <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-gradient-to-b from-[#E6F4FF]/95 via-[#FFF9F0]/95 to-[#FFEBF3]/85 shadow-[0_7px_0_#E3C8DC,0_14px_26px_rgba(74,59,82,0.12)]">
       {/* Top Country Switcher & Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -651,7 +715,10 @@ export default memo(function PastelTripMap({
       </div>
 
       {/* Interactive SVG Canvas */}
-      <div className="relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB] overflow-hidden shadow-inner">
+      <div
+        className="relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB] overflow-hidden shadow-inner select-none"
+        onContextMenu={(e) => e.preventDefault()}
+      >
         {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat) */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
           <CloudMascot className="w-12 h-8" />
@@ -667,14 +734,85 @@ export default memo(function PastelTripMap({
         <div className="pointer-events-none absolute top-24 right-2.5 opacity-75 animate-float-cloud">
           <CloudMascot className="w-10 h-7" />
         </div>
-        <div className="pointer-events-none absolute bottom-11 left-2.5 flex items-end gap-0.5 opacity-90">
+        <div className="pointer-events-none absolute bottom-12 left-2.5 flex items-end gap-0.5 opacity-90">
           <CartoonMountain className="w-14 h-11" />
           <CartoonTree className="w-6 h-8 -ml-2 animate-wiggle-cute" />
         </div>
-        <div className="pointer-events-none absolute bottom-11 right-2.5 flex items-end gap-1 opacity-90">
+        <div className="pointer-events-none absolute bottom-12 right-14 flex items-end gap-1 opacity-90">
           <CartoonBird className="w-6 h-5 animate-fly-plane mb-4" color="#A8DCFF" />
           <CartoonSailboat className="w-11 h-10 animate-float-cloud" />
         </div>
+
+        {/* Sweet-Treats Rectangular Hover / Hold Province Card (Country Layer only) */}
+        {sweetPreviewRegion && (
+          <div
+            className={`pointer-events-none absolute z-30 top-12 animate-pop-in ${
+              sweetPreviewRegion.centroid[0] > 300
+                ? "inset-x-3 sm:inset-x-auto sm:left-3"
+                : "inset-x-3 sm:inset-x-auto sm:right-3"
+            } sm:w-64 rounded-3xl border-2 border-[#FF8FAB] bg-gradient-to-br from-[#FFFDF9] via-[#FFF3F8] to-[#FFF9E4] shadow-[0_8px_0_#FFB5CC,0_14px_26px_rgba(157,43,84,0.22)] p-3`}
+          >
+            {/* Candy & Sweets corner decorations */}
+            <div className="flex items-center justify-between gap-1 pb-2 border-b border-dashed border-[#FFD0E1]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <CartoonIceCream className="w-7 h-8 shrink-0 animate-bounce-soft" />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-extrabold text-[#9D2B54] truncate">
+                    {sweetPreviewRegion.label}
+                  </p>
+                  <p className="text-[10px] font-bold text-[#8A5A36]">
+                    ปักหมุดไว้ {sweetPreviewRegion.matchedPlaces.length} สถานที่
+                  </p>
+                </div>
+              </div>
+              <CartoonDonut className="w-7 h-7 shrink-0 animate-wiggle-cute" />
+            </div>
+
+            <div className="mt-2 space-y-1.5 max-h-44 overflow-hidden">
+              {sweetPreviewRegion.matchedPlaces.slice(0, 6).map((place) => {
+                const cat = PLACE_CATEGORIES[place.category];
+                return (
+                  <div
+                    key={place.id}
+                    className="px-2 py-1 rounded-2xl bg-white/95 border border-[#FFE0EB] flex items-center gap-2 shadow-xs"
+                  >
+                    <span className="text-sm shrink-0">
+                      {place.customEmoji || cat.emoji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-extrabold text-[#4A3B52] truncate">
+                        {safeDecodeText(place.name)}
+                      </p>
+                      <p className="text-[10px] text-[#7D6B88] truncate">
+                        {place.districtName || cat.labelTh}
+                        {place.dayNumber !== null
+                          ? ` • Day ${place.dayNumber}${place.startTime ? ` (${place.startTime})` : ""}`
+                          : " • Wishlist"}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+              {sweetPreviewRegion.matchedPlaces.length > 6 && (
+                <p className="text-[10px] font-extrabold text-[#D6336C] text-center pt-0.5">
+                  + และอีก {sweetPreviewRegion.matchedPlaces.length - 6} สถานที่
+                </p>
+              )}
+            </div>
+
+            <div className="mt-2 pt-1.5 border-t border-dashed border-[#FFD0E1] flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <CartoonLollipop className="w-5 h-6" />
+                <span className="text-[10px] font-bold text-[#B67B52]">
+                  {allowExploreAllRegions || canDrillIntoProvince(sweetPreviewRegion)
+                    ? "แตะเพื่อดูแผนที่อำเภอ!"
+                    : "แพลนเที่ยวจังหวัดนี้"}
+                </span>
+              </div>
+              <CartoonToffee className="w-7 h-5 animate-wiggle-cute" />
+            </div>
+          </div>
+        )}
 
         {loading && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/75">
@@ -687,13 +825,68 @@ export default memo(function PastelTripMap({
 
         {pathGen && projection && (
           <svg
-            viewBox="0 0 600 620"
+            ref={svgRef}
+            viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
             className="w-full h-full select-none relative z-[1]"
-            style={{ touchAction: "manipulation" }}
+            style={{
+              touchAction: zoom > 1 ? "none" : "manipulation",
+              WebkitTouchCallout: "none",
+              WebkitUserSelect: "none",
+            }}
             role="img"
             aria-label="Interactive Pastel Travel Map"
+            onPointerDown={(e) => {
+              if (zoom <= 1) return;
+              dragStateRef.current = {
+                active: true,
+                moved: false,
+                startX: e.clientX,
+                startY: e.clientY,
+                origPanX: clampedPanX,
+                origPanY: clampedPanY,
+              };
+            }}
+            onPointerMove={(e) => {
+              const d = dragStateRef.current;
+              if (!d.active || !svgRef.current) return;
+              const dxPx = e.clientX - d.startX;
+              const dyPx = e.clientY - d.startY;
+              if (Math.hypot(dxPx, dyPx) > 6) {
+                d.moved = true;
+                if (holdTimerRef.current) {
+                  window.clearTimeout(holdTimerRef.current);
+                  holdTimerRef.current = null;
+                }
+                setPressedKey(null);
+              }
+              if (d.moved) {
+                const rect = svgRef.current.getBoundingClientRect();
+                const scaleX = vbW / Math.max(1, rect.width);
+                const scaleY = vbH / Math.max(1, rect.height);
+                setPan({
+                  x: d.origPanX - dxPx * scaleX,
+                  y: d.origPanY - dyPx * scaleY,
+                });
+              }
+            }}
           >
             <defs>
+              {/* Whole map extruded 3D plateau drop-shadow */}
+              <filter
+                id="map-plateau-shadow"
+                x="-15%"
+                y="-15%"
+                width="135%"
+                height="140%"
+              >
+                <feDropShadow
+                  dx="0"
+                  dy="8"
+                  stdDeviation="5.5"
+                  floodColor="#241B35"
+                  floodOpacity="0.42"
+                />
+              </filter>
               {/* Soft permanent 3D lift for in-trip provinces */}
               <filter
                 id="tile-intrip-shadow"
@@ -704,10 +897,10 @@ export default memo(function PastelTripMap({
               >
                 <feDropShadow
                   dx="0"
-                  dy="4.5"
-                  stdDeviation="2.6"
+                  dy="5"
+                  stdDeviation="2.8"
                   floodColor="#3F2E56"
-                  floodOpacity="0.34"
+                  floodOpacity="0.38"
                 />
               </filter>
               {/* Crisp high 3D extruded tile shadow for hovered / held / pin-selected cells */}
@@ -720,10 +913,10 @@ export default memo(function PastelTripMap({
               >
                 <feDropShadow
                   dx="0"
-                  dy="9"
-                  stdDeviation="4.8"
+                  dy="10"
+                  stdDeviation="5.2"
                   floodColor="#2D2338"
-                  floodOpacity="0.48"
+                  floodOpacity="0.52"
                 />
               </filter>
               <filter
@@ -738,13 +931,39 @@ export default memo(function PastelTripMap({
                   dy="3"
                   stdDeviation="2"
                   floodColor="#4A3B52"
-                  floodOpacity="0.32"
+                  floodOpacity="0.34"
                 />
               </filter>
             </defs>
 
-            {/* BASE REGION TILES (Distinct color per cell + hit targets + hardcoded labels) */}
-            <g>
+            {/* WHOLE MAP 3D EXTRUDED PLATEAU BASE (Raises entire Trip & Profile map off sea canvas!) */}
+            <g className="pointer-events-none">
+              <g transform="translate(0, 6.5)" filter="url(#map-plateau-shadow)">
+                {regions.map((region) => (
+                  <path
+                    key={`wall-deep-${region.key}`}
+                    d={region.dPath}
+                    fill="#261F38"
+                    stroke="#261F38"
+                    strokeWidth={1.2}
+                  />
+                ))}
+              </g>
+              <g transform="translate(0, 2.5)">
+                {regions.map((region) => (
+                  <path
+                    key={`wall-mid-${region.key}`}
+                    d={region.dPath}
+                    fill="#3B3252"
+                    stroke="#3B3252"
+                    strokeWidth={0.9}
+                  />
+                ))}
+              </g>
+            </g>
+
+            {/* BASE REGION TILES (Lifted cleanly above plateau wall + distinct color + hardcoded labels) */}
+            <g transform={`translate(0, ${baseTileLiftY})`}>
               {regions.map((region) => {
                 const isElevated = region.key === activeElevatedKey;
                 const isPermanentRaised = !selectedProvince && region.hasPlaces;
@@ -775,6 +994,7 @@ export default memo(function PastelTripMap({
                     onPointerDown={() => startHold(region)}
                     onPointerUp={endHold}
                     onClick={() => {
+                      if (dragSuppressClickRef.current) return;
                       if (longPressFiredRef.current) {
                         longPressFiredRef.current = false;
                         return;
@@ -793,11 +1013,11 @@ export default memo(function PastelTripMap({
                     <path
                       d={region.dPath}
                       fill={region.fill}
-                      fillOpacity={region.hasPlaces ? 0.96 : 0.86}
+                      fillOpacity={region.hasPlaces ? 0.96 : 0.9}
                       stroke={
-                        region.hasPlaces ? "#FFFFFF" : "rgba(255,255,255,0.45)"
+                        region.hasPlaces ? "#FFFFFF" : "rgba(255,255,255,0.52)"
                       }
-                      strokeWidth={region.hasPlaces ? 1.5 : 0.85}
+                      strokeWidth={region.hasPlaces ? 1.6 : 0.9}
                     />
                     {showInlineLabel && (
                       <text
@@ -824,7 +1044,7 @@ export default memo(function PastelTripMap({
               })}
             </g>
 
-            {/* PERMANENTLY RAISED 3D IN-TRIP PROVINCES (Layer 1) */}
+            {/* PERMANENTLY RAISED 3D IN-TRIP PROVINCES (Layer 1 — sits higher above base plateau) */}
             {inTripRaisedRegions.map((region) => {
               if (region.key === activeElevatedKey) return null;
               const [cx, cy] = region.centroid;
@@ -832,15 +1052,15 @@ export default memo(function PastelTripMap({
               return (
                 <g key={`raised-trip-${region.key}`} className="pointer-events-none">
                   <g
-                    transform={`translate(${cx}, ${cy + 0.5}) scale(${inTripBaseScale}) translate(${-cx}, ${-cy})`}
+                    transform={`translate(${cx}, ${cy + baseTileLiftY + 1}) scale(${inTripBaseScale}) translate(${-cx}, ${-cy})`}
                     filter="url(#tile-intrip-shadow)"
                   >
                     <path
                       d={region.dPath}
                       fill="#3B2B4B"
-                      fillOpacity={0.42}
+                      fillOpacity={0.48}
                       stroke="#3B2B4B"
-                      strokeWidth={1.8}
+                      strokeWidth={1.9}
                     />
                   </g>
                   <g
@@ -849,9 +1069,9 @@ export default memo(function PastelTripMap({
                     <path
                       d={region.dPath}
                       fill={region.fill}
-                      fillOpacity={0.99}
+                      fillOpacity={1}
                       stroke="#FFFFFF"
-                      strokeWidth={2.1}
+                      strokeWidth={2.2}
                     />
                     <text
                       x={cx}
@@ -861,7 +1081,7 @@ export default memo(function PastelTripMap({
                       fontSize={7.2}
                       fontWeight="800"
                       fill="#4A3B52"
-                      stroke="rgba(255,255,255,0.95)"
+                      stroke="rgba(255,255,255,0.96)"
                       strokeWidth={2.6}
                       style={{ paintOrder: "stroke" }}
                     >
@@ -884,21 +1104,19 @@ export default memo(function PastelTripMap({
                   !pressedKey;
                 return (
                   <g className="pointer-events-none">
-                    {/* 3D dark plinth beneath raised land */}
                     <g
-                      transform={`translate(${cx}, ${cy + 1}) scale(${activeScale}) translate(${-cx}, ${-cy})`}
+                      transform={`translate(${cx}, ${cy + baseTileLiftY + 1}) scale(${activeScale}) translate(${-cx}, ${-cy})`}
                       filter="url(#tile-extrude-shadow)"
                     >
                       <path
                         d={activeElevatedRegion.dPath}
                         fill="#2A2036"
-                        fillOpacity={0.58}
+                        fillOpacity={0.6}
                         stroke="#2A2036"
-                        strokeWidth={2.5}
+                        strokeWidth={2.6}
                       />
                     </g>
 
-                    {/* Elevated landmass tile */}
                     <g
                       transform={`translate(${cx}, ${cy + activeLiftY}) scale(${activeScale}) translate(${-cx}, ${-cy})`}
                       style={{
@@ -985,6 +1203,7 @@ export default memo(function PastelTripMap({
                     onPointerDown={() => startHold(region)}
                     onPointerUp={endHold}
                     onClick={() => {
+                      if (dragSuppressClickRef.current) return;
                       if (longPressFiredRef.current) {
                         longPressFiredRef.current = false;
                         return;
@@ -1082,7 +1301,7 @@ export default memo(function PastelTripMap({
                     (parentRegion && parentRegion.key === activeElevatedKey) ||
                     isSelected
                       ? activeLiftY
-                      : 0;
+                      : baseTileLiftY;
 
                   return (
                     <g
@@ -1116,6 +1335,7 @@ export default memo(function PastelTripMap({
                       }}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (dragSuppressClickRef.current) return;
                         playEarthShiftSound("thud");
                         onSelectPlace(place.id);
                       }}
@@ -1171,8 +1391,8 @@ export default memo(function PastelTripMap({
           </svg>
         )}
 
-        {/* Map Legend (Sound always active — toggle removed as requested) */}
-        <div className="absolute bottom-2.5 left-2.5 right-2.5 z-[2] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        {/* Map Legend + Strictly ONLY + and - Zoom Buttons (10% step each) */}
+        <div className="absolute bottom-2.5 left-2.5 right-2.5 z-[2] flex items-end justify-between gap-2 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-2.5 bg-white/95 px-3 py-1.5 rounded-full border border-[#F0D9E8] text-[11px] font-semibold shadow-sm">
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#FFB5CC] via-[#FFE699] to-[#A8DCFF] inline-block border border-white" />
@@ -1182,6 +1402,27 @@ export default memo(function PastelTripMap({
               <span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#4A4E69] to-[#635F7E] inline-block border border-[#2D3047]" />
               ยังไม่ไป
             </span>
+          </div>
+
+          <div className="pointer-events-auto flex flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleZoomStep(ZOOM_STEP)}
+              disabled={zoom >= ZOOM_MAX}
+              aria-label="ซูมเข้า"
+              className="cartoon-btn w-8 h-8 rounded-full bg-white border-2 border-[#BCE0FD] shadow-[0_2px_0_#7CC6FE] text-[#075985] flex items-center justify-center cursor-pointer disabled:opacity-45"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleZoomStep(-ZOOM_STEP)}
+              disabled={zoom <= ZOOM_MIN}
+              aria-label="ซูมออก"
+              className="cartoon-btn w-8 h-8 rounded-full bg-white border-2 border-[#BCE0FD] shadow-[0_2px_0_#7CC6FE] text-[#075985] flex items-center justify-center cursor-pointer disabled:opacity-45"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>

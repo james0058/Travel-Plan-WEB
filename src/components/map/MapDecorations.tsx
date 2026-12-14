@@ -147,3 +147,93 @@ export function CartoonTree({ className = "w-8 h-10" }: { className?: string }) 
     </svg>
   );
 }
+
+export function CartoonIceCream({ className = "w-8 h-10" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 80" className={className} fill="none" aria-hidden="true">
+      {/* Waffle cone */}
+      <path
+        d="M19 41 L45 41 L32 74 Z"
+        fill="#F4C78D"
+        stroke="#7A4B2C"
+        strokeWidth="2.8"
+        strokeLinejoin="round"
+      />
+      <path d="M24 49 L39 49 M27 57 L36 57" stroke="#D99B58" strokeWidth="2" strokeLinecap="round" />
+      {/* Bottom scoop (mint) */}
+      <circle cx="32" cy="34" r="14" fill="#B5F2CC" stroke="#4A3B52" strokeWidth="2.6" />
+      {/* Top scoop (strawberry) */}
+      <circle cx="32" cy="21" r="12" fill="#FFB5CC" stroke="#4A3B52" strokeWidth="2.6" />
+      {/* Sprinkles & cherry */}
+      <circle cx="32" cy="8" r="4" fill="#FF477E" stroke="#4A3B52" strokeWidth="2" />
+      <line x1="25" y1="19" x2="28" y2="21" stroke="#FFF3B0" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="36" y1="16" x2="39" y2="18" stroke="#7CC6FE" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="28" cy="33" r="1.7" fill="#4A3B52" />
+      <circle cx="36" cy="33" r="1.7" fill="#4A3B52" />
+      <path d="M30 36 Q32 38 34 36" stroke="#4A3B52" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CartoonDonut({ className = "w-8 h-8" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
+      <circle cx="32" cy="32" r="24" fill="#F4C78D" stroke="#7A4B2C" strokeWidth="3" />
+      {/* Pink frosting */}
+      <path
+        d="M10 31 C10 18 20 8 32 8 C44 8 54 18 54 31 C54 36 49 38 46 35 C43 32 40 38 36 37 C32 36 28 38 25 35 C21 32 17 37 13 35 C11 34 10 33 10 31 Z"
+        fill="#FF9EBB"
+        stroke="#4A3B52"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Donut hole */}
+      <circle cx="32" cy="32" r="7.5" fill="#FFFDF9" stroke="#7A4B2C" strokeWidth="2.6" />
+      {/* Sprinkles */}
+      <line x1="20" y1="18" x2="24" y2="20" stroke="#FFF3B0" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="39" y1="15" x2="43" y2="18" stroke="#7CC6FE" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="44" y1="26" x2="48" y2="25" stroke="#B5F2CC" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="16" y1="26" x2="19" y2="29" stroke="#EDE2FF" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CartoonLollipop({ className = "w-7 h-9" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 56 76" className={className} fill="none" aria-hidden="true">
+      <line x1="28" y1="44" x2="28" y2="70" stroke="#4A3B52" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="28" cy="26" r="19" fill="#FFF3B0" stroke="#4A3B52" strokeWidth="2.8" />
+      <path
+        d="M28 26 C28 20 35 20 35 26 C35 34 21 35 20 26 C19 16 32 12 39 19 C45 26 41 38 31 41"
+        stroke="#FF5D8F"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function CartoonToffee({ className = "w-9 h-7" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 72 48" className={className} fill="none" aria-hidden="true">
+      {/* Left & right wrapper tails */}
+      <path
+        d="M18 24 L6 14 L10 24 L6 34 Z"
+        fill="#FFD166"
+        stroke="#4A3B52"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M54 24 L66 14 L62 24 L66 34 Z"
+        fill="#FFD166"
+        stroke="#4A3B52"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Candy center */}
+      <rect x="17" y="13" width="38" height="22" rx="11" fill="#D8BFFF" stroke="#4A3B52" strokeWidth="2.8" />
+      <path d="M27 14 L23 34 M37 14 L33 34 M47 14 L43 34" stroke="#FF8FAB" strokeWidth="3.2" strokeLinecap="round" />
+    </svg>
+  );
+}
