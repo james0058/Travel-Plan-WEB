@@ -150,6 +150,30 @@ function upsertUserRecord(
   ];
 }
 
+function cascadeDeleteTripState(
+  prev: SharedTripDatabase,
+  tripId: string,
+  actor: UserProfile
+): SharedTripDatabase {
+  const target = prev.trips.find((t) => t.id === tripId);
+  return {
+    ...prev,
+    trips: prev.trips.filter((t) => t.id !== tripId),
+    members: prev.members.filter((m) => m.tripId !== tripId),
+    requests: prev.requests.filter((r) => r.tripId !== tripId),
+    invites: prev.invites.filter((i) => i.tripId !== tripId),
+    places: prev.places.filter((p) => p.tripId !== tripId),
+    expenses: prev.expenses.filter((e) => e.tripId !== tripId),
+    packingItems: prev.packingItems.filter((pk) => pk.tripId !== tripId),
+    activityLogs: appendLog(prev.activityLogs, {
+      action: "delete_trip",
+      actorEmail: actor.email,
+      actorName: actor.displayName,
+      detail: `ลบทริป "${target?.title || tripId}"`,
+    }),
+  };
+}
+
 export function getUserTripRole(
   trip: Trip,
   members: TripMember[],
@@ -569,24 +593,20 @@ export function useTripAppStore() {
   const deleteTripAsAdmin = useCallback(
     (tripId: string) => {
       if (!currentUser || !isAdminEmail(currentUser.email)) return;
+      updateDb((prev) => cascadeDeleteTripState(prev, tripId, currentUser));
+    },
+    [currentUser, updateDb]
+  );
+
+  const deleteTripAsOwner = useCallback(
+    (tripId: string) => {
+      if (!currentUser) return;
       updateDb((prev) => {
         const target = prev.trips.find((t) => t.id === tripId);
-        return {
-          ...prev,
-          trips: prev.trips.filter((t) => t.id !== tripId),
-          members: prev.members.filter((m) => m.tripId !== tripId),
-          requests: prev.requests.filter((r) => r.tripId !== tripId),
-          invites: prev.invites.filter((i) => i.tripId !== tripId),
-          places: prev.places.filter((p) => p.tripId !== tripId),
-          expenses: prev.expenses.filter((e) => e.tripId !== tripId),
-          packingItems: prev.packingItems.filter((pk) => pk.tripId !== tripId),
-          activityLogs: appendLog(prev.activityLogs, {
-            action: "delete_trip",
-            actorEmail: currentUser.email,
-            actorName: currentUser.displayName,
-            detail: `ลบทริป "${target?.title || tripId}"`,
-          }),
-        };
+        if (!target || !isUserTripOwner(target, prev.members, currentUser)) {
+          return prev;
+        }
+        return cascadeDeleteTripState(prev, tripId, currentUser);
       });
     },
     [currentUser, updateDb]
@@ -986,6 +1006,7 @@ export function useTripAppStore() {
     createTrip,
     updateTrip,
     deleteTripAsAdmin,
+    deleteTripAsOwner,
     setUserAccountStatus,
     addPlace,
     updatePlace,

@@ -35,9 +35,11 @@ interface TripRightPanelProps {
   packingItems: PackingItem[];
   currentUser: UserProfile;
   isMember: boolean;
+  isOwner?: boolean;
   selectedPlaceId: string | null;
   onSelectPlace: (id: string) => void;
   onOpenAddPlace: () => void;
+  onOpenDeleteTrip?: () => void;
   onEditPlace: (place: Place) => void;
   onDeletePlace: (placeId: string) => void;
   onToggleVote: (placeId: string) => void;
@@ -61,9 +63,11 @@ export default function TripRightPanel({
   packingItems,
   currentUser,
   isMember,
+  isOwner = false,
   selectedPlaceId,
   onSelectPlace,
   onOpenAddPlace,
+  onOpenDeleteTrip,
   onEditPlace,
   onDeletePlace,
   onToggleVote,
@@ -735,17 +739,30 @@ export default function TripRightPanel({
             />
           </div>
           {isMember && (
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                className="cartoon-btn px-4 py-2 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
-              >
-                บันทึกรายละเอียดทริป ✨
-              </button>
-              {savedNotice && (
-                <span className="text-xs font-bold text-[#15803D]">
-                  บันทึกเรียบร้อยแล้ว!
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  className="cartoon-btn px-4 py-2 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
+                >
+                  บันทึกรายละเอียดทริป ✨
+                </button>
+                {savedNotice && (
+                  <span className="text-xs font-bold text-[#15803D]">
+                    บันทึกเรียบร้อยแล้ว!
+                  </span>
+                )}
+              </div>
+
+              {isOwner && onOpenDeleteTrip && (
+                <button
+                  type="button"
+                  onClick={onOpenDeleteTrip}
+                  className="cartoon-btn px-3 py-2 rounded-xl bg-[#FFE3EC] text-[#9D2B54] text-xs font-bold border-2 border-[#FF8FAB] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  ลบทริป
+                </button>
               )}
             </div>
           )}

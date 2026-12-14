@@ -3,11 +3,12 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Camera, Clock, Edit3, History, Plus, Sparkles } from "lucide-react";
+import { Calendar, Camera, Clock, Edit3, History, Plus, Sparkles, Trash2 } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
 import CreateTripModal from "@/components/trip/CreateTripModal";
+import DeleteTripModal from "@/components/trip/DeleteTripModal";
 import EditTripCoverModal from "@/components/trip/EditTripCoverModal";
 import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
@@ -50,6 +51,7 @@ function HomePageContent() {
   const [showEditCover, setShowEditCover] = useState(false);
   const [showEditDates, setShowEditDates] = useState(false);
   const [showManageMembers, setShowManageMembers] = useState(false);
+  const [showDeleteTrip, setShowDeleteTrip] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
   useEffect(() => {
@@ -359,6 +361,17 @@ function HomePageContent() {
                 </div>
               </div>
             </div>
+
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setShowDeleteTrip(true)}
+                className="cartoon-btn self-start sm:self-center px-3 py-1.5 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>ลบทริป</span>
+              </button>
+            )}
           </div>
         </section>
 
@@ -403,12 +416,14 @@ function HomePageContent() {
               packingItems={tripPacking}
               currentUser={store.currentUser}
               isMember={canEditTrip}
+              isOwner={isOwner}
               selectedPlaceId={selectedPlaceId}
               onSelectPlace={setSelectedPlaceId}
               onOpenAddPlace={() => {
                 setEditingPlace(null);
                 setShowAddPlace(true);
               }}
+              onOpenDeleteTrip={() => setShowDeleteTrip(true)}
               onEditPlace={(place) => {
                 setEditingPlace(place);
                 setShowAddPlace(true);
@@ -473,6 +488,18 @@ function HomePageContent() {
           onRemoveMember={(memberId) =>
             store.removeTripMember(activeTrip.id, memberId)
           }
+        />
+      )}
+
+      {showDeleteTrip && isOwner && (
+        <DeleteTripModal
+          trip={activeTrip}
+          onClose={() => setShowDeleteTrip(false)}
+          onConfirmDelete={() => {
+            store.deleteTripAsOwner(activeTrip.id);
+            setSelectedTripId("");
+            setSelectedPlaceId(null);
+          }}
         />
       )}
 
