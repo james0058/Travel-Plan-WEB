@@ -11,13 +11,21 @@ import {
   MapPin,
   Plus,
   QrCode,
+  Sparkles,
   Square,
   Trash2,
   Wallet,
 } from "lucide-react";
+import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { ExpenseModal } from "@/components/trip/ExpenseModal";
+import {
+  MemberExpenseDetailModal,
+  type BudgetSummaryView,
+  type MemberSpentEntry,
+  type MemberUnpaidEntry,
+} from "@/components/trip/MemberExpenseDetailModal";
 import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
@@ -105,6 +113,8 @@ export default function TripRightPanel({
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
   const [payingExpenseId, setPayingExpenseId] = useState<string | null>(null);
+  const [budgetView, setBudgetView] = useState<BudgetSummaryView>("spent");
+  const [detailMemberId, setDetailMemberId] = useState<string | null>(null);
 
   // Packing form state
   const [packTitle, setPackTitle] = useState("");
@@ -139,31 +149,109 @@ export default function TripRightPanel({
     [dayCount]
   );
 
-  // Compute Budget Totals & Net Unsettled Balances
+  // Compute Budget Totals, Per-Member Actual Paid & Unpaid Amounts + Itemized Breakdowns
   const budgetSummary = useMemo(() => {
     const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-    const balances = new Map<string, number>();
-    for (const m of members) balances.set(m.userId, 0);
+    const spentByMember = new Map<string, number>();
+    const owedByMember = new Map<string, number>();
+    const spentEntriesByMember = new Map<string, MemberSpentEntry[]>();
+    const unpaidEntriesByMember = new Map<string, MemberUnpaidEntry[]>();
+    const memberNameById = new Map<string, string>(
+      members.map((m) => [m.userId, m.profile.displayName])
+    );
+
+    const ensureList = <T,>(map: Map<string, T[]>, uid: string): T[] => {
+      let arr = map.get(uid);
+      if (!arr) {
+        arr = [];
+        map.set(uid, arr);
+      }
+      return arr;
+    };
+
+    for (const m of members) {
+      spentByMember.set(m.userId, 0);
+      owedByMember.set(m.userId, 0);
+    }
     let unsettledTotal = 0;
 
     for (const exp of expenses) {
       const shares = getExpenseShareMap(exp);
+      const payerName = memberNameById.get(exp.paidBy) || "เพื่อน";
+      let reimbursedForExp = 0;
+
       for (const uid of exp.splitAmong) {
         if (uid === exp.paidBy) continue;
-        if (isExpenseMemberSettled(exp, uid)) continue;
         const share = shares.get(uid) || 0;
         if (share <= 0) continue;
-        unsettledTotal += share;
-        balances.set(exp.paidBy, (balances.get(exp.paidBy) || 0) + share);
-        balances.set(uid, (balances.get(uid) || 0) - share);
+
+        if (isExpenseMemberSettled(exp, uid)) {
+          reimbursedForExp += share;
+          spentByMember.set(uid, (spentByMember.get(uid) || 0) + share);
+          ensureList(spentEntriesByMember, uid).push({
+            expense: exp,
+            kind: "settled_share",
+            grossAmount: share,
+            reimbursedAmount: 0,
+            netAmount: share,
+            counterpartyName: payerName,
+          });
+        } else {
+          unsettledTotal += share;
+          owedByMember.set(uid, (owedByMember.get(uid) || 0) + share);
+          ensureList(unpaidEntriesByMember, uid).push({
+            expense: exp,
+            amount: share,
+            payerName,
+          });
+        }
+      }
+
+      const netPaidByPayer = Math.max(0, exp.amount - reimbursedForExp);
+      spentByMember.set(
+        exp.paidBy,
+        (spentByMember.get(exp.paidBy) || 0) + netPaidByPayer
+      );
+      if (netPaidByPayer > 0 || exp.amount > 0) {
+        ensureList(spentEntriesByMember, exp.paidBy).push({
+          expense: exp,
+          kind: "paid_upfront",
+          grossAmount: exp.amount,
+          reimbursedAmount: reimbursedForExp,
+          netAmount: netPaidByPayer,
+          counterpartyName: payerName,
+        });
       }
     }
-    return { total, unsettledTotal, balances };
+
+    return {
+      total,
+      unsettledTotal,
+      spentByMember,
+      owedByMember,
+      spentEntriesByMember,
+      unpaidEntriesByMember,
+    };
   }, [expenses, members]);
 
   const payingExpense = payingExpenseId
     ? expenses.find((e) => e.id === payingExpenseId) || null
     : null;
+  const detailMember = detailMemberId
+    ? members.find((m) => m.userId === detailMemberId) || null
+    : null;
+
+  const visibleBudgetMembers = useMemo(() => {
+    return members
+      .map((m) => {
+        const rawAmount =
+          budgetView === "spent"
+            ? budgetSummary.spentByMember.get(m.userId) || 0
+            : budgetSummary.owedByMember.get(m.userId) || 0;
+        return { member: m, amount: Math.round(rawAmount) };
+      })
+      .filter((entry) => entry.amount > 0);
+  }, [budgetSummary, budgetView, members]);
 
   const packingDoneCount = packingItems.filter((i) => i.isChecked).length;
 
@@ -492,20 +580,36 @@ export default function TripRightPanel({
       {/* TAB 3: BUDGET & SPLIT */}
       {tab === "budget" && (
         <div className="space-y-3 overflow-y-auto pr-1 max-h-[540px]">
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#FFF3B0]/70 to-[#FFE3EC]/70 border-2 border-[#FFD166] space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold text-[#7A4E00] flex items-center gap-1">
-                  <Wallet className="w-4 h-4" />
-                  ยอดใช้จ่ายรวมทั้งทริป
+          <div
+            className={`p-3.5 rounded-2xl border-2 space-y-2.5 transition-all duration-300 relative overflow-hidden ${
+              budgetView === "spent"
+                ? "bg-gradient-to-br from-[#FFF8EF] via-[#FDECD8] to-[#FFE7D6] border-[#C88A56] shadow-[0_4px_0_#D8A97C]"
+                : "bg-gradient-to-br from-[#FFF3EE] via-[#FCE4DA] to-[#FFE1EB] border-[#B67B52] shadow-[0_4px_0_#C89068]"
+            }`}
+          >
+            {/* Top row: headline + brown-bear switch + add bill */}
+            <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-[#7A4B2C] flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-[#A46838]" />
+                  <span>
+                    {budgetView === "spent"
+                      ? "ยอดใช้จ่ายรวมทั้งทริป"
+                      : "ยอดค้างจ่ายรวมทั้งทริป"}
+                  </span>
+                  <SparkleDecor className="w-4 h-4" />
                 </p>
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <p className="text-2xl font-extrabold text-[#4A3B52]">
-                    {budgetSummary.total.toLocaleString()} {trip.currency}
+                  <p className="text-2xl font-extrabold text-[#5C361B]">
+                    {(budgetView === "spent"
+                      ? budgetSummary.total
+                      : Math.round(budgetSummary.unsettledTotal)
+                    ).toLocaleString()}{" "}
+                    {trip.currency}
                   </p>
                   {budgetSummary.unsettledTotal > 0 ? (
-                    <span className="px-2 py-0.5 rounded-full bg-white/90 border border-[#FF8FAB] text-[10px] font-extrabold text-[#D6336C]">
-                      ค้างเคลียร์ {budgetSummary.unsettledTotal.toFixed(0)} {trip.currency}
+                    <span className="px-2 py-0.5 rounded-full bg-white/90 border border-[#D4A373] text-[10px] font-extrabold text-[#9D2B54]">
+                      ค้างเคลียร์ {Math.round(budgetSummary.unsettledTotal).toLocaleString()} {trip.currency}
                     </span>
                   ) : expenses.length > 0 ? (
                     <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[10px] font-extrabold text-[#15803D]">
@@ -515,50 +619,109 @@ export default function TripRightPanel({
                 </div>
               </div>
 
-              {isMember && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingExpense(null);
-                    setShowExpenseModal(true);
-                  }}
-                  className="cartoon-btn px-4 py-2 rounded-full bg-[#FF8FAB] text-white text-xs font-extrabold border-2 border-[#E05780] flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#E05780]"
-                >
-                  <Plus className="w-4 h-4" />
-                  เพิ่มบิลใหม่
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Brown-bear sparkling 2-mode switch */}
+                <div className="bg-[#F3DFC8]/95 p-1 rounded-full border-2 border-[#CFA076] shadow-[inset_0_2px_4px_rgba(122,75,44,0.12)] inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setBudgetView("spent")}
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                      budgetView === "spent"
+                        ? "bg-gradient-to-r from-[#C68B59] to-[#9E6030] text-white border border-[#6E3E1E] shadow-[0_2px_0_#6E3E1E] scale-[1.03]"
+                        : "text-[#7A4B2C] hover:bg-[#FFF8F0]/80"
+                    }`}
+                  >
+                    {budgetView === "spent" && (
+                      <BrownBearIcon className="w-4 h-4 animate-bounce-soft" />
+                    )}
+                    <span>ยอดใช้จ่าย</span>
+                    {budgetView === "spent" && (
+                      <Sparkles className="w-3 h-3 text-[#FFE699] animate-sparkle" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setBudgetView("unpaid")}
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                      budgetView === "unpaid"
+                        ? "bg-gradient-to-r from-[#B67B52] to-[#8C4D3B] text-white border border-[#6E3E1E] shadow-[0_2px_0_#6E3E1E] scale-[1.03]"
+                        : "text-[#7A4B2C] hover:bg-[#FFF8F0]/80"
+                    }`}
+                  >
+                    {budgetView === "unpaid" && (
+                      <BrownBearIcon className="w-4 h-4 animate-bounce-soft" />
+                    )}
+                    <span>ค้างจ่าย</span>
+                    {budgetView === "unpaid" && (
+                      <Sparkles className="w-3 h-3 text-[#FFE699] animate-sparkle" />
+                    )}
+                  </button>
+                </div>
+
+                {isMember && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingExpense(null);
+                      setShowExpenseModal(true);
+                    }}
+                    className="cartoon-btn px-4 py-2 rounded-full bg-[#FF8FAB] text-white text-xs font-extrabold border-2 border-[#E05780] flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#E05780]"
+                  >
+                    <Plus className="w-4 h-4" />
+                    เพิ่มบิลใหม่
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {members.map((m) => {
-                const bal = budgetSummary.balances.get(m.userId) || 0;
-                const rounded = Math.round(bal);
-                return (
-                  <div
-                    key={m.id}
-                    className="bg-white/90 px-2.5 py-1 rounded-xl border border-[#F0D9E8] text-[11px]"
-                  >
-                    <span className="font-bold">{m.profile.displayName}: </span>
-                    <span
-                      className={`font-extrabold ${
-                        rounded > 0
-                          ? "text-[#15803D]"
-                          : rounded < 0
-                          ? "text-[#D6336C]"
-                          : "text-[#6E5A78]"
-                      }`}
-                    >
-                      {rounded > 0
-                        ? `+${rounded.toLocaleString()}`
-                        : rounded === 0
-                        ? "0 ✓"
-                        : rounded.toLocaleString()}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            {/* Per-member pills (only show > 0, clickable to open itemized list) */}
+            {visibleBudgetMembers.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap gap-1.5">
+                  {visibleBudgetMembers.map(({ member: m, amount }) => {
+                    const isSelf = m.userId === currentUser.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setDetailMemberId(m.userId)}
+                        title="กดเพื่อดูรายการของคนนี้"
+                        className={`px-2.5 py-1.5 rounded-2xl border-2 text-[11px] flex items-center gap-1.5 transition-all cursor-pointer hover:-translate-y-0.5 ${
+                          isSelf
+                            ? "bg-gradient-to-r from-[#FFF7EC] to-[#FFE7D0] border-[#B67B52] shadow-[0_2px_0_#C88A56] text-[#5C361B]"
+                            : "bg-white/95 border-[#E6C7A8] hover:border-[#B67B52] shadow-[0_2px_0_#E6C7A8] text-[#4A3B52]"
+                        }`}
+                      >
+                        {isSelf && <BrownBearIcon className="w-4 h-4 shrink-0" />}
+                        <span className="font-bold">
+                          {m.profile.displayName}
+                          {isSelf ? " (ฉัน)" : ""}:
+                        </span>
+                        <span
+                          className={`font-extrabold ${
+                            budgetView === "spent"
+                              ? "text-[#8C522B]"
+                              : "text-[#D6336C]"
+                          }`}
+                        >
+                          {amount.toLocaleString()} {trip.currency}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] font-bold text-[#8A5A36] flex items-center gap-1">
+                  <BrownBearIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>กดที่ชื่อตัวเองหรือเพื่อนเพื่อดูรายการบิลได้เลย ✨</span>
+                </p>
+              </div>
+            ) : budgetView === "unpaid" && expenses.length > 0 ? (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D]">
+                <BrownBearIcon className="w-4 h-4" />
+                <span>✓ ไม่มีใครค้างจ่ายเลย เคลียร์ครบแล้ว!</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-2.5">
@@ -988,6 +1151,26 @@ export default function TripRightPanel({
           canManageAll={isOwner}
           onClose={() => setPayingExpenseId(null)}
           onToggleSettled={onToggleExpenseSettled}
+        />
+      )}
+
+      {detailMember && (
+        <MemberExpenseDetailModal
+          member={detailMember}
+          isSelf={detailMember.userId === currentUser.id}
+          canPay={detailMember.userId === currentUser.id || isOwner}
+          currency={trip.currency}
+          initialView={budgetView}
+          spentTotal={budgetSummary.spentByMember.get(detailMember.userId) || 0}
+          unpaidTotal={budgetSummary.owedByMember.get(detailMember.userId) || 0}
+          spentEntries={
+            budgetSummary.spentEntriesByMember.get(detailMember.userId) || []
+          }
+          unpaidEntries={
+            budgetSummary.unpaidEntriesByMember.get(detailMember.userId) || []
+          }
+          onClose={() => setDetailMemberId(null)}
+          onOpenPayModal={(expId) => setPayingExpenseId(expId)}
         />
       )}
     </div>
