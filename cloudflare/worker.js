@@ -212,25 +212,53 @@ function uint8ArrayToBase64(bytes) {
   return btoa(binary);
 }
 
+function normalizePhotoUrl(raw) {
+  const cleaned = String(raw || "").replace(/&amp;/g, "&").trim();
+  if (!cleaned || cleaned.includes("default-user")) return "";
+  if (/googleusercontent\.com|ggpht\.com/i.test(cleaned)) {
+    return /=w\d+-h\d+[^=]*$/.test(cleaned)
+      ? cleaned.replace(/=w\d+-h\d+[^=]*$/, "=w256-h256-p-k-no")
+      : `${cleaned}=w256-h256-p-k-no`;
+  }
+  return cleaned;
+}
+
 function extractOgImageUrl(html) {
   const m = html.match(
-    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i
+    /<meta[^>]+(?:property|name|itemprop)=["'](?:og:image|twitter:image|image)["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name|itemprop)=["'](?:og:image|twitter:image|image)["']/i
   );
-  const raw = String(m?.[1] || m?.[2] || "").replace(/&amp;/g, "&").trim();
-  if (!raw || raw.includes("default-user")) return "";
-  if (/googleusercontent\.com|ggpht\.com/i.test(raw)) {
-    return /=w\d+-h\d+[^=]*$/.test(raw)
-      ? raw.replace(/=w\d+-h\d+[^=]*$/, "=w256-h256-p-k-no")
-      : `${raw}=w256-h256-p-k-no`;
+  let raw = m?.[1] || m?.[2] || "";
+  if (!raw || raw.includes("default-user")) {
+    const lhMatch = html.match(
+      /https?:\/\/lh[35]\.googleusercontent\.com\/(?:p|gps-cs-s|grass-cs|gps-proxy)\/[A-Za-z0-9_=-]+/
+    );
+    raw = lhMatch ? lhMatch[0] : "";
   }
-  return raw;
+  return normalizePhotoUrl(raw);
+}
+
+async function fetchMicrolinkImageUrl(targetUrl) {
+  try {
+    const res = await fetch(
+      `https://api.microlink.io/?url=${encodeURIComponent(targetUrl)}`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) return "";
+    const json = await res.json();
+    return normalizePhotoUrl(json?.data?.image?.url || "");
+  } catch {
+    return "";
+  }
 }
 
 async function fetchImageAsDataUrl(imageUrl) {
   if (!imageUrl) return undefined;
   try {
     const res = await fetch(imageUrl, {
-      headers: { "User-Agent": "WhatsApp/2.23.20.0" },
+      headers: {
+        "User-Agent": "WhatsApp/2.23.20.0",
+        Accept: "image/*,*/*;q=0.8",
+      },
     });
     if (!res.ok) return undefined;
     const contentType = res.headers.get("content-type") || "image/jpeg";
@@ -243,21 +271,50 @@ async function fetchImageAsDataUrl(imageUrl) {
   }
 }
 
+async function fetchWithBotRedirects(startUrl, userAgent) {
+  let current = startUrl;
+  const headers = {
+    "User-Agent": userAgent,
+    "Accept-Language": "th,en;q=0.9",
+    Cookie: "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+cb",
+  };
+  for (let hop = 0; hop < 6; hop++) {
+    const res = await fetch(current, { method: "GET", redirect: "manual", headers });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) break;
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    const html = await res.text();
+    return { finalUrl: res.url || current, html };
+  }
+  const finalRes = await fetch(current, { method: "GET", redirect: "follow", headers });
+  return { finalUrl: finalRes.url || current, html: await finalRes.text() };
+}
+
 async function expandMapUrlWithMeta(url) {
   try {
-    const res = await fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      headers: { "User-Agent": "WhatsApp/2.23.20.0" },
-    });
-    const html = await res.text();
-    const ogImageUrl = extractOgImageUrl(html);
-    if (res.url && res.url !== url) {
-      return { resolvedUrl: unwrapGoogleRedirect(res.url), ogImageUrl };
+    let { finalUrl, html } = await fetchWithBotRedirects(url, "WhatsApp/2.23.20.0");
+    let ogImageUrl = extractOgImageUrl(html);
+    if (!ogImageUrl) {
+      const retry = await fetchWithBotRedirects(finalUrl || url, "facebookexternalhit/1.1");
+      if (retry.finalUrl && !retry.finalUrl.includes("/sorry")) {
+        finalUrl = retry.finalUrl;
+      }
+      ogImageUrl = extractOgImageUrl(retry.html);
+      if (!ogImageUrl) {
+        const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
+        if (ogMatch && !finalUrl.includes("/maps/place/")) {
+          finalUrl = ogMatch[0];
+        }
+        ogImageUrl =
+          (await fetchMicrolinkImageUrl(url)) ||
+          (finalUrl && finalUrl !== url ? await fetchMicrolinkImageUrl(finalUrl) : "");
+      }
     }
-    const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
     return {
-      resolvedUrl: unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url),
+      resolvedUrl: unwrapGoogleRedirect(finalUrl || url),
       ogImageUrl,
     };
   } catch {
@@ -430,6 +487,7 @@ async function handleResolveMapLink(request, env) {
     districtName,
     resolvedUrl,
     suggestedPhotoDataUrl,
+    suggestedPhotoUrl: ogImageUrl || undefined,
   });
 }
 
