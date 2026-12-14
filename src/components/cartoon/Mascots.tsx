@@ -87,3 +87,28 @@ export function SparkleDecor({ className = "w-6 h-6" }: { className?: string }) 
     </svg>
   );
 }
+
+export function BrownBearIcon({ className = "w-5 h-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
+      {/* Ears */}
+      <circle cx="16" cy="18" r="9" fill="#B67B52" stroke="#7A4B2C" strokeWidth="3.5" />
+      <circle cx="48" cy="18" r="9" fill="#B67B52" stroke="#7A4B2C" strokeWidth="3.5" />
+      <circle cx="16" cy="18" r="4" fill="#F5D6B8" />
+      <circle cx="48" cy="18" r="4" fill="#F5D6B8" />
+      {/* Head */}
+      <ellipse cx="32" cy="36" rx="22" ry="20" fill="#B67B52" stroke="#7A4B2C" strokeWidth="3.5" />
+      {/* Muzzle */}
+      <ellipse cx="32" cy="41" rx="9" ry="6.5" fill="#F5D6B8" />
+      <ellipse cx="32" cy="38.5" rx="3.2" ry="2.2" fill="#4E2E18" />
+      <path d="M29 43.2c1.5 1.8 4.5 1.8 6 0" stroke="#4E2E18" strokeWidth="2.2" strokeLinecap="round" />
+      {/* Eyes & Rosy Cheeks */}
+      <circle cx="23" cy="33" r="2.6" fill="#3B2314" />
+      <circle cx="41" cy="33" r="2.6" fill="#3B2314" />
+      <circle cx="23.8" cy="32.2" r="0.9" fill="#FFFFFF" />
+      <circle cx="41.8" cy="32.2" r="0.9" fill="#FFFFFF" />
+      <ellipse cx="18" cy="39" rx="3.5" ry="2" fill="#FF9EBB" opacity="0.85" />
+      <ellipse cx="46" cy="39" rx="3.5" ry="2" fill="#FF9EBB" opacity="0.85" />
+    </svg>
+  );
+}

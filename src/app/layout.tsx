@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Fredoka, Mali } from "next/font/google";
+import { BrownBearIcon } from "@/components/cartoon/Mascots";
 import "./globals.css";
 
 const fredoka = Fredoka({
@@ -29,7 +30,13 @@ export default function RootLayout({
   return (
     <html lang="th" className={`${fredoka.variable} ${mali.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#FFF9F0] text-[#4A3B52] selection:bg-[#FFD6E8] selection:text-[#6B2150]">
-        {children}
+        <div className="flex-1">{children}</div>
+        <footer className="py-3 px-4 flex items-center justify-center">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/85 border border-[#F0D9E8] text-xs font-bold text-[#6E5A78]">
+            <span>By James</span>
+            <BrownBearIcon className="w-5 h-5" />
+          </span>
+        </footer>
         <Script
           src="https://accounts.google.com/gsi/client"
           strategy="afterInteractive"
