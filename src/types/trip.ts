@@ -118,6 +118,14 @@ export interface TripExpense {
   currency: string;
   paidBy: string; // userId
   splitAmong: string[]; // userId[]
+  splitMode?: "equal" | "custom";
+  splitAmounts?: Record<string, number>;
+  settledBy?: string[]; // userId[]
+  promptPay?: string;
+  bankCode?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+  qrCodeUrl?: string;
   createdAt: string;
 }
 

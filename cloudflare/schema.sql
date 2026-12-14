@@ -125,6 +125,14 @@ CREATE TABLE IF NOT EXISTS trip_expenses (
   currency TEXT NOT NULL DEFAULT 'THB',
   paid_by TEXT NOT NULL,
   split_among_json TEXT NOT NULL DEFAULT '[]',
+  split_mode TEXT NOT NULL DEFAULT 'equal',
+  split_amounts_json TEXT NOT NULL DEFAULT '{}',
+  settled_by_json TEXT NOT NULL DEFAULT '[]',
+  prompt_pay TEXT DEFAULT '',
+  bank_code TEXT DEFAULT '',
+  bank_account_number TEXT DEFAULT '',
+  bank_account_name TEXT DEFAULT '',
+  qr_code_url TEXT DEFAULT '',
   created_at TEXT NOT NULL
 );
 

@@ -685,7 +685,7 @@ async function mirrorStateTablesInD1(db, state) {
       stmts.push(
         db
           .prepare(
-            "INSERT INTO trip_expenses (id, trip_id, title, amount, currency, paid_by, split_among_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO trip_expenses (id, trip_id, title, amount, currency, paid_by, split_among_json, split_mode, split_amounts_json, settled_by_json, prompt_pay, bank_code, bank_account_number, bank_account_name, qr_code_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           )
           .bind(
             String(e.id || ""),
@@ -695,6 +695,14 @@ async function mirrorStateTablesInD1(db, state) {
             String(e.currency || "THB"),
             String(e.paidBy || ""),
             JSON.stringify(e.splitAmong || []),
+            String(e.splitMode || "equal"),
+            JSON.stringify(e.splitAmounts || {}),
+            JSON.stringify(e.settledBy || []),
+            e.promptPay ? String(e.promptPay) : "",
+            e.bankCode ? String(e.bankCode) : "",
+            e.bankAccountNumber ? String(e.bankAccountNumber) : "",
+            e.bankAccountName ? String(e.bankAccountName) : "",
+            e.qrCodeUrl ? String(e.qrCodeUrl) : "",
             String(e.createdAt || "")
           )
       );

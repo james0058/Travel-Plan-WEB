@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  Check,
   CheckSquare,
   Clock,
   Edit3,
@@ -9,14 +10,28 @@ import {
   Heart,
   MapPin,
   Plus,
+  QrCode,
   Square,
   Trash2,
   Wallet,
 } from "lucide-react";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
+import { ExpenseModal } from "@/components/trip/ExpenseModal";
+import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
+import {
+  getThaiBank,
+  PromptPayCartoonLogo,
+  ThaiBankCartoonLogo,
+} from "@/lib/constants/thai-banks";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import {
+  getExpenseMemberShare,
+  getExpenseOwedCount,
+  getExpenseShareMap,
+  isExpenseMemberSettled,
+} from "@/lib/utils/expense-math";
 import type {
   PackingItem,
   Place,
@@ -45,6 +60,8 @@ interface TripRightPanelProps {
   onToggleVote: (placeId: string) => void;
   onMovePlaceToDay: (placeId: string, day: number | null) => void;
   onAddExpense: (exp: Omit<TripExpense, "id" | "createdAt">) => void;
+  onUpdateExpense: (id: string, patch: Partial<TripExpense>) => void;
+  onToggleExpenseSettled: (expenseId: string, userId: string) => void;
   onDeleteExpense: (id: string) => void;
   onAddPacking: (item: Omit<PackingItem, "id" | "createdBy">) => void;
   onTogglePacking: (id: string) => void;
@@ -73,6 +90,8 @@ export default function TripRightPanel({
   onToggleVote,
   onMovePlaceToDay,
   onAddExpense,
+  onUpdateExpense,
+  onToggleExpenseSettled,
   onDeleteExpense,
   onAddPacking,
   onTogglePacking,
@@ -82,10 +101,10 @@ export default function TripRightPanel({
   const [tab, setTab] = useState<SubTab>("timeline");
   const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
 
-  // Budget form state
-  const [expTitle, setExpTitle] = useState("");
-  const [expAmount, setExpAmount] = useState("");
-  const [expPaidBy, setExpPaidBy] = useState(currentUser.id);
+  // Budget modal state
+  const [showExpenseModal, setShowExpenseModal] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
+  const [payingExpenseId, setPayingExpenseId] = useState<string | null>(null);
 
   // Packing form state
   const [packTitle, setPackTitle] = useState("");
@@ -120,22 +139,31 @@ export default function TripRightPanel({
     [dayCount]
   );
 
-  // Compute Budget Totals & Balances
+  // Compute Budget Totals & Net Unsettled Balances
   const budgetSummary = useMemo(() => {
     const total = expenses.reduce((sum, e) => sum + e.amount, 0);
     const balances = new Map<string, number>();
     for (const m of members) balances.set(m.userId, 0);
+    let unsettledTotal = 0;
 
     for (const exp of expenses) {
-      const splitCount = exp.splitAmong.length || 1;
-      const share = exp.amount / splitCount;
-      balances.set(exp.paidBy, (balances.get(exp.paidBy) || 0) + exp.amount);
+      const shares = getExpenseShareMap(exp);
       for (const uid of exp.splitAmong) {
+        if (uid === exp.paidBy) continue;
+        if (isExpenseMemberSettled(exp, uid)) continue;
+        const share = shares.get(uid) || 0;
+        if (share <= 0) continue;
+        unsettledTotal += share;
+        balances.set(exp.paidBy, (balances.get(exp.paidBy) || 0) + share);
         balances.set(uid, (balances.get(uid) || 0) - share);
       }
     }
-    return { total, balances };
+    return { total, unsettledTotal, balances };
   }, [expenses, members]);
+
+  const payingExpense = payingExpenseId
+    ? expenses.find((e) => e.id === payingExpenseId) || null
+    : null;
 
   const packingDoneCount = packingItems.filter((i) => i.isChecked).length;
 
@@ -451,19 +479,48 @@ export default function TripRightPanel({
       {/* TAB 3: BUDGET & SPLIT */}
       {tab === "budget" && (
         <div className="space-y-3 overflow-y-auto pr-1 max-h-[540px]">
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#FFF3B0]/70 to-[#FFE3EC]/70 border-2 border-[#FFD166] flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold text-[#7A4E00] flex items-center gap-1">
-                <Wallet className="w-4 h-4" />
-                ยอดใช้จ่ายรวมทั้งทริป
-              </p>
-              <p className="text-2xl font-extrabold text-[#4A3B52]">
-                {budgetSummary.total.toLocaleString()} {trip.currency}
-              </p>
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#FFF3B0]/70 to-[#FFE3EC]/70 border-2 border-[#FFD166] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-[#7A4E00] flex items-center gap-1">
+                  <Wallet className="w-4 h-4" />
+                  ยอดใช้จ่ายรวมทั้งทริป
+                </p>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <p className="text-2xl font-extrabold text-[#4A3B52]">
+                    {budgetSummary.total.toLocaleString()} {trip.currency}
+                  </p>
+                  {budgetSummary.unsettledTotal > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full bg-white/90 border border-[#FF8FAB] text-[10px] font-extrabold text-[#D6336C]">
+                      ค้างเคลียร์ {budgetSummary.unsettledTotal.toFixed(0)} {trip.currency}
+                    </span>
+                  ) : expenses.length > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[10px] font-extrabold text-[#15803D]">
+                      ✓ เคลียร์ครบทุกบิลแล้ว
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              {isMember && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingExpense(null);
+                    setShowExpenseModal(true);
+                  }}
+                  className="cartoon-btn px-4 py-2 rounded-full bg-[#FF8FAB] text-white text-xs font-extrabold border-2 border-[#E05780] flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#E05780]"
+                >
+                  <Plus className="w-4 h-4" />
+                  เพิ่มบิลใหม่
+                </button>
+              )}
             </div>
+
             <div className="flex flex-wrap gap-1.5">
               {members.map((m) => {
                 const bal = budgetSummary.balances.get(m.userId) || 0;
+                const rounded = Math.round(bal);
                 return (
                   <div
                     key={m.id}
@@ -472,10 +529,18 @@ export default function TripRightPanel({
                     <span className="font-bold">{m.profile.displayName}: </span>
                     <span
                       className={`font-extrabold ${
-                        bal >= 0 ? "text-[#15803D]" : "text-[#D6336C]"
+                        rounded > 0
+                          ? "text-[#15803D]"
+                          : rounded < 0
+                          ? "text-[#D6336C]"
+                          : "text-[#6E5A78]"
                       }`}
                     >
-                      {bal >= 0 ? `+${bal.toFixed(0)}` : bal.toFixed(0)}
+                      {rounded > 0
+                        ? `+${rounded.toLocaleString()}`
+                        : rounded === 0
+                        ? "0 ✓"
+                        : rounded.toLocaleString()}
                     </span>
                   </div>
                 );
@@ -483,89 +548,191 @@ export default function TripRightPanel({
             </div>
           </div>
 
-          {isMember && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const amt = parseFloat(expAmount);
-                if (!expTitle.trim() || !amt) return;
-                onAddExpense({
-                  tripId: trip.id,
-                  title: expTitle.trim(),
-                  amount: amt,
-                  currency: trip.currency,
-                  paidBy: expPaidBy,
-                  splitAmong: members.map((m) => m.userId),
-                });
-                setExpTitle("");
-                setExpAmount("");
-              }}
-              className="p-3 rounded-2xl bg-[#FFF6FA] border-2 border-[#FFD6E8] flex flex-col sm:flex-row gap-2"
-            >
-              <input
-                type="text"
-                required
-                value={expTitle}
-                onChange={(e) => setExpTitle(e.target.value)}
-                placeholder="รายการค่าใช้จ่าย เช่น ค่าโรงแรม / ค่าอาหาร"
-                className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs"
-              />
-              <input
-                type="number"
-                required
-                min="1"
-                value={expAmount}
-                onChange={(e) => setExpAmount(e.target.value)}
-                placeholder="จำนวนเงิน"
-                className="w-full sm:w-28 px-3 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs"
-              />
-              <select
-                value={expPaidBy}
-                onChange={(e) => setExpPaidBy(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs font-bold"
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.userId}>
-                    จ่ายโดย {m.profile.displayName}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="cartoon-btn px-3.5 py-1.5 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] cursor-pointer"
-              >
-                + เพิ่มบิล
-              </button>
-            </form>
-          )}
+          <div className="space-y-2.5">
+            {expenses.length === 0 && (
+              <div className="text-center py-8 rounded-2xl border-2 border-dashed border-[#F0D9E8] text-xs text-[#8C7A96]">
+                ยังไม่มีบิลค่าใช้จ่าย กด &ldquo;+ เพิ่มบิลใหม่&rdquo; เพื่อเริ่มหารบิลกันเลย!
+              </div>
+            )}
 
-          <div className="space-y-2">
             {expenses.map((exp) => {
               const payer = members.find((m) => m.userId === exp.paidBy)?.profile;
+              const bank = getThaiBank(exp.bankCode);
+              const owedInfo = getExpenseOwedCount(exp);
+              const hasPayInfo = Boolean(
+                exp.promptPay || exp.bankCode || exp.bankAccountNumber || exp.qrCodeUrl
+              );
+
               return (
                 <div
                   key={exp.id}
-                  className="flex items-center justify-between p-2.5 rounded-2xl bg-white border-2 border-[#F0E2EC]"
+                  className="p-3 rounded-2xl bg-white border-2 border-[#F0E2EC] space-y-2.5"
                 >
-                  <div>
-                    <p className="text-xs font-bold text-[#4A3B52]">{exp.title}</p>
-                    <p className="text-[11px] text-[#6E5A78]">
-                      จ่ายโดย {payer?.displayName || "เพื่อน"} • หาร {exp.splitAmong.length} คน
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-extrabold text-[#9D2B54]">
-                      {exp.amount.toLocaleString()} {exp.currency}
-                    </span>
-                    {isMember && (
+                  {/* Header row */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-sm font-extrabold text-[#4A3B52]">
+                          {exp.title}
+                        </p>
+                        {exp.splitMode === "custom" && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#EDE2FF] text-[#5B328A] text-[10px] font-bold">
+                            หารไม่เท่า
+                          </span>
+                        )}
+                        {owedInfo.totalDebtors > 0 &&
+                          owedInfo.settledDebtors === owedInfo.totalDebtors && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold">
+                              ✓ ครบแล้ว
+                            </span>
+                          )}
+                      </div>
+                      <p className="text-[11px] text-[#6E5A78] mt-0.5">
+                        จ่ายโดย{" "}
+                        <span className="font-bold text-[#4A3B52]">
+                          {payer?.displayName || "เพื่อน"}
+                        </span>{" "}
+                        • หาร {exp.splitAmong.length} คน
+                        {owedInfo.totalDebtors > 0 &&
+                          ` • จ่ายคืนแล้ว ${owedInfo.settledDebtors}/${owedInfo.totalDebtors}`}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-sm font-extrabold text-[#9D2B54] mr-1">
+                        {exp.amount.toLocaleString()} {exp.currency}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => onDeleteExpense(exp.id)}
-                        className="p-1 rounded-lg text-[#9D2B54] hover:bg-[#FFE3EC] cursor-pointer"
+                        onClick={() => setPayingExpenseId(exp.id)}
+                        className="cartoon-btn px-2.5 py-1 rounded-full bg-[#E0F2FE] border border-[#7CC6FE] text-[#075985] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        title="ดูบัญชี / QR โอนเงิน"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <QrCode className="w-3.5 h-3.5" />
+                        จ่ายเงิน
                       </button>
-                    )}
+                      {isMember && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingExpense(exp);
+                              setShowExpenseModal(true);
+                            }}
+                            className="p-1.5 rounded-xl bg-[#FFF3B0] text-[#92400E] hover:brightness-95 cursor-pointer"
+                            title="แก้ไขบิล"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteExpense(exp.id)}
+                            className="p-1.5 rounded-xl text-[#9D2B54] hover:bg-[#FFE3EC] cursor-pointer"
+                            title="ลบบิล"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bank / PromptPay / QR summary bar */}
+                  {hasPayInfo && (
+                    <button
+                      type="button"
+                      onClick={() => setPayingExpenseId(exp.id)}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-[#F4FAFF] border border-[#D4ECFF] flex flex-wrap items-center gap-2 text-left cursor-pointer hover:border-[#7CC6FE]"
+                    >
+                      {bank && (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4A3B52]">
+                          <ThaiBankCartoonLogo bankCode={bank.code} className="w-5 h-5" />
+                          <span>{bank.thaiName}</span>
+                          {exp.bankAccountNumber && (
+                            <span className="text-[#075985]">
+                              ({exp.bankAccountNumber})
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {exp.promptPay && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#075985]">
+                          <PromptPayCartoonLogo className="w-5 h-5" />
+                          PromptPay: {exp.promptPay}
+                        </span>
+                      )}
+                      {exp.qrCodeUrl && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#7CC6FE] text-[10px] font-bold text-[#075985]">
+                          <QrCode className="w-3 h-3" />
+                          มีรูป QR Code
+                        </span>
+                      )}
+                    </button>
+                  )}
+
+                  {/* Per-member split status chips */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {exp.splitAmong.map((uid) => {
+                      const mem = members.find((m) => m.userId === uid);
+                      const share = getExpenseMemberShare(exp, uid);
+                      const isPayer = uid === exp.paidBy;
+                      const settled = isExpenseMemberSettled(exp, uid);
+                      const canToggle =
+                        !isPayer &&
+                        (uid === currentUser.id ||
+                          currentUser.id === exp.paidBy ||
+                          isOwner);
+                      const shareLabel = share.toFixed(2).replace(/\.00$/, "");
+
+                      if (isPayer) {
+                        return (
+                          <span
+                            key={uid}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF9DB] border border-[#FFE082] text-[11px] font-bold text-[#7A4E00]"
+                          >
+                            👑 {mem?.profile.displayName || "เพื่อน"} • {shareLabel}
+                          </span>
+                        );
+                      }
+
+                      if (settled) {
+                        return (
+                          <button
+                            key={uid}
+                            type="button"
+                            disabled={!canToggle}
+                            onClick={() => canToggle && onToggleExpenseSettled(exp.id, uid)}
+                            title={canToggle ? "กดเพื่อเปลี่ยนกลับเป็นค้างจ่าย" : undefined}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D] ${
+                              canToggle ? "cursor-pointer hover:brightness-95" : ""
+                            }`}
+                          >
+                            <Check className="w-3 h-3" />
+                            {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) จ่ายแล้ว
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <span
+                          key={uid}
+                          className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-full bg-[#FFF0F6] border border-[#FFB5CC] text-[11px] font-bold text-[#9D2B54]"
+                        >
+                          <span>
+                            {mem?.profile.displayName || "เพื่อน"}: {shareLabel}
+                          </span>
+                          {canToggle && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleExpenseSettled(exp.id, uid)}
+                              className="px-2 py-0.5 rounded-full bg-[#B8F2E6] border border-[#10B981] text-[#065F46] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
+                            >
+                              จ่ายแล้ว ✓
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -776,6 +943,39 @@ export default function TripRightPanel({
             </div>
           )}
         </form>
+      )}
+
+      {showExpenseModal && (
+        <ExpenseModal
+          tripId={trip.id}
+          currency={trip.currency}
+          members={members}
+          currentUserId={currentUser.id}
+          existingExpenses={expenses}
+          initialExpense={editingExpense}
+          onClose={() => {
+            setShowExpenseModal(false);
+            setEditingExpense(null);
+          }}
+          onSave={(data, existingId) => {
+            if (existingId) {
+              onUpdateExpense(existingId, data);
+            } else {
+              onAddExpense(data);
+            }
+          }}
+        />
+      )}
+
+      {payingExpense && (
+        <PayExpenseModal
+          expense={payingExpense}
+          members={members}
+          currentUserId={currentUser.id}
+          canManageAll={isOwner}
+          onClose={() => setPayingExpenseId(null)}
+          onToggleSettled={onToggleExpenseSettled}
+        />
       )}
     </div>
   );

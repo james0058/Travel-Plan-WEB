@@ -434,6 +434,8 @@ function HomePageContent() {
                 store.updatePlace(placeId, { dayNumber: day })
               }
               onAddExpense={store.addExpense}
+              onUpdateExpense={store.updateExpense}
+              onToggleExpenseSettled={store.toggleExpenseSettled}
               onDeleteExpense={store.deleteExpense}
               onAddPacking={store.addPackingItem}
               onTogglePacking={store.togglePackingItem}

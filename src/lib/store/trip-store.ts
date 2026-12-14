@@ -937,6 +937,37 @@ export function useTripAppStore() {
     [updateDb]
   );
 
+  const updateExpense = useCallback(
+    (expenseId: string, patch: Partial<TripExpense>) => {
+      updateDb((prev) => ({
+        ...prev,
+        expenses: prev.expenses.map((e) =>
+          e.id === expenseId ? { ...e, ...patch } : e
+        ),
+      }));
+    },
+    [updateDb]
+  );
+
+  const toggleExpenseSettled = useCallback(
+    (expenseId: string, userId: string) => {
+      updateDb((prev) => ({
+        ...prev,
+        expenses: prev.expenses.map((e) => {
+          if (e.id !== expenseId || e.paidBy === userId) return e;
+          const current = new Set(e.settledBy || []);
+          if (current.has(userId)) {
+            current.delete(userId);
+          } else {
+            current.add(userId);
+          }
+          return { ...e, settledBy: Array.from(current) };
+        }),
+      }));
+    },
+    [updateDb]
+  );
+
   const deleteExpense = useCallback(
     (expenseId: string) => {
       updateDb((prev) => ({
@@ -1018,6 +1049,8 @@ export function useTripAppStore() {
     removeTripMember,
     sendDirectInvite,
     addExpense,
+    updateExpense,
+    toggleExpenseSettled,
     deleteExpense,
     addPackingItem,
     togglePackingItem,
