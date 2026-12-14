@@ -1,8 +1,8 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Calendar, History, Plus, Sparkles } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
@@ -12,7 +12,7 @@ import InviteModal from "@/components/trip/InviteModal";
 import MembersBar from "@/components/trip/MembersBar";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripRightPanel from "@/components/trip/TripRightPanel";
-import { useTripAppStore } from "@/lib/store/trip-store";
+import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 import { isTripActiveOrRecent } from "@/lib/utils/trip-dates";
 import type { Place } from "@/types/trip";
 
@@ -25,6 +25,7 @@ function countTripDays(start: string, end: string): number {
 }
 
 function HomePageContent() {
+  const router = useRouter();
   const store = useTripAppStore();
   const searchParams = useSearchParams();
   const queryTripId = searchParams.get("tripId") || "";
@@ -37,19 +38,33 @@ function HomePageContent() {
   const [showAddPlace, setShowAddPlace] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
+  useEffect(() => {
+    if (store.ready && !store.currentUser) {
+      const target = queryTripId ? `/login?next=/?tripId=${queryTripId}` : "/login";
+      router.replace(target);
+    }
+  }, [store.ready, store.currentUser, router, queryTripId]);
+
+  const myTrips = useMemo(() => {
+    if (!store.currentUser) return [];
+    return store.db.trips.filter((t) =>
+      isUserTripMember(t, store.db.members, store.currentUser)
+    );
+  }, [store.db.trips, store.db.members, store.currentUser]);
+
   const activeTrips = useMemo(
-    () => store.db.trips.filter((t) => isTripActiveOrRecent(t, store.todayUtcMs)),
-    [store.db.trips, store.todayUtcMs]
+    () => myTrips.filter((t) => isTripActiveOrRecent(t, store.todayUtcMs)),
+    [myTrips, store.todayUtcMs]
   );
 
   const activeTrip = useMemo(() => {
     const manualId = selectedTripId || queryTripId;
     if (manualId) {
-      const found = store.db.trips.find((t) => t.id === manualId);
+      const found = myTrips.find((t) => t.id === manualId);
       if (found) return found;
     }
     return activeTrips[0] || null;
-  }, [store.db.trips, activeTrips, selectedTripId, queryTripId]);
+  }, [myTrips, activeTrips, selectedTripId, queryTripId]);
 
   const tripMembers = useMemo(
     () =>
@@ -99,13 +114,10 @@ function HomePageContent() {
     [store.db.packingItems, activeTrip]
   );
 
-  if (!store.ready) {
+  if (!store.ready || !store.currentUser) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3">
         <TravelBearMascot className="w-24 h-24" />
-        <p className="text-sm font-bold text-[#6E5A78]">
-          กำลังเตรียมกระเป๋าและแผนที่พาสเทล...
-        </p>
       </div>
     );
   }
@@ -114,39 +126,41 @@ function HomePageContent() {
     return (
       <div className="min-h-screen flex flex-col">
         <TopNavbar
-          authMode={store.authMode}
           currentUser={store.currentUser}
-          trips={store.db.trips}
+          trips={myTrips}
           todayUtcMs={store.todayUtcMs}
           activeTripId=""
           onSelectTrip={(id) => setSelectedTripId(id)}
           onOpenCreateTrip={() => setShowCreateTrip(true)}
-          onSignOut={store.signOut}
-          onSwitchDemoUser={store.switchDemoUser}
-          onResetDemo={store.resetDemoData}
+          onSignOut={async () => {
+            await store.signOut();
+            router.replace("/login");
+          }}
         />
         <div className="flex-1 flex items-center justify-center p-4">
-          <div className="cartoon-card max-w-md w-full p-6 text-center space-y-3">
+          <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4">
             <TravelBearMascot className="w-20 h-20 mx-auto" />
             <h1 className="text-xl font-extrabold text-[#4A3B52]">
               ยังไม่มีทริป
             </h1>
-            <div className="flex justify-center gap-2 pt-2">
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowCreateTrip(true)}
-                className="cartoon-btn px-4 py-2 rounded-full bg-[#FFD166] text-[#6B4400] text-xs font-bold border-2 border-[#F59E0B] flex items-center gap-1 cursor-pointer"
+                className="cartoon-btn px-4 py-2 rounded-full bg-[#FFD166] text-[#6B4400] text-xs font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 สร้างแพลนใหม่
               </button>
-              <Link
-                href="/profile"
-                className="cartoon-btn px-4 py-2 rounded-full bg-[#EDE2FF] text-[#5B328A] text-xs font-bold border-2 border-[#B185DB] flex items-center gap-1"
-              >
-                <History className="w-4 h-4" />
-                ดูประวัติทริป
-              </Link>
+              {myTrips.length > 0 && (
+                <Link
+                  href="/profile"
+                  className="cartoon-btn px-4 py-2 rounded-full bg-[#EDE2FF] text-[#5B328A] text-xs font-bold border-2 border-[#B185DB] flex items-center gap-1"
+                >
+                  <History className="w-4 h-4" />
+                  ดูประวัติทริป
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -164,16 +178,15 @@ function HomePageContent() {
   }
 
   const isOwner = activeTrip.ownerId === store.currentUser.id;
-  const isMember = tripMembers.some((m) => m.userId === store.currentUser.id);
+  const isMember = isUserTripMember(activeTrip, tripMembers, store.currentUser);
   const dayCount = countTripDays(activeTrip.startDate, activeTrip.endDate);
   const isArchivedTrip = !isTripActiveOrRecent(activeTrip, store.todayUtcMs);
 
   return (
     <div className="min-h-screen flex flex-col pb-8">
       <TopNavbar
-        authMode={store.authMode}
         currentUser={store.currentUser}
-        trips={store.db.trips}
+        trips={myTrips}
         todayUtcMs={store.todayUtcMs}
         activeTripId={activeTrip.id}
         onSelectTrip={(id) => {
@@ -181,9 +194,10 @@ function HomePageContent() {
           setSelectedPlaceId(null);
         }}
         onOpenCreateTrip={() => setShowCreateTrip(true)}
-        onSignOut={store.signOut}
-        onSwitchDemoUser={store.switchDemoUser}
-        onResetDemo={store.resetDemoData}
+        onSignOut={async () => {
+          await store.signOut();
+          router.replace("/login");
+        }}
       />
 
       <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 space-y-4">
@@ -246,11 +260,10 @@ function HomePageContent() {
           </div>
         </section>
 
-        {/* RESPONSIVE WORKSPACE (Matches Item #9):
+        {/* RESPONSIVE WORKSPACE:
             Desktop (lg+): Top = Members, Bottom-Left = Map, Bottom-Right = Trip Plan
             Mobile (<lg): Top = Map, Middle = Members, Bottom = Trip Plan */}
         <div className="flex flex-col lg:grid lg:grid-cols-12 gap-4 items-stretch">
-          {/* Members & Join Requests */}
           <div className="order-2 lg:order-1 lg:col-span-12">
             <MembersBar
               members={tripMembers}
@@ -264,7 +277,6 @@ function HomePageContent() {
             />
           </div>
 
-          {/* Left (Desktop) / Top (Mobile): 2-Layer Pastel Interactive Map */}
           <div className="order-1 lg:order-2 lg:col-span-6">
             <PastelTripMap
               places={tripPlaces}
@@ -274,7 +286,6 @@ function HomePageContent() {
             />
           </div>
 
-          {/* Right (Desktop) / Bottom (Mobile): Time-sorted Trip Plan + Tabs */}
           <div className="order-3 lg:order-3 lg:col-span-6">
             <TripRightPanel
               key={activeTrip.id}
@@ -312,7 +323,6 @@ function HomePageContent() {
         </div>
       </main>
 
-      {/* Modals */}
       {showCreateTrip && (
         <CreateTripModal
           onClose={() => setShowCreateTrip(false)}
@@ -363,9 +373,6 @@ export default function HomePage() {
       fallback={
         <div className="min-h-screen flex flex-col items-center justify-center gap-3">
           <TravelBearMascot className="w-24 h-24" />
-          <p className="text-sm font-bold text-[#6E5A78]">
-            กำลังเตรียมกระเป๋าและแผนที่พาสเทล...
-          </p>
         </div>
       }
     >

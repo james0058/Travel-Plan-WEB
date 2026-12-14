@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
   ExternalLink,
   History,
-  LogIn,
+  LogOut,
   MapPin,
   Sparkles,
   Users,
@@ -19,8 +20,7 @@ import {
   SparkleDecor,
   TravelBearMascot,
 } from "@/components/cartoon/Mascots";
-import { DEMO_USERS } from "@/lib/store/seed-demo";
-import { useTripAppStore } from "@/lib/store/trip-store";
+import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
@@ -29,21 +29,24 @@ import {
 type HistoryFilter = "all" | "active" | "archived";
 
 export default function ProfilePage() {
+  const router = useRouter();
   const store = useTripAppStore();
   const [filter, setFilter] = useState<HistoryFilter>("all");
 
+  useEffect(() => {
+    if (store.ready && !store.currentUser) {
+      router.replace("/login?next=/profile");
+    }
+  }, [store.ready, store.currentUser, router]);
+
   const myTrips = useMemo(() => {
-    // Show trips where currentUser is a member OR owner (plus all demo trips if owner)
+    if (!store.currentUser) return [];
     return store.db.trips
-      .filter(
-        (t) =>
-          t.ownerId === store.currentUser.id ||
-          store.db.members.some(
-            (m) => m.tripId === t.id && m.userId === store.currentUser.id
-          )
+      .filter((t) =>
+        isUserTripMember(t, store.db.members, store.currentUser)
       )
       .sort((a, b) => b.startDate.localeCompare(a.startDate));
-  }, [store.db.trips, store.db.members, store.currentUser.id]);
+  }, [store.db.trips, store.db.members, store.currentUser]);
 
   const activeCount = useMemo(
     () => myTrips.filter((t) => isTripActiveOrRecent(t, store.todayUtcMs)).length,
@@ -66,29 +69,25 @@ export default function ProfilePage() {
     return store.db.places.filter((p) => tripIds.has(p.tripId)).length;
   }, [myTrips, store.db.places]);
 
-  if (!store.ready) {
+  if (!store.ready || !store.currentUser) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3">
         <TravelBearMascot className="w-24 h-24" />
-        <p className="text-sm font-bold text-[#6E5A78]">กำลังเปิดสมุดบันทึกทริป...</p>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col pb-10">
-      {/* Top Bar */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FFF9F0]/88 border-b-2 border-[#F5D0E2] shadow-sm">
         <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              กลับหน้าหลัก
-            </Link>
-          </div>
+          <Link
+            href="/"
+            className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            กลับหน้าหลัก
+          </Link>
 
           <div className="flex items-center gap-1.5">
             <CloudMascot className="w-9 h-7" />
@@ -97,87 +96,55 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          {store.authMode === "demo" ? (
-            <select
-              aria-label="สลับผู้ใช้ทดสอบ"
-              value={
-                Object.entries(DEMO_USERS).find(
-                  ([, u]) => u.id === store.currentUser.id
-                )?.[0] || "ploy"
-              }
-              onChange={(e) =>
-                store.switchDemoUser(e.target.value as keyof typeof DEMO_USERS)
-              }
-              className="px-3 py-1.5 rounded-full border-2 border-[#EDE2FF] bg-white text-xs font-bold text-[#4A3B52] cursor-pointer"
-            >
-              <option value="ploy">พลอย</option>
-              <option value="mikk">มิกซ์</option>
-              <option value="fern">เฟิร์น</option>
-              <option value="pao">เปา</option>
-            </select>
-          ) : (
-            <span className="text-xs font-bold text-[#166534] bg-[#DCFCE7] px-3 py-1 rounded-full">
-              Google Connected
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={async () => {
+              await store.signOut();
+              router.replace("/login");
+            }}
+            className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border-2 border-[#FF8FAB] text-xs font-bold flex items-center gap-1 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            ออกจากระบบ
+          </button>
         </div>
       </header>
 
       <main className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-5 space-y-5">
         {/* Profile Hero Card */}
         <section className="cartoon-card p-5 sm:p-6 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#EDE2FF]/85">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={store.currentUser.avatarUrl}
-                alt={store.currentUser.displayName}
-                className="w-20 h-20 rounded-3xl border-4 border-white shadow-md bg-white object-cover shrink-0"
-              />
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-[#4A3B52]">
-                    {store.currentUser.displayName}
-                  </h1>
-                  <SparkleDecor className="w-5 h-5" />
-                </div>
-                <p className="text-xs sm:text-sm text-[#6E5A78] mt-0.5">
-                  {store.currentUser.email}
-                </p>
-                <div className="flex flex-wrap gap-2 mt-2.5 text-xs font-bold">
-                  <span className="px-3 py-1 rounded-full bg-white border border-[#FFD6E8] text-[#9D2B54]">
-                    ✈️ ทริปทั้งหมด {myTrips.length}
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-[#D6EEFF] border border-[#7CC6FE] text-[#075985]">
-                    🌟 ปัจจุบัน ({activeCount})
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-[#EDE2FF] border border-[#B185DB] text-[#5B328A]">
-                    📜 ประวัติ ({archivedCount})
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-[#FFF3B0] border border-[#FFD166] text-[#7A4E00]">
-                    📍 สถานที่ {totalPlacesCount}
-                  </span>
-                </div>
+          <div className="flex items-center gap-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={store.currentUser.avatarUrl}
+              alt={store.currentUser.displayName}
+              className="w-20 h-20 rounded-3xl border-4 border-white shadow-md bg-white object-cover shrink-0"
+            />
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#4A3B52]">
+                  {store.currentUser.displayName}
+                </h1>
+                <SparkleDecor className="w-5 h-5" />
+              </div>
+              <p className="text-xs sm:text-sm text-[#6E5A78] mt-0.5">
+                {store.currentUser.email}
+              </p>
+              <div className="flex flex-wrap gap-2 mt-2.5 text-xs font-bold">
+                <span className="px-3 py-1 rounded-full bg-white border border-[#FFD6E8] text-[#9D2B54]">
+                  ✈️ ทริปทั้งหมด {myTrips.length}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-[#D6EEFF] border border-[#7CC6FE] text-[#075985]">
+                  🌟 ปัจจุบัน ({activeCount})
+                </span>
+                <span className="px-3 py-1 rounded-full bg-[#EDE2FF] border border-[#B185DB] text-[#5B328A]">
+                  📜 ประวัติ ({archivedCount})
+                </span>
+                <span className="px-3 py-1 rounded-full bg-[#FFF3B0] border border-[#FFD166] text-[#7A4E00]">
+                  📍 สถานที่ {totalPlacesCount}
+                </span>
               </div>
             </div>
-
-            {store.authMode === "demo" ? (
-              <Link
-                href="/login?next=/profile"
-                className="cartoon-btn px-4 py-2 rounded-full bg-white border-2 border-[#BCE0FD] text-xs font-bold text-[#075985] flex items-center gap-1.5 self-start sm:self-center"
-              >
-                <LogIn className="w-4 h-4" />
-                เข้าสู่ระบบด้วย Google
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={store.signOut}
-                className="cartoon-btn px-4 py-2 rounded-full bg-[#FFE3EC] border-2 border-[#FF8FAB] text-xs font-bold text-[#9D2B54] self-start sm:self-center cursor-pointer"
-              >
-                ออกจากระบบ
-              </button>
-            )}
           </div>
         </section>
 
@@ -186,12 +153,10 @@ export default function ProfilePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <PlaneMascot className="w-9 h-9" />
-              <div>
-                <h2 className="text-lg sm:text-xl font-extrabold text-[#4A3B52] flex items-center gap-2">
-                  <History className="w-5 h-5 text-[#B185DB]" />
-                  Trip History
-                </h2>
-              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#4A3B52] flex items-center gap-2">
+                <History className="w-5 h-5 text-[#B185DB]" />
+                Trip History
+              </h2>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -219,9 +184,7 @@ export default function ProfilePage() {
           {filteredTrips.length === 0 ? (
             <div className="text-center py-12 rounded-2xl border-2 border-dashed border-[#F0D9E8] space-y-2">
               <TravelBearMascot className="w-16 h-16 mx-auto" />
-              <p className="text-sm font-bold text-[#6E5A78]">
-                ยังไม่มีทริปในหมวดนี้เลยครับ
-              </p>
+              <p className="text-sm font-bold text-[#6E5A78]">ยังไม่มีทริป</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -267,9 +230,11 @@ export default function ProfilePage() {
                         </span>
                       </div>
 
-                      <p className="text-xs text-[#6E5A78] line-clamp-2">
-                        {trip.description || "ไม่มีคำอธิบาย"}
-                      </p>
+                      {trip.description ? (
+                        <p className="text-xs text-[#6E5A78] line-clamp-2">
+                          {trip.description}
+                        </p>
+                      ) : null}
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#5C4B66]">
                         <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-[#F0E2EC]">
