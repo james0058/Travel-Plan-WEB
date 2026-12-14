@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import fs from "fs";
 import path from "path";
 
@@ -7,6 +7,7 @@ const STATE_FILE = path.join(DATA_DIR, "state.json");
 const MEDIA_DIR = path.join(DATA_DIR, "media");
 
 export async function GET() {
+  await connection();
   try {
     let revision = 0;
     let updatedAt: string | null = null;
