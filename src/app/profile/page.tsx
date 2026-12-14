@@ -15,7 +15,6 @@ import {
   Wallet,
 } from "lucide-react";
 import {
-  CloudMascot,
   PlaneMascot,
   SparkleDecor,
   TravelBearMascot,
@@ -123,7 +122,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <CloudMascot className="w-9 h-7" />
+            <PlaneMascot className="w-9 h-9" />
             <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#FF5D8F]">Profile</span>
             </span>

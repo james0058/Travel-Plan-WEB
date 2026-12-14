@@ -23,7 +23,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { CloudMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
+import { CloudMascot, PlaneMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
 import {
   isUserTripMember,
   useTripAppStore,
@@ -255,7 +255,7 @@ export default function AdminPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <CloudMascot className="w-9 h-7" />
+            <PlaneMascot className="w-9 h-9" />
             <ShieldCheck className="w-5 h-5 text-[#B185DB]" />
             <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#B185DB]">Admin</span>

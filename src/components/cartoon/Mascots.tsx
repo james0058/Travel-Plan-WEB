@@ -27,17 +27,65 @@ export function CloudMascot({ className = "w-14 h-10" }: { className?: string })
 
 export function PlaneMascot({ className = "w-12 h-12" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 80 80" className={`${className} animate-fly-plane`} fill="none">
+    <svg viewBox="0 0 96 96" className={`${className} animate-fly-plane`} fill="none">
+      {/* Trail bubbles */}
+      <circle cx="11" cy="56" r="3.5" fill="#7CC6FE" />
+      <circle cx="5" cy="64" r="2.2" fill="#B185DB" />
+      {/* Top wing */}
       <path
-        d="M12 42 L68 18 L52 62 L38 47 L12 42 Z"
-        fill="#FFD6E8"
-        stroke="#FF8FAB"
+        d="M39 36 L26 12 C23 7 30 4 35 9 L58 31 Z"
+        fill="#9AD9FF"
+        stroke="#4A3B52"
         strokeWidth="3.5"
         strokeLinejoin="round"
       />
-      <path d="M68 18 L38 47 L38 62 L47 52" fill="#FFE699" stroke="#FF8FAB" strokeWidth="3" strokeLinejoin="round" />
-      <circle cx="14" cy="54" r="3" fill="#7CC6FE" />
-      <circle cx="6" cy="60" r="2" fill="#B185DB" />
+      {/* Tail fin */}
+      <path
+        d="M21 44 L12 24 C10 19 16 16 20 20 L34 37 Z"
+        fill="#FF8FAB"
+        stroke="#4A3B52"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      {/* Plump cartoon fuselage */}
+      <path
+        d="M17 48 C17 37 32 31 59 31 C79 31 91 40 91 48 C91 58 78 65 57 65 C33 65 17 58 17 48 Z"
+        fill="#FFF5FA"
+        stroke="#4A3B52"
+        strokeWidth="3.8"
+        strokeLinejoin="round"
+      />
+      {/* Pastel yellow nose */}
+      <path
+        d="M78 35 C86 38 91 43 91 48 C91 53 86 58 78 62 C80 53 80 43 78 35 Z"
+        fill="#FFD166"
+        stroke="#4A3B52"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      {/* Cockpit window */}
+      <path
+        d="M62 36 C72 36 77 40 78 45 L61 45 C59 45 58 43 58 41 C58 38 60 36 62 36 Z"
+        fill="#8CD3FF"
+        stroke="#4A3B52"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Side windows */}
+      <circle cx="40" cy="43" r="3.8" fill="#9AD9FF" stroke="#4A3B52" strokeWidth="2.4" />
+      <circle cx="51" cy="43" r="3.8" fill="#9AD9FF" stroke="#4A3B52" strokeWidth="2.4" />
+      {/* Cheek & happy smile */}
+      <ellipse cx="67" cy="53" rx="4.2" ry="2.7" fill="#FFA8C5" />
+      <path d="M71 51 C73 53.5 76.5 53.5 78.5 51" stroke="#4A3B52" strokeWidth="2.6" strokeLinecap="round" />
+      {/* Bottom foreground wing */}
+      <path
+        d="M41 53 L26 83 C23 88 31 91 37 86 L62 56 Z"
+        fill="#FF9EBB"
+        stroke="#4A3B52"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <path d="M36 75 L49 61" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" opacity="0.8" />
     </svg>
   );
 }

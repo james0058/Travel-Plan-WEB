@@ -67,11 +67,11 @@ export default function TopNavbar({
   return (
     <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Brand Logo with Animated Mascots */}
+        {/* Brand Logo with Animated Cartoon Airplane */}
         <Link href="/" className="flex items-center gap-2">
           <div className="relative flex items-center">
-            <CloudMascot className="w-11 h-8" />
-            <PlaneMascot className="w-8 h-8 -ml-3 -mt-3" />
+            <PlaneMascot className="w-10 h-10" />
+            <CloudMascot className="w-7 h-5 -ml-2.5 mt-4 opacity-90" />
           </div>
           <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
             Puffy<span className="text-[#FF5D8F]">Trip</span>
