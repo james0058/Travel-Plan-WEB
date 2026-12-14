@@ -1,10 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { History, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Clock, History, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
-import { isTripActiveOrRecent } from "@/lib/utils/trip-dates";
+import {
+  getTripTimelineStatus,
+  isTripActiveOrRecent,
+} from "@/lib/utils/trip-dates";
 import type { Trip, UserProfile } from "@/types/trip";
 
 interface TopNavbarProps {
@@ -29,6 +32,37 @@ export default function TopNavbar({
   onSignOut,
 }: TopNavbarProps) {
   const visibleTrips = trips.filter((t) => isTripActiveOrRecent(t, todayUtcMs));
+  const selectedTrip =
+    visibleTrips.find((t) => t.id === activeTripId) || visibleTrips[0] || null;
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [dropdownOpen]);
+
+  const getCountdownStyle = (
+    kind: ReturnType<typeof getTripTimelineStatus>["kind"]
+  ) => {
+    if (kind === "upcoming") return "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]";
+    if (kind === "ongoing") return "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]";
+    if (kind === "recent") return "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]";
+    return "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]";
+  };
+
+  const selectedStatus = selectedTrip
+    ? getTripTimelineStatus(selectedTrip, todayUtcMs)
+    : null;
 
   return (
     <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
@@ -44,25 +78,105 @@ export default function TopNavbar({
           </span>
         </Link>
 
-        {/* Trip Switcher (Active & <= 7 days past) + Create Trip */}
+        {/* Custom Pastel Trip Switcher + Countdown + Create Trip */}
         <div className="flex flex-wrap items-center gap-2">
-          {visibleTrips.length > 0 ? (
-            <select
-              value={
-                visibleTrips.some((t) => t.id === activeTripId)
-                  ? activeTripId
-                  : visibleTrips[0].id
-              }
-              onChange={(e) => onSelectTrip(e.target.value)}
-              aria-label="เลือกทริป"
-              className="px-3 py-1.5 rounded-full border-2 border-[#BCE0FD] bg-white text-xs sm:text-sm font-bold text-[#4A3B52] max-w-[200px] sm:max-w-[270px] truncate cursor-pointer"
-            >
-              {visibleTrips.map((t) => (
-                <option key={t.id} value={t.id}>
-                  ✈️ {t.title}
-                </option>
-              ))}
-            </select>
+          {selectedTrip ? (
+            <div ref={dropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((v) => !v)}
+                aria-expanded={dropdownOpen}
+                aria-label="เลือกทริป"
+                className="cartoon-btn px-3 py-1.5 rounded-full border-2 border-[#BCE0FD] bg-white hover:bg-[#FFF5FA] shadow-[0_3px_0_#D6EEFF] text-xs sm:text-sm font-bold text-[#4A3B52] flex items-center gap-2 cursor-pointer max-w-[270px] sm:max-w-[360px]"
+              >
+                {selectedTrip.coverGifUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={selectedTrip.coverGifUrl}
+                    alt={selectedTrip.title}
+                    className="w-5 h-5 rounded-full object-cover border border-[#FFD6E8] shrink-0"
+                  />
+                ) : (
+                  <span className="shrink-0">✈️</span>
+                )}
+                <span className="truncate">{selectedTrip.title}</span>
+                {selectedStatus && (
+                  <span
+                    className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold border shrink-0 ${getCountdownStyle(
+                      selectedStatus.kind
+                    )}`}
+                  >
+                    <Clock className="w-3 h-3" />
+                    {selectedStatus.label}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`w-4 h-4 text-[#7D6B88] shrink-0 transition-transform duration-150 ${
+                    dropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {dropdownOpen && (
+                <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-[#FFFDF9] border-2 border-[#FFD6E8] shadow-[0_6px_0_#F2DCE9] p-2 space-y-1.5 z-50 animate-pop-in">
+                  {visibleTrips.map((t) => {
+                    const isActive = t.id === selectedTrip.id;
+                    const st = getTripTimelineStatus(t, todayUtcMs);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectTrip(t.id);
+                          setDropdownOpen(false);
+                        }}
+                        className={`w-full p-2.5 rounded-xl border-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
+                          isActive
+                            ? "bg-[#FFF0F6] border-[#FF8FAB]"
+                            : "bg-white border-transparent hover:bg-[#FFF9F0] hover:border-[#F0D9E8]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {t.coverGifUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={t.coverGifUrl}
+                              alt={t.title}
+                              className="w-8 h-8 rounded-xl object-cover border border-[#FFD6E8] shrink-0 bg-[#FFF3B0]"
+                            />
+                          ) : (
+                            <span className="w-8 h-8 rounded-xl bg-[#D6EEFF] flex items-center justify-center text-sm shrink-0">
+                              ✈️
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-[#4A3B52] truncate">
+                              {t.title}
+                            </p>
+                            <p className="text-[11px] text-[#7D6B88]">
+                              {t.startDate} → {t.endDate}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${getCountdownStyle(
+                              st.kind
+                            )}`}
+                          >
+                            {st.label}
+                          </span>
+                          {isActive && (
+                            <Check className="w-4 h-4 text-[#FF5D8F] shrink-0" />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : (
             <span className="px-3 py-1.5 rounded-full border-2 border-[#EDE2FF] bg-white text-xs font-bold text-[#7A6685]">
               ยังไม่มีทริป

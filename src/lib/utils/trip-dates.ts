@@ -44,6 +44,9 @@ export function getTripTimelineStatus(
     const daysUntil = Math.ceil((startMs - todayUtcMs) / 86_400_000);
     return { kind: "upcoming", label: `อีก ${daysUntil} วัน` };
   }
+  if (!Number.isNaN(startMs) && todayUtcMs === startMs && daysAfterEnd <= 0) {
+    return { kind: "ongoing", label: "เริ่มวันนี้! 🎉" };
+  }
   if (daysAfterEnd <= 0) {
     return { kind: "ongoing", label: "กำลังเดินทาง ✨" };
   }

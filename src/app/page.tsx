@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Camera, Edit3, History, Plus, Sparkles } from "lucide-react";
+import { Calendar, Camera, Clock, Edit3, History, Plus, Sparkles } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
@@ -21,7 +21,10 @@ import {
   isUserTripOwner,
   useTripAppStore,
 } from "@/lib/store/trip-store";
-import { isTripActiveOrRecent } from "@/lib/utils/trip-dates";
+import {
+  getTripTimelineStatus,
+  isTripActiveOrRecent,
+} from "@/lib/utils/trip-dates";
 import type { Place } from "@/types/trip";
 
 function countTripDays(start: string, end: string): number {
@@ -224,6 +227,7 @@ function HomePageContent() {
   const canManageMembers = isOwner || myTripRole === "co_owner";
   const dayCount = countTripDays(activeTrip.startDate, activeTrip.endDate);
   const isArchivedTrip = !isTripActiveOrRecent(activeTrip, store.todayUtcMs);
+  const tripTimeline = getTripTimelineStatus(activeTrip, store.todayUtcMs);
 
   return (
     <div className="min-h-screen flex flex-col pb-8">
@@ -337,6 +341,20 @@ function HomePageContent() {
                   <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#BCE0FD] text-[#075985]">
                     <Sparkles className="w-3.5 h-3.5 text-[#7CC6FE]" />
                     ปักหมุดแล้ว {tripPlaces.length} สถานที่
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-extrabold ${
+                      tripTimeline.kind === "upcoming"
+                        ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
+                        : tripTimeline.kind === "ongoing"
+                        ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
+                        : tripTimeline.kind === "recent"
+                        ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
+                        : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    {tripTimeline.label}
                   </span>
                 </div>
               </div>
