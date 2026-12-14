@@ -14,8 +14,8 @@ const PORTAL_EVENT_NAME = "puffytrip:floral-portal";
 let activePortalRunning = false;
 
 /**
- * Triggers a silky-smooth 60fps Canvas 3D Floral Warp Tunnel + page zoom transition
- * with a transparent center window surrounded by a pastel floral gradient ring.
+ * Triggers a silky-smooth GPU-composited + Canvas 3D Floral Warp Tunnel
+ * with a clear center window, radial pastel edge gradient, and +0.5s longer (~1.6s) pacing.
  */
 export function triggerFloralPortalNavigation({
   mode,
@@ -42,29 +42,29 @@ const FLOWER_COLORS = [
 ];
 
 const STREAK_COLORS = [
-  "rgba(255, 143, 171, 0.55)",
-  "rgba(255, 209, 102, 0.5)",
-  "rgba(177, 133, 219, 0.5)",
-  "rgba(124, 198, 254, 0.5)",
-  "rgba(255, 255, 255, 0.72)",
+  "rgba(255, 143, 171, 0.52)",
+  "rgba(255, 209, 102, 0.48)",
+  "rgba(177, 133, 219, 0.48)",
+  "rgba(124, 198, 254, 0.48)",
+  "rgba(255, 255, 255, 0.7)",
 ];
 
 function createFlowerSprites(): HTMLCanvasElement[] {
   return FLOWER_COLORS.map((pal) => {
     const c = document.createElement("canvas");
-    c.width = 64;
-    c.height = 64;
+    c.width = 56;
+    c.height = 56;
     const ctx = c.getContext("2d");
     if (!ctx) return c;
 
-    ctx.translate(32, 32);
+    ctx.translate(28, 28);
 
     ctx.fillStyle = pal.petal;
     for (let i = 0; i < 5; i++) {
       ctx.save();
       ctx.rotate((i * Math.PI * 2) / 5);
       ctx.beginPath();
-      ctx.ellipse(0, -14, 7.6, 11.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -12, 6.6, 9.8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -74,19 +74,19 @@ function createFlowerSprites(): HTMLCanvasElement[] {
       ctx.save();
       ctx.rotate((i * Math.PI * 2) / 5);
       ctx.beginPath();
-      ctx.ellipse(0, -11, 4.2, 6.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -9.5, 3.6, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     ctx.fillStyle = pal.center;
     ctx.beginPath();
-    ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 5.4, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.beginPath();
-    ctx.arc(-1.6, -1.6, 2.2, 0, Math.PI * 2);
+    ctx.arc(-1.4, -1.4, 2, 0, Math.PI * 2);
     ctx.fill();
 
     return c;
@@ -155,57 +155,59 @@ export default function FloralPortalTransition() {
       setPhase("warping");
       playFloralPortalSound(detail.mode);
 
-      // 1. Zoom current page into the center window smoothly
+      // 1. Zoom current page out cleanly on GPU (650ms)
       const stage = getStage();
       if (stage) {
         stage.style.willChange = "transform, opacity";
         stage.style.transition =
-          "transform 420ms cubic-bezier(0.55, 0.05, 0.85, 0.35), opacity 380ms ease-in";
+          "transform 600ms cubic-bezier(0.45, 0.05, 0.85, 0.4), opacity 520ms ease-in";
         window.requestAnimationFrame(() => {
-          stage.style.transform = "scale(1.15)";
-          stage.style.opacity = "0.28";
+          stage.style.transform = "scale3d(1.13, 1.13, 1)";
+          stage.style.opacity = "0";
         });
       }
 
-      // 2. Swap route while keeping the center window open and bright
+      // 2. Navigate while stage is hidden & allow destination DOM to mount cleanly (360ms quiet settle window)
       const jumpTimer = window.setTimeout(async () => {
         stagePhaseRef.current = "jump";
         const sJump = getStage();
         if (sJump) {
           sJump.style.transition = "none";
-          sJump.style.transform = "scale(0.84)";
-          sJump.style.opacity = "0.18";
+          sJump.style.transform = "scale3d(0.86, 0.86, 1)";
+          sJump.style.opacity = "0";
         }
 
         try {
           await detail.onNavigate?.();
         } finally {
-          // 3. Zoom destination page smoothly forward into the clear center while outer floral gradient fades out
+          // 3. After destination mounts & settles, warp-zoom smoothly into view while outer floral ring fades (620ms)
           const revealTimer = window.setTimeout(() => {
             stagePhaseRef.current = "revealing";
             setPhase("revealing");
 
             window.requestAnimationFrame(() => {
-              const sReveal = getStage();
-              if (sReveal) {
-                sReveal.style.willChange = "transform, opacity";
-                sReveal.style.transition =
-                  "transform 540ms cubic-bezier(0.16, 1, 0.3, 1), opacity 440ms ease-out";
-                sReveal.style.transform = "scale(1)";
-                sReveal.style.opacity = "1";
-              }
+              window.requestAnimationFrame(() => {
+                const sReveal = getStage();
+                if (sReveal) {
+                  sReveal.style.willChange = "transform, opacity";
+                  sReveal.style.transition =
+                    "transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 480ms ease-out";
+                  sReveal.style.transform = "scale3d(1, 1, 1)";
+                  sReveal.style.opacity = "1";
+                }
+              });
             });
 
             const doneTimer = window.setTimeout(() => {
               resetStage();
               setPhase("idle");
               activePortalRunning = false;
-            }, 560);
+            }, 640);
             timersRef.current.push(doneTimer);
-          }, 150);
+          }, 360);
           timersRef.current.push(revealTimer);
         }
-      }, 420);
+      }, 640);
 
       timersRef.current.push(jumpTimer);
     };
@@ -219,7 +221,7 @@ export default function FloralPortalTransition() {
     };
   }, []);
 
-  // 60/120fps Canvas Floral Warp Tunnel with hollow center window + radial gradient ring
+  // Lightweight 1x-DPR Canvas loop: zero gradient fillRect per frame, zero save/restore overhead
   useEffect(() => {
     if (phase === "idle") return;
     const canvas = canvasRef.current;
@@ -229,34 +231,37 @@ export default function FloralPortalTransition() {
 
     const sprites = createFlowerSprites();
 
+    let w = window.innerWidth;
+    let h = window.innerHeight;
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
-      canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.max(1, w);
+      canvas.height = Math.max(1, h);
     };
     resize();
     window.addEventListener("resize", resize);
 
-    const particles: FlowerParticle[] = Array.from({ length: 88 }, (_, i) => ({
+    // 52 lighter-weight flower sprites + 20 speed streaks for locked 60/120fps
+    const particles: FlowerParticle[] = Array.from({ length: 52 }, (_, i) => ({
       angle: (i * 2.39996) % (Math.PI * 2),
-      baseRadius: 72 + (i % 7) * 38 + Math.random() * 26,
-      z: 0.25 + (i / 88) * 2.1,
-      speed: 0.95 + Math.random() * 0.75,
-      swirl: (mode === "enter" ? 1 : -1) * (1.8 + Math.random() * 1.4),
-      selfSpin: (Math.random() > 0.5 ? 1 : -1) * (2.2 + Math.random() * 2.6),
+      baseRadius: 76 + (i % 6) * 42 + Math.random() * 24,
+      z: 0.28 + (i / 52) * 2.05,
+      speed: 0.85 + Math.random() * 0.65,
+      swirl: (mode === "enter" ? 1 : -1) * (1.7 + Math.random() * 1.2),
+      selfSpin: (Math.random() > 0.5 ? 1 : -1) * (2.0 + Math.random() * 2.4),
       selfAngle: Math.random() * Math.PI * 2,
-      baseSize: 22 + Math.random() * 16,
+      baseSize: 26 + Math.random() * 16,
       spriteIdx: i % sprites.length,
     }));
 
-    const streaks: WarpStreak[] = Array.from({ length: 30 }, (_, i) => ({
-      angle: (i / 30) * Math.PI * 2 + Math.random() * 0.15,
-      z: 0.25 + Math.random() * 1.9,
-      speed: 2.2 + Math.random() * 1.4,
-      len: 0.18 + Math.random() * 0.25,
+    const streaks: WarpStreak[] = Array.from({ length: 20 }, (_, i) => ({
+      angle: (i / 20) * Math.PI * 2 + Math.random() * 0.14,
+      z: 0.28 + Math.random() * 1.85,
+      speed: 1.95 + Math.random() * 1.15,
+      len: 0.18 + Math.random() * 0.24,
       color: STREAK_COLORS[i % STREAK_COLORS.length],
-      width: 1.6 + Math.random() * 2.2,
+      width: 1.8 + Math.random() * 2.0,
     }));
 
     let rafId = 0;
@@ -268,82 +273,63 @@ export default function FloralPortalTransition() {
       lastTime = now;
       const elapsed = (now - startTime) / 1000;
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
       const cx = w * 0.5;
       const cy = h * 0.5;
       const minDim = Math.min(w, h);
-      const maxRadius = Math.hypot(cx, cy);
 
       const st = stagePhaseRef.current;
       const warpAccel =
         st === "jump"
-          ? 3.1
+          ? 2.85
           : st === "revealing"
-            ? 2.7
-            : 1.15 + Math.min(1.6, elapsed * 3.2);
+            ? 2.5
+            : 1.05 + Math.min(1.5, elapsed * 2.1);
 
-      // Clear center window radius (stays transparent so center content is always visible)
       const holeR =
         st === "revealing"
-          ? minDim * (0.3 + Math.min(0.45, Math.max(0, elapsed - 0.57) * 0.9))
+          ? minDim * (0.31 + Math.min(0.45, Math.max(0, elapsed - 1.0) * 0.85))
           : st === "jump"
-            ? minDim * 0.26
-            : minDim * 0.22;
+            ? minDim * 0.27
+            : minDim * 0.23;
 
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Hollow-center radial portal gradient (transparent center -> pastel floral ring edges)
-      const tunnelGrad = ctx.createRadialGradient(
-        cx,
-        cy,
-        Math.max(10, holeR * 0.72),
-        cx,
-        cy,
-        Math.max(holeR + 40, maxRadius)
-      );
-      const wallOpacity = st === "revealing" ? 0.62 : 0.88;
-      tunnelGrad.addColorStop(0, "rgba(255, 249, 240, 0)");
-      tunnelGrad.addColorStop(0.24, "rgba(255, 214, 232, 0)");
-      tunnelGrad.addColorStop(0.46, `rgba(255, 214, 232, ${(0.42 * wallOpacity).toFixed(2)})`);
-      tunnelGrad.addColorStop(0.74, `rgba(237, 226, 255, ${(0.72 * wallOpacity).toFixed(2)})`);
-      tunnelGrad.addColorStop(1, `rgba(214, 238, 255, ${(0.88 * wallOpacity).toFixed(2)})`);
-      ctx.fillStyle = tunnelGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Radial pastel warp streaks starting outside the clear center hole
-      for (const s of streaks) {
+      // Radial pastel warp streaks outside clear center window
+      for (let i = 0; i < streaks.length; i++) {
+        const s = streaks[i];
         s.z -= dt * s.speed * warpAccel;
-        if (s.z <= 0.14) {
+        if (s.z <= 0.16) {
           if (st === "revealing") continue;
-          s.z = 2.0 + Math.random() * 0.4;
+          s.z = 2.0 + Math.random() * 0.35;
         }
         const nearProj = 1 / s.z;
         const farProj = 1 / (s.z + s.len * warpAccel);
-        const r1 = holeR * 0.9 + 210 * nearProj;
-        const r2 = holeR * 0.9 + 210 * farProj;
+        const r1 = holeR * 0.92 + 210 * nearProj;
+        const r2 = holeR * 0.92 + 210 * farProj;
         const cos = Math.cos(s.angle);
         const sin = Math.sin(s.angle);
         ctx.strokeStyle = s.color;
-        ctx.lineWidth = Math.min(5, s.width * nearProj * 0.7);
+        ctx.lineWidth = Math.min(4.5, s.width * nearProj * 0.68);
         ctx.beginPath();
         ctx.moveTo(cx + cos * r2, cy + sin * r2);
         ctx.lineTo(cx + cos * r1, cy + sin * r1);
         ctx.stroke();
       }
 
-      // 3D Swirling Floral Vortex Petals along the outer ring (center stays unobstructed)
-      for (const p of particles) {
+      // 3D Swirling Floral Petals via direct matrix transform (no save/restore churn)
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
         p.z -= dt * p.speed * warpAccel;
-        if (p.z <= 0.14) {
+        if (p.z <= 0.16) {
           if (st === "revealing") continue;
           p.z = 2.1 + Math.random() * 0.35;
         }
         const invZ = 1 / p.z;
-        p.angle += dt * p.swirl * (0.65 + invZ * 0.45);
+        p.angle += dt * p.swirl * (0.65 + invZ * 0.42);
         p.selfAngle += dt * p.selfSpin;
 
-        const r = holeR * 0.78 + p.baseRadius * invZ;
+        const r = holeR * 0.8 + p.baseRadius * invZ;
         const px = cx + Math.cos(p.angle) * r;
         const py = cy + Math.sin(p.angle) * r;
         const size = p.baseSize * invZ;
@@ -352,26 +338,25 @@ export default function FloralPortalTransition() {
           continue;
         }
 
-        const ringFade = Math.min(1, Math.max(0, (r - holeR * 0.78) / 48));
+        const ringFade = Math.min(1, Math.max(0, (r - holeR * 0.8) / 48));
         const depthAlpha =
           p.z > 1.9
             ? Math.max(0, (2.35 - p.z) * 2)
-            : p.z < 0.28
-              ? Math.max(0, (p.z - 0.14) * 7)
+            : p.z < 0.3
+              ? Math.max(0, (p.z - 0.16) * 7)
               : 1;
         const alpha = ringFade * depthAlpha;
-
         if (alpha <= 0.02) continue;
 
-        ctx.save();
+        const cos = Math.cos(p.selfAngle);
+        const sin = Math.sin(p.selfAngle);
         ctx.globalAlpha = Math.min(1, alpha);
-        ctx.translate(px, py);
-        ctx.rotate(p.selfAngle);
-        const sprite = sprites[p.spriteIdx];
-        ctx.drawImage(sprite, -size * 0.5, -size * 0.5, size, size);
-        ctx.restore();
+        ctx.setTransform(cos, sin, -sin, cos, px, py);
+        const half = size * 0.5;
+        ctx.drawImage(sprites[p.spriteIdx], -half, -half, size, size);
       }
 
+      ctx.globalAlpha = 1;
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -385,16 +370,27 @@ export default function FloralPortalTransition() {
 
   if (phase === "idle") return null;
 
+  const isRevealing = phase === "revealing";
+
   return (
     <div
-      className={`fixed inset-0 z-[9999] overflow-hidden transition-opacity duration-[520ms] ease-out ${
-        phase === "revealing"
-          ? "opacity-0 pointer-events-none"
-          : "opacity-100 pointer-events-auto"
+      className={`fixed inset-0 z-[9999] overflow-hidden pointer-events-none transition-opacity duration-[600ms] ease-out ${
+        isRevealing ? "opacity-0" : "opacity-100"
       }`}
       aria-hidden="true"
     >
-      <canvas ref={canvasRef} className="block w-full h-full" />
+      {/* Pure GPU CSS hollow-center radial gradient ring (transparent center, pastel outer edges) */}
+      <div
+        className={`absolute inset-0 transition-transform duration-[620ms] ease-out ${
+          isRevealing ? "scale-125" : "scale-100"
+        }`}
+        style={{
+          background:
+            "radial-gradient(circle at center, rgba(255,249,240,0) 0%, rgba(255,214,232,0) 24%, rgba(255,214,232,0.44) 48%, rgba(237,226,255,0.74) 76%, rgba(214,238,255,0.9) 100%)",
+          willChange: "transform, opacity",
+        }}
+      />
+      <canvas ref={canvasRef} className="relative block w-full h-full" />
     </div>
   );
 }

@@ -36,7 +36,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (sharedNoiseBuffer && sharedNoiseBuffer.sampleRate === ctx.sampleRate) {
     return sharedNoiseBuffer;
   }
-  const length = Math.floor(ctx.sampleRate * 1.1);
+  const length = Math.floor(ctx.sampleRate * 1.6);
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   // Brown-ish smoothed noise for deep geological rumble texture
@@ -237,43 +237,43 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
       band.type = "bandpass";
       band.Q.value = 2.6;
       if (mode === "enter") {
-        band.frequency.setValueAtTime(280, t);
-        band.frequency.exponentialRampToValueAtTime(1750, t + 0.44);
-        band.frequency.exponentialRampToValueAtTime(520, t + 0.92);
+        band.frequency.setValueAtTime(260, t);
+        band.frequency.exponentialRampToValueAtTime(1650, t + 0.72);
+        band.frequency.exponentialRampToValueAtTime(480, t + 1.42);
       } else {
         band.frequency.setValueAtTime(1250, t);
-        band.frequency.exponentialRampToValueAtTime(340, t + 0.85);
+        band.frequency.exponentialRampToValueAtTime(320, t + 1.38);
       }
       const noiseGain = ctx.createGain();
       noiseGain.gain.setValueAtTime(0.001, t);
-      noiseGain.gain.linearRampToValueAtTime(0.14, t + 0.18);
-      noiseGain.gain.linearRampToValueAtTime(0.16, t + 0.45);
-      noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.92);
+      noiseGain.gain.linearRampToValueAtTime(0.13, t + 0.24);
+      noiseGain.gain.linearRampToValueAtTime(0.15, t + 0.78);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 1.42);
       noise.connect(band);
       band.connect(noiseGain);
       noiseGain.connect(ctx.destination);
       noise.start(t);
-      noise.stop(t + 0.95);
+      noise.stop(t + 1.46);
 
-      // 2. Magical warp arpeggio peaking right as destination zooms in (~450ms)
+      // 2. Magical warp arpeggio peaking as destination settles & zooms in
       const notes =
         mode === "enter"
           ? [523.25, 659.25, 783.99, 1046.5, 1318.5] // C5 E5 G5 C6 E6
           : [1046.5, 987.77, 783.99, 659.25, 523.25]; // C6 B5 G5 E5 C5
 
       notes.forEach((freq, idx) => {
-        const start = t + 0.1 + idx * 0.105;
+        const start = t + 0.16 + idx * 0.165;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, start);
         gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.08, start + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.4);
+        gain.gain.linearRampToValueAtTime(0.075, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + 0.42);
+        osc.stop(start + 0.48);
       });
     } catch {
       // Ignore audio errors
