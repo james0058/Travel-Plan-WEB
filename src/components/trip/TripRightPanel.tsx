@@ -1,0 +1,742 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  CheckSquare,
+  Clock,
+  Edit3,
+  ExternalLink,
+  Heart,
+  MapPin,
+  Plus,
+  Square,
+  Trash2,
+  Wallet,
+} from "lucide-react";
+import { PLACE_CATEGORIES } from "@/lib/constants/categories";
+import type {
+  PackingItem,
+  Place,
+  Trip,
+  TripExpense,
+  TripMember,
+  UserProfile,
+} from "@/types/trip";
+
+interface TripRightPanelProps {
+  trip: Trip;
+  dayCount: number;
+  places: Place[];
+  members: TripMember[];
+  expenses: TripExpense[];
+  packingItems: PackingItem[];
+  currentUser: UserProfile;
+  isMember: boolean;
+  selectedPlaceId: string | null;
+  onSelectPlace: (id: string) => void;
+  onOpenAddPlace: () => void;
+  onEditPlace: (place: Place) => void;
+  onDeletePlace: (placeId: string) => void;
+  onToggleVote: (placeId: string) => void;
+  onMovePlaceToDay: (placeId: string, day: number | null) => void;
+  onAddExpense: (exp: Omit<TripExpense, "id" | "createdAt">) => void;
+  onDeleteExpense: (id: string) => void;
+  onAddPacking: (item: Omit<PackingItem, "id" | "createdBy">) => void;
+  onTogglePacking: (id: string) => void;
+  onDeletePacking: (id: string) => void;
+  onUpdateTrip: (patch: Partial<Trip>) => void;
+}
+
+type SubTab = "timeline" | "wishlist" | "budget" | "packing" | "info";
+
+export default function TripRightPanel({
+  trip,
+  dayCount,
+  places,
+  members,
+  expenses,
+  packingItems,
+  currentUser,
+  isMember,
+  selectedPlaceId,
+  onSelectPlace,
+  onOpenAddPlace,
+  onEditPlace,
+  onDeletePlace,
+  onToggleVote,
+  onMovePlaceToDay,
+  onAddExpense,
+  onDeleteExpense,
+  onAddPacking,
+  onTogglePacking,
+  onDeletePacking,
+  onUpdateTrip,
+}: TripRightPanelProps) {
+  const [tab, setTab] = useState<SubTab>("timeline");
+  const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
+
+  // Budget form state
+  const [expTitle, setExpTitle] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expPaidBy, setExpPaidBy] = useState(currentUser.id);
+
+  // Packing form state
+  const [packTitle, setPackTitle] = useState("");
+  const [packCat, setPackCat] = useState<PackingItem["category"]>("shared");
+
+  // Trip Info edit state
+  const [editTitle, setEditTitle] = useState(trip.title);
+  const [editDesc, setEditDesc] = useState(trip.description);
+  const [editStart, setEditStart] = useState(trip.startDate);
+  const [editEnd, setEditEnd] = useState(trip.endDate);
+  const [editGif, setEditGif] = useState(trip.coverGifUrl || "");
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const scheduledPlaces = useMemo(() => {
+    return places
+      .filter((p) => p.dayNumber !== null)
+      .sort((a, b) => {
+        if ((a.dayNumber || 0) !== (b.dayNumber || 0)) {
+          return (a.dayNumber || 0) - (b.dayNumber || 0);
+        }
+        return (a.startTime || "99:99").localeCompare(b.startTime || "99:99");
+      });
+  }, [places]);
+
+  const wishlistPlaces = useMemo(
+    () => places.filter((p) => p.dayNumber === null),
+    [places]
+  );
+
+  const daysArray = useMemo(
+    () => Array.from({ length: Math.max(1, dayCount) }, (_, i) => i + 1),
+    [dayCount]
+  );
+
+  // Compute Budget Totals & Balances
+  const budgetSummary = useMemo(() => {
+    const total = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const balances = new Map<string, number>();
+    for (const m of members) balances.set(m.userId, 0);
+
+    for (const exp of expenses) {
+      const splitCount = exp.splitAmong.length || 1;
+      const share = exp.amount / splitCount;
+      balances.set(exp.paidBy, (balances.get(exp.paidBy) || 0) + exp.amount);
+      for (const uid of exp.splitAmong) {
+        balances.set(uid, (balances.get(uid) || 0) - share);
+      }
+    }
+    return { total, balances };
+  }, [expenses, members]);
+
+  const packingDoneCount = packingItems.filter((i) => i.isChecked).length;
+
+  const renderPlaceCard = (place: Place) => {
+    const cat = PLACE_CATEGORIES[place.category];
+    const voted = place.voterIds.includes(currentUser.id);
+    const isSelected = selectedPlaceId === place.id;
+
+    return (
+      <div
+        key={place.id}
+        onClick={() => onSelectPlace(place.id)}
+        className={`rounded-2xl p-3 border-2 transition-all cursor-pointer ${
+          isSelected
+            ? "bg-[#FFF5FA] border-[#FF8FAB] shadow-[0_4px_0_#FFD6E8]"
+            : "bg-white border-[#F0E2EC] hover:border-[#FFB5CC]"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div
+              style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
+              className="w-10 h-10 rounded-2xl border-2 flex items-center justify-center text-xl shrink-0"
+            >
+              {cat.emoji}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {place.startTime && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-[#D6EEFF] text-[#075985] px-2 py-0.5 rounded-full">
+                    <Clock className="w-3 h-3" />
+                    {place.startTime}
+                    {place.endTime ? ` - ${place.endTime}` : ""}
+                  </span>
+                )}
+                <span
+                  style={{ backgroundColor: cat.bgHex, color: cat.textHex }}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                >
+                  {cat.labelTh}
+                </span>
+              </div>
+
+              <h4 className="font-bold text-sm text-[#4A3B52] mt-1 truncate">
+                {place.name}
+              </h4>
+
+              <p className="text-[11px] text-[#6E5A78] flex items-center gap-1 mt-0.5">
+                <MapPin className="w-3 h-3 text-[#FF8FAB] shrink-0" />
+                <span className="truncate">
+                  {place.provinceName || place.countryName}
+                  {place.districtName ? ` • ${place.districtName}` : ""}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="flex items-center gap-1 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => onToggleVote(place.id)}
+              className={`cartoon-btn px-2 py-1 rounded-full border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                voted
+                  ? "bg-[#FFE3EC] border-[#FF8FAB] text-[#D6336C]"
+                  : "bg-white border-[#E8D5E5] text-[#6E5A78]"
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${voted ? "fill-[#FF477E]" : ""}`} />
+              {place.voterIds.length}
+            </button>
+            {isMember && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onEditPlace(place)}
+                  className="p-1.5 rounded-xl bg-[#FFF3B0] text-[#92400E] hover:brightness-95 cursor-pointer"
+                  title="แก้ไข"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeletePlace(place.id)}
+                  className="p-1.5 rounded-xl bg-[#FFE3EC] text-[#9D2B54] hover:brightness-95 cursor-pointer"
+                  title="ลบ"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {place.description && (
+          <p className="text-xs text-[#5C4B66] mt-2 bg-[#FFF9F0] px-2.5 py-1.5 rounded-xl border border-[#F5E6D3]">
+            {place.description}
+          </p>
+        )}
+
+        {place.attachmentUrls && place.attachmentUrls.length > 0 && (
+          <a
+            href={place.attachmentUrls[0]}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7E3AF2] underline mt-1.5"
+          >
+            📎 ดูรูป/ตั๋วที่แนบไว้
+          </a>
+        )}
+
+        {/* Footer: Added By + Maps Link + Quick Day Switch */}
+        <div
+          className="mt-2.5 pt-2 border-t border-dashed border-[#F0E2EC] flex flex-wrap items-center justify-between gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center gap-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={place.addedBy.avatarUrl}
+              alt={place.addedBy.displayName}
+              className="w-5 h-5 rounded-full border border-[#FFD6E8] bg-white"
+            />
+            <span className="text-[11px] text-[#6E5A78]">
+              เพิ่มโดย <strong className="text-[#4A3B52]">{place.addedBy.displayName}</strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isMember && (
+              <select
+                value={place.dayNumber === null ? "wishlist" : String(place.dayNumber)}
+                onChange={(e) =>
+                  onMovePlaceToDay(
+                    place.id,
+                    e.target.value === "wishlist" ? null : Number(e.target.value)
+                  )
+                }
+                className="text-[11px] font-bold bg-[#EDE2FF] text-[#5B328A] px-2 py-0.5 rounded-lg border border-[#D8BFFF]"
+              >
+                <option value="wishlist">📌 Wishlist</option>
+                {daysArray.map((d) => (
+                  <option key={d} value={String(d)}>
+                    Day {d}
+                  </option>
+                ))}
+              </select>
+            )}
+            <a
+              href={place.mapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#075985] bg-[#D6EEFF] px-2 py-0.5 rounded-lg hover:brightness-95"
+            >
+              Google Maps
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-white/95">
+      {/* Top Sub-tabs + Add Place CTA */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: "timeline" as SubTab, label: `🗓️ แพลน (${scheduledPlaces.length})` },
+            { id: "wishlist" as SubTab, label: `📌 Wishlist (${wishlistPlaces.length})` },
+            { id: "budget" as SubTab, label: "💰 งบ & หารบิล" },
+            { id: "packing" as SubTab, label: `🎒 กระเป๋า (${packingDoneCount}/${packingItems.length})` },
+            { id: "info" as SubTab, label: "📝 รายละเอียด" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer ${
+                tab === item.id
+                  ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
+                  : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {isMember && (
+          <button
+            type="button"
+            onClick={onOpenAddPlace}
+            className="cartoon-btn px-3.5 py-1.5 rounded-full bg-[#FF8FAB] text-white text-xs sm:text-sm font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] flex items-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            เพิ่มสถานที่
+          </button>
+        )}
+      </div>
+
+      {/* TAB 1: TIMELINE */}
+      {tab === "timeline" && (
+        <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2">
+            <button
+              type="button"
+              onClick={() => setActiveDayFilter("all")}
+              className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                activeDayFilter === "all"
+                  ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
+                  : "bg-white text-[#6E5A78] border-[#EFE2EC]"
+              }`}
+            >
+              ทุกวัน
+            </button>
+            {daysArray.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setActiveDayFilter(d)}
+                className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                  activeDayFilter === d
+                    ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
+                    : "bg-white text-[#6E5A78] border-[#EFE2EC]"
+                }`}
+              >
+                Day {d}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-4 overflow-y-auto pr-1 flex-1 max-h-[540px]">
+            {daysArray
+              .filter((d) => activeDayFilter === "all" || activeDayFilter === d)
+              .map((day) => {
+                const dayPlaces = scheduledPlaces.filter((p) => p.dayNumber === day);
+                return (
+                  <div key={day} className="space-y-2">
+                    <div className="flex items-center justify-between bg-[#FFF3B0]/65 px-3 py-1.5 rounded-xl border border-[#FFD166]">
+                      <span className="text-xs font-bold text-[#7A4E00]">
+                        🌞 Day {day}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#92400E]">
+                        {dayPlaces.length} สถานที่
+                      </span>
+                    </div>
+                    {dayPlaces.length === 0 ? (
+                      <div className="text-center py-4 rounded-2xl border-2 border-dashed border-[#F0D9E8] text-xs text-[#8C7A96]">
+                        ยังไม่มีสถานที่ใน Day {day} — กด &ldquo;+ เพิ่มสถานที่&rdquo; หรือย้ายจาก Wishlist ได้เลย
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">{dayPlaces.map(renderPlaceCard)}</div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: WISHLIST */}
+      {tab === "wishlist" && (
+        <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
+          {wishlistPlaces.length === 0 ? (
+            <div className="text-center py-10 text-xs text-[#8C7A96]">
+              📌 กล่อง Wishlist ว่างอยู่ — แปะสถานที่ที่อยากไปก่อน แล้วค่อยจัดลงวันทีหลังได้นะ!
+            </div>
+          ) : (
+            wishlistPlaces.map(renderPlaceCard)
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: BUDGET & SPLIT */}
+      {tab === "budget" && (
+        <div className="space-y-3 overflow-y-auto pr-1 max-h-[540px]">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#FFF3B0]/70 to-[#FFE3EC]/70 border-2 border-[#FFD166] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-[#7A4E00] flex items-center gap-1">
+                <Wallet className="w-4 h-4" />
+                ยอดใช้จ่ายรวมทั้งทริป
+              </p>
+              <p className="text-2xl font-extrabold text-[#4A3B52]">
+                {budgetSummary.total.toLocaleString()} {trip.currency}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {members.map((m) => {
+                const bal = budgetSummary.balances.get(m.userId) || 0;
+                return (
+                  <div
+                    key={m.id}
+                    className="bg-white/90 px-2.5 py-1 rounded-xl border border-[#F0D9E8] text-[11px]"
+                  >
+                    <span className="font-bold">{m.profile.displayName}: </span>
+                    <span
+                      className={`font-extrabold ${
+                        bal >= 0 ? "text-[#15803D]" : "text-[#D6336C]"
+                      }`}
+                    >
+                      {bal >= 0 ? `+${bal.toFixed(0)}` : bal.toFixed(0)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {isMember && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const amt = parseFloat(expAmount);
+                if (!expTitle.trim() || !amt) return;
+                onAddExpense({
+                  tripId: trip.id,
+                  title: expTitle.trim(),
+                  amount: amt,
+                  currency: trip.currency,
+                  paidBy: expPaidBy,
+                  splitAmong: members.map((m) => m.userId),
+                });
+                setExpTitle("");
+                setExpAmount("");
+              }}
+              className="p-3 rounded-2xl bg-[#FFF6FA] border-2 border-[#FFD6E8] flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="text"
+                required
+                value={expTitle}
+                onChange={(e) => setExpTitle(e.target.value)}
+                placeholder="รายการค่าใช้จ่าย เช่น ค่าโรงแรม / ค่าอาหาร"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs"
+              />
+              <input
+                type="number"
+                required
+                min="1"
+                value={expAmount}
+                onChange={(e) => setExpAmount(e.target.value)}
+                placeholder="จำนวนเงิน"
+                className="w-full sm:w-28 px-3 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs"
+              />
+              <select
+                value={expPaidBy}
+                onChange={(e) => setExpPaidBy(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl bg-white border border-[#F0D9E8] text-xs font-bold"
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.userId}>
+                    จ่ายโดย {m.profile.displayName}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="submit"
+                className="cartoon-btn px-3.5 py-1.5 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] cursor-pointer"
+              >
+                + เพิ่มบิล
+              </button>
+            </form>
+          )}
+
+          <div className="space-y-2">
+            {expenses.map((exp) => {
+              const payer = members.find((m) => m.userId === exp.paidBy)?.profile;
+              return (
+                <div
+                  key={exp.id}
+                  className="flex items-center justify-between p-2.5 rounded-2xl bg-white border-2 border-[#F0E2EC]"
+                >
+                  <div>
+                    <p className="text-xs font-bold text-[#4A3B52]">{exp.title}</p>
+                    <p className="text-[11px] text-[#6E5A78]">
+                      จ่ายโดย {payer?.displayName || "เพื่อน"} • หาร {exp.splitAmong.length} คน
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-[#9D2B54]">
+                      {exp.amount.toLocaleString()} {exp.currency}
+                    </span>
+                    {isMember && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteExpense(exp.id)}
+                        className="p-1 rounded-lg text-[#9D2B54] hover:bg-[#FFE3EC] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: PACKING CHECKLIST */}
+      {tab === "packing" && (
+        <div className="space-y-3 overflow-y-auto pr-1 max-h-[540px]">
+          <div className="p-3 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD]">
+            <div className="flex justify-between text-xs font-bold text-[#075985] mb-1.5">
+              <span>ความคืบหน้าจัดกระเป๋า</span>
+              <span>
+                {packingDoneCount} / {packingItems.length} ชิ้น
+              </span>
+            </div>
+            <div className="h-3 rounded-full bg-white overflow-hidden border border-[#BCE0FD]">
+              <div
+                className="h-full bg-[#7CC6FE] transition-all duration-300"
+                style={{
+                  width: `${
+                    packingItems.length
+                      ? Math.round((packingDoneCount / packingItems.length) * 100)
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+
+          {isMember && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!packTitle.trim()) return;
+                onAddPacking({
+                  tripId: trip.id,
+                  title: packTitle.trim(),
+                  category: packCat,
+                  isChecked: false,
+                });
+                setPackTitle("");
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                required
+                value={packTitle}
+                onChange={(e) => setPackTitle(e.target.value)}
+                placeholder="เพิ่มของที่ต้องเตรียม เช่น ครีมกันแดด, พาสปอร์ต..."
+                className="flex-1 px-3 py-1.5 rounded-xl bg-white border-2 border-[#EDE2FF] text-xs"
+              />
+              <select
+                value={packCat}
+                onChange={(e) =>
+                  setPackCat(e.target.value as PackingItem["category"])
+                }
+                className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#EDE2FF] text-xs font-bold"
+              >
+                <option value="shared">ส่วนกลาง</option>
+                <option value="documents">เอกสาร</option>
+                <option value="clothes">เสื้อผ้า</option>
+                <option value="personal">ส่วนตัว</option>
+              </select>
+              <button
+                type="submit"
+                className="cartoon-btn px-3.5 py-1.5 rounded-xl bg-[#B185DB] text-white text-xs font-bold border-2 border-[#8A56C2] cursor-pointer"
+              >
+                + เพิ่ม
+              </button>
+            </form>
+          )}
+
+          <div className="space-y-1.5">
+            {packingItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between p-2.5 rounded-xl bg-white border-2 border-[#F0E2EC]"
+              >
+                <button
+                  type="button"
+                  onClick={() => isMember && onTogglePacking(item.id)}
+                  className="flex items-center gap-2.5 text-left flex-1 cursor-pointer"
+                >
+                  {item.isChecked ? (
+                    <CheckSquare className="w-4 h-4 text-[#16A34A] shrink-0" />
+                  ) : (
+                    <Square className="w-4 h-4 text-[#B185DB] shrink-0" />
+                  )}
+                  <span
+                    className={`text-xs font-semibold ${
+                      item.isChecked ? "line-through text-[#9E8EA8]" : "text-[#4A3B52]"
+                    }`}
+                  >
+                    {item.title}
+                  </span>
+                </button>
+                {isMember && (
+                  <button
+                    type="button"
+                    onClick={() => onDeletePacking(item.id)}
+                    className="p-1 text-[#9D2B54] hover:bg-[#FFE3EC] rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: TRIP DETAILS */}
+      {tab === "info" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onUpdateTrip({
+              title: editTitle.trim() || trip.title,
+              description: editDesc.trim(),
+              startDate: editStart,
+              endDate: editEnd,
+              coverGifUrl: editGif.trim() || undefined,
+            });
+            setSavedNotice(true);
+            setTimeout(() => setSavedNotice(false), 2000);
+          }}
+          className="space-y-3 overflow-y-auto pr-1"
+        >
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              ชื่อทริป
+            </label>
+            <input
+              type="text"
+              disabled={!isMember}
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+                วันเริ่มทริป
+              </label>
+              <input
+                type="date"
+                disabled={!isMember}
+                value={editStart}
+                onChange={(e) => setEditStart(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+                วันจบทริป
+              </label>
+              <input
+                type="date"
+                disabled={!isMember}
+                value={editEnd}
+                min={editStart}
+                onChange={(e) => setEditEnd(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              รายละเอียด / โน้ตทริป
+            </label>
+            <textarea
+              rows={3}
+              disabled={!isMember}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              URL รูป GIF การ์ตูนหน้าปกทริป
+            </label>
+            <input
+              type="url"
+              disabled={!isMember}
+              value={editGif}
+              onChange={(e) => setEditGif(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+            />
+          </div>
+          {isMember && (
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                className="cartoon-btn px-4 py-2 rounded-xl bg-[#FF8FAB] text-white text-xs font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
+              >
+                บันทึกรายละเอียดทริป ✨
+              </button>
+              {savedNotice && (
+                <span className="text-xs font-bold text-[#15803D]">
+                  บันทึกเรียบร้อยแล้ว!
+                </span>
+              )}
+            </div>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}

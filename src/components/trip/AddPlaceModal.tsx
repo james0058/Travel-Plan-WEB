@@ -1,0 +1,511 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { Loader2, MapPin, Sparkles, X } from "lucide-react";
+import { CATEGORY_LIST } from "@/lib/constants/categories";
+import {
+  JP_DISTRICTS,
+  JP_PREFECTURES,
+  TH_DISTRICTS,
+  TH_PROVINCES,
+} from "@/lib/maps/catalog-helpers";
+import type { Place, PlaceCategory, ResolvedMapLocation, Trip } from "@/types/trip";
+
+interface AddPlaceModalProps {
+  trip: Trip;
+  dayCount: number;
+  initialPlace?: Place | null;
+  onClose: () => void;
+  onSave: (data: Omit<Place, "id" | "addedBy" | "voterIds" | "createdAt">) => void;
+}
+
+export default function AddPlaceModal({
+  trip,
+  dayCount,
+  initialPlace,
+  onClose,
+  onSave,
+}: AddPlaceModalProps) {
+  const [mapsInput, setMapsInput] = useState(initialPlace?.mapsUrl || "");
+  const [resolving, setResolving] = useState(false);
+  const [resolveError, setResolveError] = useState("");
+  const [resolveSuccess, setResolveSuccess] = useState("");
+
+  const [name, setName] = useState(initialPlace?.name || "");
+  const [category, setCategory] = useState<PlaceCategory>(
+    initialPlace?.category || "cafe"
+  );
+  const [lat, setLat] = useState(initialPlace?.lat?.toString() || "18.7883");
+  const [lng, setLng] = useState(initialPlace?.lng?.toString() || "98.9853");
+  const [countryCode, setCountryCode] = useState(
+    initialPlace?.countryCode || trip.countries[0] || "TH"
+  );
+  const [provinceId, setProvinceId] = useState(initialPlace?.provinceId || "50");
+  const [provinceName, setProvinceName] = useState(
+    initialPlace?.provinceName || "เชียงใหม่"
+  );
+  const [districtId, setDistrictId] = useState(initialPlace?.districtId || "5001");
+  const [districtName, setDistrictName] = useState(
+    initialPlace?.districtName || "เมืองเชียงใหม่"
+  );
+  const [dayNumber, setDayNumber] = useState<string>(
+    initialPlace?.dayNumber ? String(initialPlace.dayNumber) : "wishlist"
+  );
+  const [startTime, setStartTime] = useState(initialPlace?.startTime || "10:00");
+  const [endTime, setEndTime] = useState(initialPlace?.endTime || "12:00");
+  const [description, setDescription] = useState(initialPlace?.description || "");
+  const [attachmentUrl, setAttachmentUrl] = useState(
+    initialPlace?.attachmentUrls?.[0] || ""
+  );
+
+  const districtOptions = useMemo(() => {
+    if (countryCode === "TH") {
+      return TH_DISTRICTS.filter((d) => d.proCode === provinceId).map((d) => ({
+        id: d.code,
+        label: d.th,
+      }));
+    }
+    if (countryCode === "JP") {
+      return JP_DISTRICTS.filter((d) => d.prefCode === provinceId).map((d) => ({
+        id: d.code,
+        label: d.ja,
+      }));
+    }
+    return [];
+  }, [countryCode, provinceId]);
+
+  const handleResolveLink = async () => {
+    if (!mapsInput.trim()) {
+      setResolveError("กรุณาวางลิงก์ Google Maps หรือพิกัดก่อนนะครับ");
+      return;
+    }
+    setResolving(true);
+    setResolveError("");
+    setResolveSuccess("");
+
+    try {
+      const res = await fetch("/api/resolve-map-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: mapsInput }),
+      });
+      const data = (await res.json()) as ResolvedMapLocation & { error?: string };
+      if (!res.ok) {
+        setResolveError(data.error || "ไม่สามารถดึงพิกัดได้");
+        return;
+      }
+
+      setLat(String(data.lat));
+      setLng(String(data.lng));
+      if (!name && data.suggestedName) {
+        setName(data.suggestedName);
+      }
+      setCountryCode(data.countryCode || "OTHER");
+      setProvinceId(data.provinceId || "");
+      setProvinceName(data.provinceName || "");
+      setDistrictId(data.districtId || "");
+      setDistrictName(data.districtName || "");
+      setResolveSuccess(
+        `พบพิกัด ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} → ${data.provinceName || data.countryName}${data.districtName ? ` (${data.districtName})` : ""}`
+      );
+    } catch {
+      setResolveError("เชื่อมต่อระบบแปลงพิกัดไม่สำเร็จ ลองกรอกข้อมูลด้านล่างเองได้ครับ");
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleCountryChange = (code: string) => {
+    setCountryCode(code);
+    if (code === "TH") {
+      const p = TH_PROVINCES[0];
+      setProvinceId(p.code);
+      setProvinceName(p.th);
+      const d = TH_DISTRICTS.find((x) => x.proCode === p.code);
+      setDistrictId(d?.code || "");
+      setDistrictName(d?.th || "");
+    } else if (code === "JP") {
+      const p = JP_PREFECTURES.find((x) => x.code === "13") || JP_PREFECTURES[0];
+      setProvinceId(p.code);
+      setProvinceName(`${p.en} (${p.ja})`);
+      const d = JP_DISTRICTS.find((x) => x.prefCode === p.code);
+      setDistrictId(d?.code || "");
+      setDistrictName(d?.ja || "");
+    } else {
+      setProvinceId("");
+      setProvinceName("");
+      setDistrictId("");
+      setDistrictName("");
+    }
+  };
+
+  const handleProvinceChange = (newId: string) => {
+    setProvinceId(newId);
+    if (countryCode === "TH") {
+      const p = TH_PROVINCES.find((x) => x.code === newId);
+      setProvinceName(p?.th || "");
+      const d = TH_DISTRICTS.find((x) => x.proCode === newId);
+      setDistrictId(d?.code || "");
+      setDistrictName(d?.th || "");
+    } else if (countryCode === "JP") {
+      const p = JP_PREFECTURES.find((x) => x.code === newId);
+      setProvinceName(p ? `${p.en} (${p.ja})` : "");
+      const d = JP_DISTRICTS.find((x) => x.prefCode === newId);
+      setDistrictId(d?.code || "");
+      setDistrictName(d?.ja || "");
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    const parsedLat = parseFloat(lat) || 18.7883;
+    const parsedLng = parseFloat(lng) || 98.9853;
+
+    onSave({
+      tripId: trip.id,
+      name: name.trim(),
+      category,
+      mapsUrl:
+        mapsInput.trim() ||
+        `https://www.google.com/maps/@${parsedLat},${parsedLng},16z`,
+      lat: parsedLat,
+      lng: parsedLng,
+      countryCode,
+      countryName:
+        countryCode === "TH"
+          ? "Thailand"
+          : countryCode === "JP"
+            ? "Japan"
+            : countryCode,
+      provinceId,
+      provinceName,
+      districtId,
+      districtName,
+      dayNumber: dayNumber === "wishlist" ? null : Number(dayNumber),
+      startTime: dayNumber === "wishlist" ? undefined : startTime,
+      endTime: dayNumber === "wishlist" ? undefined : endTime,
+      description: description.trim(),
+      attachmentUrls: attachmentUrl.trim() ? [attachmentUrl.trim()] : [],
+    });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/40 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+      <div className="cartoon-card w-full max-w-2xl bg-[#FFFDF9] p-5 sm:p-6 my-auto max-h-[92vh] overflow-y-auto animate-pop-in">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl animate-bounce-soft">📍</span>
+            <h2 className="text-lg sm:text-xl font-bold text-[#4A3B52]">
+              {initialPlace ? "แก้ไขสถานที่" : "เพิ่มสถานที่ในทริป"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full bg-[#FFE3EC] text-[#9D2B54] hover:bg-[#FFD6E8] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Google Maps Link / Coords Box */}
+          <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD]">
+            <label className="block text-xs font-bold text-[#075985] mb-1.5">
+              1. วางลิงก์ Google Maps (maps.app.goo.gl / ลิงก์เต็ม) หรือพิกัด Lat, Lng
+            </label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={mapsInput}
+                onChange={(e) => setMapsInput(e.target.value)}
+                placeholder="เช่น https://maps.app.goo.gl/... หรือ 18.7961, 98.9673"
+                className="flex-1 px-3.5 py-2 rounded-xl border-2 border-[#BCE0FD] bg-white text-sm focus:outline-none focus:border-[#7CC6FE]"
+              />
+              <button
+                type="button"
+                onClick={handleResolveLink}
+                disabled={resolving}
+                className="cartoon-btn px-4 py-2 rounded-xl bg-[#7CC6FE] text-white font-bold text-xs sm:text-sm border-2 border-[#3B9AE1] shadow-[0_3px_0_#3B9AE1] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {resolving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                ดึงพิกัดอัตโนมัติ
+              </button>
+            </div>
+            {resolveError && (
+              <p className="text-xs text-[#D6336C] font-semibold mt-1.5">
+                {resolveError}
+              </p>
+            )}
+            {resolveSuccess && (
+              <p className="text-xs text-[#15803D] font-bold mt-1.5 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" />
+                {resolveSuccess}
+              </p>
+            )}
+          </div>
+
+          {/* Place Name */}
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              2. ชื่อสถานที่ *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="เช่น คาเฟ่น้องแมว, น้ำตกแม่สา, Shibuya Sky"
+              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-sm focus:outline-none focus:border-[#FF8FAB]"
+            />
+          </div>
+
+          {/* 9 Cute Pastel Categories */}
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1.5">
+              3. เลือกประเภทสถานที่ (แสดงเป็นไอคอนบนแผนที่)
+            </label>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              {CATEGORY_LIST.map((cat) => {
+                const active = category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.id)}
+                    style={{
+                      backgroundColor: active ? cat.bgHex : "#FFFFFF",
+                      borderColor: active ? cat.borderHex : "#EFE2EC",
+                      color: active ? cat.textHex : "#5C4B66",
+                    }}
+                    className={`cartoon-btn px-2 py-2 rounded-xl border-2 text-xs font-bold flex flex-col items-center gap-0.5 cursor-pointer ${
+                      active ? "scale-[1.03] shadow-sm" : "hover:bg-[#FFF5F9]"
+                    }`}
+                  >
+                    <span className="text-lg">{cat.emoji}</span>
+                    <span className="truncate w-full text-center text-[11px]">
+                      {cat.labelTh}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Country / Province / District Mapping */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-[#FFF6FA] border-2 border-[#F5D0E2]">
+            <div>
+              <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
+                ประเทศ
+              </label>
+              <select
+                value={countryCode}
+                onChange={(e) => handleCountryChange(e.target.value)}
+                className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-semibold"
+              >
+                <option value="TH">🇹🇭 ประเทศไทย</option>
+                <option value="JP">🇯🇵 ญี่ปุ่น</option>
+                <option value="OTHER">🌍 ประเทศอื่นๆ</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
+                จังหวัด / มณฑล
+              </label>
+              {countryCode === "TH" ? (
+                <select
+                  value={provinceId}
+                  onChange={(e) => handleProvinceChange(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-semibold"
+                >
+                  {TH_PROVINCES.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.th} ({p.en})
+                    </option>
+                  ))}
+                </select>
+              ) : countryCode === "JP" ? (
+                <select
+                  value={provinceId}
+                  onChange={(e) => handleProvinceChange(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-semibold"
+                >
+                  {JP_PREFECTURES.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.en} ({p.ja})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={provinceName}
+                  onChange={(e) => setProvinceName(e.target.value)}
+                  placeholder="ชื่อเมือง/รัฐ"
+                  className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
+                อำเภอ / เขต / เมือง
+              </label>
+              {districtOptions.length > 0 ? (
+                <select
+                  value={districtId}
+                  onChange={(e) => {
+                    const selected = districtOptions.find(
+                      (d) => d.id === e.target.value
+                    );
+                    setDistrictId(e.target.value);
+                    setDistrictName(selected?.label || "");
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-semibold"
+                >
+                  <option value="">-- เลือกอำเภอ/เขต --</option>
+                  {districtOptions.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={districtName}
+                  onChange={(e) => setDistrictName(e.target.value)}
+                  placeholder="ชื่อเขต/เมือง"
+                  className="w-full px-2.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Lat / Lng */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
+                Latitude
+              </label>
+              <input
+                type="text"
+                value={lat}
+                onChange={(e) => setLat(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
+                Longitude
+              </label>
+              <input
+                type="text"
+                value={lng}
+                onChange={(e) => setLng(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Schedule: Day + Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+                จัดลงวันไหน?
+              </label>
+              <select
+                value={dayNumber}
+                onChange={(e) => setDayNumber(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-bold"
+              >
+                <option value="wishlist">📌 ปักหมุดไว้ก่อน (Wishlist)</option>
+                {Array.from({ length: Math.max(1, dayCount) }, (_, i) => i + 1).map(
+                  (d) => (
+                    <option key={d} value={String(d)}>
+                      📅 Day {d}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+                เวลาเริ่ม
+              </label>
+              <input
+                type="time"
+                disabled={dayNumber === "wishlist"}
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs disabled:opacity-50"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+                เวลาจบ
+              </label>
+              <input
+                type="time"
+                disabled={dayNumber === "wishlist"}
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          {/* Description & Attachment */}
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              คำอธิบาย / โน้ตถึงเพื่อน
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="เช่น ร้านนี้เค้กอร่อยมาก ต้องจองโต๊ะก่อน หรือแนบรายละเอียดการเดินทาง"
+              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs focus:outline-none focus:border-[#FF8FAB]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
+              ลิงก์รูปภาพ / ตั๋วเข้าชม (ไม่บังคับ)
+            </label>
+            <input
+              type="url"
+              value={attachmentUrl}
+              onChange={(e) => setAttachmentUrl(e.target.value)}
+              placeholder="https://..."
+              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs focus:outline-none focus:border-[#B185DB]"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-white text-xs font-bold text-[#6E5A78] cursor-pointer"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              className="cartoon-btn px-5 py-2 rounded-xl bg-[#FF8FAB] text-white font-bold text-sm border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
+            >
+              {initialPlace ? "บันทึกการแก้ไข ✨" : "ปักหมุดลงทริปเลย! 📌"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,653 @@
+import thCatalog from "../src/lib/maps/th-catalog.json";
+import jpCatalog from "../src/lib/maps/jp-catalog.json";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+const CHUNK_CHAR_LIMIT = 700000;
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+function distSq(lat1, lon1, lat2, lon2) {
+  const dLat = lat1 - lat2;
+  const dLon = lon1 - lon2;
+  return dLat * dLat + dLon * dLon;
+}
+
+function findNearestThDistrict(lat, lng) {
+  let bestDist = thCatalog.districts[0];
+  let bestScore = Infinity;
+  for (const d of thCatalog.districts) {
+    const s = distSq(lat, lng, d.lat, d.lon);
+    if (s < bestScore) {
+      bestScore = s;
+      bestDist = d;
+    }
+  }
+  const province =
+    thCatalog.provinces.find((p) => p.code === bestDist.proCode) ||
+    thCatalog.provinces[0];
+  return { province, district: bestDist };
+}
+
+function matchThProvinceByName(name) {
+  const normalized = String(name || "")
+    .replace(/จังหวัด|จ\.|Province|Changwat/gi, "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized.includes("bangkok") || normalized.includes("กรุงเทพ")) {
+    return thCatalog.provinces.find((p) => p.code === "10");
+  }
+  return thCatalog.provinces.find(
+    (p) =>
+      p.th.toLowerCase() === normalized ||
+      p.en.toLowerCase() === normalized ||
+      p.en.toLowerCase().includes(normalized) ||
+      normalized.includes(p.th.toLowerCase())
+  );
+}
+
+function matchJpPrefectureByName(name) {
+  const normalized = String(name || "")
+    .replace(/都|府|県|Prefecture|Fu|Ken|To/gi, "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) return undefined;
+  return jpCatalog.prefectures.find(
+    (p) =>
+      p.en.toLowerCase() === normalized ||
+      p.ja.replace(/都|府|県/g, "") === normalized ||
+      p.ja === String(name || "").trim() ||
+      p.raw.toLowerCase().includes(normalized)
+  );
+}
+
+function matchJpDistrictByName(prefCode, name) {
+  const clean = String(name || "").trim();
+  if (!clean) return undefined;
+  const list = jpCatalog.districts.filter((d) => d.prefCode === prefCode);
+  return (
+    list.find((d) => d.ja === clean) ||
+    list.find((d) => clean.includes(d.ja) || d.ja.includes(clean))
+  );
+}
+
+function extractLatLngFromString(input) {
+  const trimmed = String(input || "").trim();
+  const directMatch = trimmed.match(/^(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)$/);
+  if (directMatch) {
+    return { lat: parseFloat(directMatch[1]), lng: parseFloat(directMatch[2]) };
+  }
+  let suggestedName;
+  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?]+)/);
+  if (placeMatch) {
+    try {
+      suggestedName = decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
+    } catch {
+      suggestedName = placeMatch[1].replace(/\+/g, " ");
+    }
+  }
+  const pinMatch = trimmed.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+  if (pinMatch) {
+    return {
+      lat: parseFloat(pinMatch[1]),
+      lng: parseFloat(pinMatch[2]),
+      suggestedName,
+    };
+  }
+  const atMatch = trimmed.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (atMatch) {
+    return {
+      lat: parseFloat(atMatch[1]),
+      lng: parseFloat(atMatch[2]),
+      suggestedName,
+    };
+  }
+  const qMatch = trimmed.match(/(?:q|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (qMatch) {
+    return {
+      lat: parseFloat(qMatch[1]),
+      lng: parseFloat(qMatch[2]),
+      suggestedName,
+    };
+  }
+  return null;
+}
+
+async function expandShortUrl(url) {
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; PuffyTripBot/1.0)" },
+    });
+    if (res.url && res.url !== url) return res.url;
+    const html = await res.text();
+    const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
+    return ogMatch ? ogMatch[0] : res.url || url;
+  } catch {
+    return url;
+  }
+}
+
+async function handleResolveMapLink(request) {
+  const body = await request.json().catch(() => ({}));
+  const rawInput = String(body.input || "").trim();
+  if (!rawInput) {
+    return jsonResponse({ error: "กรุณาวางลิงก์ Google Maps หรือพิกัด Lat, Lng" }, 400);
+  }
+
+  let resolvedUrl = rawInput;
+  if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)/i.test(rawInput)) {
+    resolvedUrl = await expandShortUrl(rawInput);
+  }
+
+  const coords = extractLatLngFromString(resolvedUrl) || extractLatLngFromString(rawInput);
+  if (!coords) {
+    return jsonResponse(
+      { error: "ไม่พบพิกัดในลิงก์นี้ ลองเปิดใน Google Maps แล้วคัดลอกลิงก์เต็มหรือตัวเลขพิกัด" },
+      422
+    );
+  }
+
+  const { lat, lng } = coords;
+  let countryCode = "OTHER";
+  let countryName = "Other";
+  let provinceId = "";
+  let provinceName = "";
+  let districtId = "";
+  let districtName = "";
+  let osmName = coords.suggestedName || "";
+
+  try {
+    const osmRes = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=th,ja,en`,
+      { headers: { "User-Agent": "PuffyTripPlanner/1.0" } }
+    );
+    if (osmRes.ok) {
+      const data = await osmRes.json();
+      const addr = data.address || {};
+      countryCode = (addr.country_code || "OTHER").toUpperCase();
+      countryName = addr.country || countryCode;
+      if (!osmName && data.name) osmName = data.name;
+
+      if (countryCode === "TH") {
+        const iso = addr["ISO3166-2-lvl4"] || "";
+        const isoProvCode = iso.startsWith("TH-") ? iso.slice(3) : "";
+        const matchedProv =
+          (isoProvCode
+            ? thCatalog.provinces.find((p) => p.code === isoProvCode)
+            : undefined) ||
+          matchThProvinceByName(addr.province || addr.state || addr.city || "");
+        const distCandidate =
+          addr.county || addr.city_district || addr.district || addr.suburb || "";
+        if (matchedProv) {
+          provinceId = matchedProv.code;
+          provinceName = matchedProv.th;
+          const cleanDist = distCandidate.replace(/อำเภอ|เขต|อ\./g, "").trim();
+          const matchedDist = thCatalog.districts.find(
+            (d) =>
+              d.proCode === matchedProv.code &&
+              (d.th === cleanDist ||
+                d.en.toLowerCase() === cleanDist.toLowerCase() ||
+                cleanDist.includes(d.th))
+          );
+          if (matchedDist) {
+            districtId = matchedDist.code;
+            districtName = matchedDist.th;
+          }
+        }
+        if (!provinceId || !districtId) {
+          const nearest = findNearestThDistrict(lat, lng);
+          provinceId = provinceId || nearest.province.code;
+          provinceName = provinceName || nearest.province.th;
+          districtId = districtId || nearest.district.code;
+          districtName = districtName || nearest.district.th;
+        }
+      } else if (countryCode === "JP") {
+        const iso = addr["ISO3166-2-lvl4"] || "";
+        const isoPrefCode = iso.startsWith("JP-")
+          ? iso.slice(3).padStart(2, "0")
+          : "";
+        const matchedPref =
+          (isoPrefCode
+            ? jpCatalog.prefectures.find((p) => p.code === isoPrefCode)
+            : undefined) ||
+          matchJpPrefectureByName(addr.province || addr.state || addr.city || "");
+        if (matchedPref) {
+          provinceId = matchedPref.code;
+          provinceName = `${matchedPref.en} (${matchedPref.ja})`;
+          let cityCandidate =
+            addr.city || addr.ward || addr.town || addr.village || addr.county || "";
+          let matchedDist = matchJpDistrictByName(matchedPref.code, cityCandidate);
+          if (!matchedDist) {
+            const jaRes = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=ja`,
+              { headers: { "User-Agent": "PuffyTripPlanner/1.0" } }
+            ).catch(() => null);
+            if (jaRes && jaRes.ok) {
+              const jaData = await jaRes.json();
+              const jaAddr = jaData.address || {};
+              cityCandidate =
+                jaAddr.city ||
+                jaAddr.ward ||
+                jaAddr.town ||
+                jaAddr.village ||
+                jaAddr.county ||
+                cityCandidate;
+              matchedDist = matchJpDistrictByName(matchedPref.code, cityCandidate);
+            }
+          }
+          if (matchedDist) {
+            districtId = matchedDist.code;
+            districtName = matchedDist.ja;
+          } else if (cityCandidate) {
+            districtName = cityCandidate;
+          }
+        }
+      } else {
+        provinceName = addr.state || addr.province || addr.region || "";
+        districtName = addr.city || addr.town || addr.county || "";
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  if (
+    countryCode === "OTHER" &&
+    lat >= 5.5 &&
+    lat <= 20.6 &&
+    lng >= 97.3 &&
+    lng <= 105.7
+  ) {
+    countryCode = "TH";
+    countryName = "Thailand";
+    const nearest = findNearestThDistrict(lat, lng);
+    provinceId = nearest.province.code;
+    provinceName = nearest.province.th;
+    districtId = nearest.district.code;
+    districtName = nearest.district.th;
+  }
+
+  return jsonResponse({
+    lat,
+    lng,
+    suggestedName: osmName,
+    countryCode,
+    countryName,
+    provinceId,
+    provinceName,
+    districtId,
+    districtName,
+    resolvedUrl,
+  });
+}
+
+async function mirrorStateTablesInD1(db, state) {
+  const stmts = [];
+  const seenUsers = new Map();
+
+  if (Array.isArray(state.members)) {
+    for (const m of state.members) {
+      if (m?.profile?.id) seenUsers.set(m.profile.id, m.profile);
+    }
+  }
+  if (Array.isArray(state.requests)) {
+    for (const r of state.requests) {
+      if (r?.profile?.id) seenUsers.set(r.profile.id, r.profile);
+    }
+  }
+
+  if (seenUsers.size > 0) {
+    const nowIso = new Date().toISOString();
+    for (const u of seenUsers.values()) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT OR REPLACE INTO users (id, email, display_name, avatar_url, updated_at) VALUES (?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(u.id || ""),
+            String(u.email || ""),
+            String(u.displayName || ""),
+            String(u.avatarUrl || ""),
+            nowIso
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.trips)) {
+    stmts.push(db.prepare("DELETE FROM trips"));
+    for (const t of state.trips) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO trips (id, title, description, start_date, end_date, cover_gif_url, invite_code, owner_id, currency, countries_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(t.id || ""),
+            String(t.title || ""),
+            String(t.description || ""),
+            String(t.startDate || ""),
+            String(t.endDate || ""),
+            t.coverGifUrl ? String(t.coverGifUrl) : null,
+            String(t.inviteCode || ""),
+            String(t.ownerId || ""),
+            String(t.currency || "THB"),
+            JSON.stringify(t.countries || ["TH"]),
+            String(t.createdAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.members)) {
+    stmts.push(db.prepare("DELETE FROM trip_members"));
+    for (const m of state.members) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO trip_members (id, trip_id, user_id, role, joined_at) VALUES (?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(m.id || ""),
+            String(m.tripId || ""),
+            String(m.userId || ""),
+            String(m.role || "member"),
+            String(m.joinedAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.requests)) {
+    stmts.push(db.prepare("DELETE FROM trip_requests"));
+    for (const r of state.requests) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO trip_requests (id, trip_id, user_id, status, message, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(r.id || ""),
+            String(r.tripId || ""),
+            String(r.userId || ""),
+            String(r.status || "pending"),
+            r.message ? String(r.message) : "",
+            String(r.createdAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.invites)) {
+    stmts.push(db.prepare("DELETE FROM trip_invites"));
+    for (const i of state.invites) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO trip_invites (id, trip_id, invited_email, invited_by, status, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(i.id || ""),
+            String(i.tripId || ""),
+            String(i.invitedEmail || ""),
+            String(i.invitedBy || ""),
+            String(i.status || "pending"),
+            String(i.createdAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.places)) {
+    stmts.push(db.prepare("DELETE FROM places"));
+    for (const p of state.places) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO places (id, trip_id, name, category, maps_url, lat, lng, country_code, country_name, province_id, province_name, district_id, district_name, day_number, start_time, end_time, description, added_by_id, voter_ids_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(p.id || ""),
+            String(p.tripId || ""),
+            String(p.name || ""),
+            String(p.category || "cafe"),
+            String(p.mapsUrl || ""),
+            Number(p.lat || 0),
+            Number(p.lng || 0),
+            String(p.countryCode || "TH"),
+            String(p.countryName || "Thailand"),
+            String(p.provinceId || ""),
+            String(p.provinceName || ""),
+            p.districtId ? String(p.districtId) : "",
+            p.districtName ? String(p.districtName) : "",
+            p.dayNumber === null || p.dayNumber === undefined ? null : Number(p.dayNumber),
+            p.startTime ? String(p.startTime) : null,
+            p.endTime ? String(p.endTime) : null,
+            p.description ? String(p.description) : "",
+            String(p.addedBy?.id || ""),
+            JSON.stringify(p.voterIds || []),
+            String(p.createdAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.expenses)) {
+    stmts.push(db.prepare("DELETE FROM trip_expenses"));
+    for (const e of state.expenses) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO trip_expenses (id, trip_id, title, amount, currency, paid_by, split_among_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(e.id || ""),
+            String(e.tripId || ""),
+            String(e.title || ""),
+            Number(e.amount || 0),
+            String(e.currency || "THB"),
+            String(e.paidBy || ""),
+            JSON.stringify(e.splitAmong || []),
+            String(e.createdAt || "")
+          )
+      );
+    }
+  }
+
+  if (Array.isArray(state.packingItems)) {
+    stmts.push(db.prepare("DELETE FROM packing_items"));
+    for (const pk of state.packingItems) {
+      stmts.push(
+        db
+          .prepare(
+            "INSERT INTO packing_items (id, trip_id, title, category, is_checked, assigned_to, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)"
+          )
+          .bind(
+            String(pk.id || ""),
+            String(pk.tripId || ""),
+            String(pk.title || ""),
+            String(pk.category || "shared"),
+            pk.isChecked ? 1 : 0,
+            pk.assignedTo ? String(pk.assignedTo) : null,
+            String(pk.createdBy || "")
+          )
+      );
+    }
+  }
+
+  if (stmts.length > 0) {
+    await db.batch(stmts);
+  }
+}
+
+const worker = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const pathname = url.pathname;
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (pathname === "/health") {
+      return new Response("ok\n", {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    if (pathname === "/api/health") {
+      const row = await env.DB.prepare(
+        "SELECT revision, updated_at FROM app_state WHERE id = ?"
+      )
+        .bind("main")
+        .first();
+      return jsonResponse({
+        ok: true,
+        revision: row ? Number(row.revision) : 0,
+        updatedAt: row ? row.updated_at : null,
+        database: "cloudflare-d1",
+      });
+    }
+
+    if (pathname === "/api/auth/config") {
+      const clientId = env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
+      return jsonResponse({
+        hasClientId: Boolean(clientId && clientId.includes(".apps.googleusercontent.com")),
+        clientId,
+      });
+    }
+
+    if (request.method === "POST" && pathname === "/api/resolve-map-link") {
+      return handleResolveMapLink(request);
+    }
+
+    if (request.method === "GET" && pathname === "/api/state") {
+      const row = await env.DB.prepare(
+        "SELECT revision, updated_at, state_json FROM app_state WHERE id = ?"
+      )
+        .bind("main")
+        .first();
+      if (!row) {
+        return jsonResponse({ revision: 0, updatedAt: null, state: null });
+      }
+      return jsonResponse({
+        revision: Number(row.revision),
+        updatedAt: row.updated_at,
+        state: JSON.parse(row.state_json),
+      });
+    }
+
+    if (request.method === "PUT" && pathname === "/api/state") {
+      const body = await request.json().catch(() => null);
+      if (!body || !body.state || typeof body.state !== "object") {
+        return jsonResponse({ error: "Missing state payload" }, 400);
+      }
+      const existing = await env.DB.prepare(
+        "SELECT revision FROM app_state WHERE id = ?"
+      )
+        .bind("main")
+        .first();
+      const nextRevision = (existing ? Number(existing.revision) : 0) + 1;
+      const updatedAt = new Date().toISOString();
+
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO app_state (id, revision, updated_at, state_json) VALUES (?, ?, ?, ?)"
+      )
+        .bind("main", nextRevision, updatedAt, JSON.stringify(body.state))
+        .run();
+
+      await mirrorStateTablesInD1(env.DB, body.state);
+
+      return jsonResponse({ ok: true, revision: nextRevision, updatedAt });
+    }
+
+    if (request.method === "POST" && pathname === "/api/media") {
+      const body = await request.json().catch(() => ({}));
+      const rawB64 = String(body.dataBase64 || "").replace(/^data:[^;]+;base64,/, "");
+      if (!rawB64) return jsonResponse({ error: "Missing media data" }, 400);
+      const filename = `${Date.now()}_${String(body.filename || "media.bin").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const mimeType = String(body.mimeType || "application/octet-stream");
+      const createdAt = new Date().toISOString();
+
+      const stmts = [
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO media_files (filename, mime_type, size_bytes, created_at) VALUES (?, ?, ?, ?)"
+        ).bind(filename, mimeType, Math.floor(rawB64.length * 0.75), createdAt),
+        env.DB.prepare("DELETE FROM media_chunks WHERE filename = ?").bind(filename),
+      ];
+      let idx = 0;
+      for (let i = 0; i < rawB64.length; i += CHUNK_CHAR_LIMIT) {
+        stmts.push(
+          env.DB.prepare(
+            "INSERT INTO media_chunks (filename, chunk_index, data_b64) VALUES (?, ?, ?)"
+          ).bind(filename, idx++, rawB64.slice(i, i + CHUNK_CHAR_LIMIT))
+        );
+      }
+      await env.DB.batch(stmts);
+      return jsonResponse({ ok: true, url: `/api/media/${filename}` });
+    }
+
+    if (request.method === "GET" && pathname.startsWith("/api/media/")) {
+      const filename = pathname.slice("/api/media/".length);
+      const meta = await env.DB.prepare(
+        "SELECT mime_type FROM media_files WHERE filename = ?"
+      )
+        .bind(filename)
+        .first();
+      if (!meta) return new Response("Not found", { status: 404 });
+      const chunks = await env.DB.prepare(
+        "SELECT data_b64 FROM media_chunks WHERE filename = ? ORDER BY chunk_index ASC"
+      )
+        .bind(filename)
+        .all();
+      const b64 = (chunks.results || []).map((r) => r.data_b64).join("");
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          "Content-Type": meta.mime_type,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    // Serve static Next.js export assets
+    if (env.ASSETS) {
+      let assetResp = await env.ASSETS.fetch(request);
+      if (assetResp.status === 404 && pathname.startsWith("/join/")) {
+        const fallbackUrl = new URL("/join/invite", url.origin);
+        assetResp = await env.ASSETS.fetch(new Request(fallbackUrl, request));
+      }
+      if (assetResp.status === 404 && !pathname.includes(".")) {
+        const htmlUrl = new URL(`${pathname.replace(/\/$/, "")}.html`, url.origin);
+        const tryHtml = await env.ASSETS.fetch(new Request(htmlUrl, request));
+        if (tryHtml.ok) return tryHtml;
+      }
+      return assetResp;
+    }
+
+    return new Response("Not found", { status: 404 });
+  },
+};
+
+export default worker;
