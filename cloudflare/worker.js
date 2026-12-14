@@ -643,7 +643,28 @@ const worker = {
         const tryHtml = await env.ASSETS.fetch(new Request(htmlUrl, request));
         if (tryHtml.ok) return tryHtml;
       }
-      return assetResp;
+      if (assetResp.ok) return assetResp;
+    }
+
+    // Edge-cached fallback for large TopoJSON map layers (/maps/*)
+    if (request.method === "GET" && pathname.startsWith("/maps/")) {
+      const cache = caches.default;
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const ghUrl = `https://raw.githubusercontent.com/james0058/Travel-Plan-WEB/main/public${pathname}`;
+      const ghResp = await fetch(ghUrl);
+      if (ghResp.ok) {
+        const resp = new Response(ghResp.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=2592000",
+            ...CORS_HEADERS,
+          },
+        });
+        await cache.put(request, resp.clone());
+        return resp;
+      }
     }
 
     return new Response("Not found", { status: 404 });
