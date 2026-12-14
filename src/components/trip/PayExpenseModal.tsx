@@ -35,7 +35,9 @@ export function PayExpenseModal({
   onToggleSettled,
 }: PayExpenseModalProps) {
   const payer = members.find((m) => m.userId === expense.paidBy)?.profile;
-  const debtors = (expense.splitAmong || []).filter((uid) => uid !== expense.paidBy);
+  const debtors = (expense.splitAmong || []).filter(
+    (uid) => uid !== expense.paidBy && getExpenseMemberShare(expense, uid) > 0
+  );
 
   const initialFocusUserId = debtors.includes(currentUserId)
     ? currentUserId

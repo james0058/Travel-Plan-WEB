@@ -110,11 +110,18 @@ export function ExpenseModal({
   const [splitMode, setSplitMode] = useState<"equal" | "custom">(
     initialExpense?.splitMode || "equal"
   );
-  const [selectedIds, setSelectedIds] = useState<string[]>(
-    initialExpense?.splitAmong?.length
-      ? initialExpense.splitAmong
-      : members.map((m) => m.userId)
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (initialExpense?.splitAmong?.length) {
+      if (initialExpense.splitMode === "custom" && initialExpense.splitAmounts) {
+        const nonZero = initialExpense.splitAmong.filter(
+          (uid) => (initialExpense.splitAmounts?.[uid] ?? 0) > 0
+        );
+        if (nonZero.length > 0) return nonZero;
+      }
+      return initialExpense.splitAmong;
+    }
+    return members.map((m) => m.userId);
+  });
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const m of members) {
@@ -237,15 +244,20 @@ export function ExpenseModal({
 
     let finalTotal = parsedTotal;
     const splitAmounts: Record<string, number> = {};
+    let finalSplitAmong = [...selectedIds];
 
     if (splitMode === "custom") {
       for (const uid of selectedIds) {
         const val = parseFloat(customAmounts[uid] || "0");
-        splitAmounts[uid] =
+        const cleanVal =
           Number.isFinite(val) && val > 0 ? Math.round(val * 100) / 100 : 0;
+        if (cleanVal > 0) {
+          splitAmounts[uid] = cleanVal;
+        }
       }
+      finalSplitAmong = selectedIds.filter((uid) => (splitAmounts[uid] || 0) > 0);
       const sumCustom = Object.values(splitAmounts).reduce((a, b) => a + b, 0);
-      if (sumCustom <= 0) {
+      if (sumCustom <= 0 || finalSplitAmong.length === 0) {
         setErrorMsg("กรุณากรอกยอดหารของแต่ละคนให้มากกว่า 0");
         return;
       }
@@ -263,7 +275,7 @@ export function ExpenseModal({
     }
 
     const cleanSettled = settledIds.filter(
-      (uid) => uid !== paidBy && selectedIds.includes(uid)
+      (uid) => uid !== paidBy && finalSplitAmong.includes(uid)
     );
 
     const paymentData: PaymentPreset = {
@@ -282,7 +294,7 @@ export function ExpenseModal({
         amount: finalTotal,
         currency,
         paidBy,
-        splitAmong: selectedIds,
+        splitAmong: finalSplitAmong,
         splitMode,
         splitAmounts: splitMode === "custom" ? splitAmounts : undefined,
         settledBy: cleanSettled,

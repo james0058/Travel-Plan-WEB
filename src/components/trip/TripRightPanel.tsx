@@ -735,6 +735,9 @@ export default function TripRightPanel({
               const payer = members.find((m) => m.userId === exp.paidBy)?.profile;
               const bank = getThaiBank(exp.bankCode);
               const owedInfo = getExpenseOwedCount(exp);
+              const activeSplitUsers = (exp.splitAmong || []).filter(
+                (uid) => getExpenseMemberShare(exp, uid) > 0
+              );
               const hasPayInfo = Boolean(
                 exp.promptPay || exp.bankCode || exp.bankAccountNumber || exp.qrCodeUrl
               );
@@ -768,7 +771,7 @@ export default function TripRightPanel({
                         <span className="font-bold text-[#4A3B52]">
                           {payer?.displayName || "เพื่อน"}
                         </span>{" "}
-                        • หาร {exp.splitAmong.length} คน
+                        • หาร {activeSplitUsers.length} คน
                         {owedInfo.totalDebtors > 0 &&
                           ` • จ่ายคืนแล้ว ${owedInfo.settledDebtors}/${owedInfo.totalDebtors}`}
                       </p>
@@ -846,9 +849,9 @@ export default function TripRightPanel({
                     </button>
                   )}
 
-                  {/* Per-member split status chips */}
+                  {/* Per-member split status chips (skip 0-share members) */}
                   <div className="flex flex-wrap gap-1.5">
-                    {exp.splitAmong.map((uid) => {
+                    {activeSplitUsers.map((uid) => {
                       const mem = members.find((m) => m.userId === uid);
                       const share = getExpenseMemberShare(exp, uid);
                       const isPayer = uid === exp.paidBy;
