@@ -15,3 +15,100 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+---
+
+# PuffyTrip — Project Memory, Design System & Engineering Guide
+
+คู่มือและข้อกำหนดหลักของโปรเจกต์ **PuffyTrip** (`d:\Travel-Plan-WEB`) สำหรับการพัฒนา ปรับปรุง UI/UX, เสียงประกอบ, แผนที่, Auth/Admin และการ Deploy
+
+## 1. Visual Theme & Brand Identity
+- **Theme:** Pastel Cartoon น่ารักสดใส พร้อมแอนิเมชันนุ่มนวลและ SVG Mascots ([Mascots.tsx](src/components/cartoon/Mascots.tsx))
+- **Palette:**
+  - พื้นหลังหลัก: Cream `#FFF9F0`, Milk `#FFFFFF`
+  - สีพาสเทลหลัก: Pink (`#FF8FAB` / `#FFD6E8`), Sky Blue (`#7CC6FE` / `#D6EEFF`), Yellow (`#FFD166` / `#FFF3B0`), Lavender (`#B185DB` / `#EDE2FF`)
+  - สีตัวอักษรหลัก: Plum Ink `#4A3B52`
+  - สีน้ำตาลอบอุ่น (หมี / ประตู / ปุ่มสวิตช์ยอดเงิน): `#A47148`, `#8B5A2B`, `#6B4226`, `#5C3A21`
+- **Typography ([layout.tsx](src/app/layout.tsx)):** Google Fonts `Fredoka` (Latin) + `Mali` (Thai/Latin)
+- **App Icon & Branding:** ไอคอนเครื่องบินการ์ตูน (`/plane-icon.svg`, `/apple-icon.png`) และ Footer ด้านล่างสุด `By James` + `BrownBearIcon`
+- **CSS Helpers ([globals.css](src/app/globals.css)):** ใช้คลาส `.cartoon-card` และ `.cartoon-btn`
+
+---
+
+## 2. Sound Design System (สำคัญมากสำหรับทุกฟีเจอร์และปุ่มใหม่)
+
+**ระบบเสียงทั้งหมดใช้ Web Audio API สังเคราะห์เสียงสดใน [map-sound.ts](src/lib/utils/map-sound.ts) และควบคุมทั่วทั้งแอปผ่าน [GlobalUiSoundEffects.tsx](src/components/ui/GlobalUiSoundEffects.tsx) ที่ติดตั้งใน [layout.tsx](src/app/layout.tsx)**
+
+### กฎเหล็กของเสียงในโปรเจกต์นี้
+1. **ปุ่มและฟังก์ชันทั่วไปต้องดังเฉพาะเมื่อ "กดลงไป" เท่านั้น (`click` / `pointerdown` / `change`) — ห้ามดังเมื่อแค่เอาเมาส์ไปวางโดน (`hover`)**
+2. **ข้อยกเว้นที่มีเสียง Hover/แตะ ได้เฉพาะ 2 จุดเท่านั้น:**
+   - **ประตูสีน้ำตาล "ออกจากระบบ" ([BrownDoorLogoutButton.tsx](src/components/auth/BrownDoorLogoutButton.tsx)):** เอาเมาส์วาง/นิ้วแตะแล้วประตูแง้มเปิดพร้อมเสียง `playDoorOpenSound()` (ตัวอ้างอิงโทนเสียงน่ารักของทั้งเว็บ)
+   - **พื้นที่จังหวัด/อำเภอในแผนที่ ([PastelTripMap.tsx](src/components/map/PastelTripMap.tsx)):** เล่นเสียงแผ่นดินขยับ `playEarthShiftSound("hover" | "thud")`
+
+### ตารางประเภทเสียงที่ต้องใช้ให้ตรงตามชนิด UI
+| ประเภท UI | ฟังก์ชันเสียงใน `map-sound.ts` | ลักษณะเสียง | วิธีผูกใช้งาน |
+|---|---|---|---|
+| **ปุ่ม/ลิงก์/แท็บ/ฟังก์ชันทั่วไป** | `playUiPressSound()` | เคาะไม้นุ่มๆ + กระดิ่งใสพาสเทล (โทนเดียวกับประตู) | ทำงานอัตโนมัติบน `<button>`, `<a>`, `[role="button"]`, `<summary>` |
+| **ปุ่ม Dropdown & ตัวเลือก** | `playDropdownTapSound("open" \| "pick")` | เสียงไม้เคาะแบบ **"แต๊กๆ"** 2 จังหวะ | อัตโนมัติสำหรับ `<select>` (`pointerdown` + `change`) และปุ่มที่มี `aria-expanded` / `aria-haspopup` หรือใส่ `data-ui-sound="dropdown"` / `data-ui-sound="dropdown-item"` |
+| **ช่องติ๊ก / เช็กลิสต์ / สวิตช์** | `playTickCheckSound(checked)` | เปิด/ติ๊ก ON: `"ติ๊ง-ปิ๊ง!"` ใสเด้ง / OFF: `"ปุ๊บ"` นุ่มๆ | อัตโนมัติสำหรับ `<input type="checkbox\|radio">` และปุ่มที่มี `role="checkbox\|switch"` หรือใส่ `data-ui-sound="tick-on"` / `data-ui-sound="tick-off"` |
+| **ประตูออกจากระบบ** | `playDoorOpenSound()` | เสียงกลอนไม้ + บานพับประตูการ์ตูน + วิ้งใส | ใส่ `data-ui-sound="door"` บนปุ่มประตูเพื่อกันเสียงซ้ำ |
+| **วาปเข้า/ออกจากระบบ** | `playFloralPortalSound("enter" \| "exit")` | ลมพายุดอกไม้ + โน้ตอาร์เพจจิโอ | เรียกผ่าน `triggerFloralPortalNavigation()` |
+| **แผนที่ยกนูน/กดหมุด** | `playEarthShiftSound("hover" \| "thud")` | เสียงแผ่นดินไหวทุ้มลึก (ไม่มีปุ่มปิดเสียง) | เรียกตรงใน `PastelTripMap.tsx` |
+
+### แนวทางเมื่อสร้างปุ่มหรือคอมโพเนนต์ใหม่ในอนาคต
+- ใช้แท็ก `<button>`, `<a>`, `<select>`, `<input type="checkbox">` ตามมาตรฐาน แล้ว `GlobalUiSoundEffects` จะเล่นเสียงให้ตรงประเภทอัตโนมัติ
+- ถ้าทำปุ่มติ๊กหรือปุ่มสวิตช์เอง (เช่น เช็กลิสต์, สถานะจ่ายแล้ว) ให้ใส่ `data-ui-sound={isChecked ? "tick-off" : "tick-on"}` (หรือ `role="switch"` + `aria-checked`)
+- ถ้าทำ Custom Dropdown เอง ให้ปุ่มเปิดใส่ `aria-expanded` หรือ `data-ui-sound="dropdown"` และปุ่มตัวเลือกข้างในใส่ `data-ui-sound="dropdown-item"`
+- ถ้ามีปุ่มที่เล่นเสียงเฉพาะของตัวเองอยู่แล้ว ให้ใส่ `data-ui-sound="none"` เพื่อไม่ให้เสียงซ้อน
+
+---
+
+## 3. Portal Transition (ประตูมิติพายุดอกไม้) & Logout Door
+- **ปุ่มออกจากระบบทุกหน้า ([BrownDoorLogoutButton.tsx](src/components/auth/BrownDoorLogoutButton.tsx)):**
+  - รูปประตูไม้สีน้ำตาลแบบ 3D (`rotateY(-64deg)`) เปิดแง้มเผยแสง/ดอกไม้ด้านใน + คำว่า **`ออกจากระบบ`** สีน้ำตาลอยู่ด้านล่างเสมอ
+  - ใช้ครบทุกหน้า: [TopNavbar.tsx](src/components/trip/TopNavbar.tsx), [admin/page.tsx](src/app/admin/page.tsx), [profile/page.tsx](src/app/profile/page.tsx), [LoginView.tsx](src/components/auth/LoginView.tsx), [JoinTripClient.tsx](src/components/trip/JoinTripClient.tsx), [page.tsx](src/app/page.tsx)
+- **ประตูมิติพายุดอกไม้ ([FloralPortalTransition.tsx](src/components/auth/FloralPortalTransition.tsx)):**
+  - ใช้ `<canvas>` ความละเอียด 1x + Sprite cache (52 ดอกไม้ + 20 เส้นแสง) + GPU `scale3d` บน `#puffytrip-stage` ใน [layout.tsx](src/app/layout.tsx)
+  - **ตรงกลางจอต้องโปร่งใส 100% (`rgba(..., 0)`) และห้ามมีข้อความบังกลางจอ** โดยไล่เฉดสีพาสเทลรอบขอบนอกแทน
+  - จังหวะเวลา ~1.62 วินาที: ดูด Zoom เข้า (`640ms`) -> พักเปลี่ยนหน้าให้ DOM เสร็จ (`360ms`) -> Zoom พุ่งเข้าหน้าปลายทางพร้อมขอบพายุดอกไม้ค่อยๆ จาง (`620ms`)
+
+---
+
+## 4. Core Features & Architecture
+- **Auth & Admin ([LoginView.tsx](src/components/auth/LoginView.tsx), [admin/page.tsx](src/app/admin/page.tsx)):**
+  - บังคับล็อกอินผ่าน Google OAuth (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) ก่อนเข้าดูทริป
+  - Admin ประจำระบบคือ `kingofgun0058@gmail.com` (ล็อกอินแล้วเลือกไปหน้า Trip หรือ Admin ได้)
+  - หน้า `/admin` แสดง **Total Storage** รวมทุก D1 Database ในบัญชี Cloudflare Free (`puffytrip-db`, `thida-wedding-db`, `stock`) เทียบโควตา **`5.00 GB`** (`500 MB` ต่อ 1 DB) ด้วยหน่วยฐาน `1000` (kB/MB/GB) ให้ตรงกับ Cloudflare Dashboard และแสดงพื้นที่ว่างดิสก์เมื่อรันบน Docker
+- **Trip Selection & Lifecycle ([trip-dates.ts](src/lib/utils/trip-dates.ts), [TopNavbar.tsx](src/components/trip/TopNavbar.tsx)):**
+  - หน้าหลักแสดงทริปที่ยังไม่จบหรือเลยกำหนดไม่เกิน 7 วัน + Dropdown พร้อมวัน Count Down
+  - ทริปเก่ากว่า 7 วันดูย้อนหลังได้ในหน้า Profile (`/profile`)
+  - เฉพาะหัวหน้าทริปเท่านั้นที่ลบและพิมพ์ยืนยันชื่อทริปก่อนลบได้ ([DeleteTripModal.tsx](src/components/trip/DeleteTripModal.tsx)), แก้รูปปกบีบอัดรูป (`image-compress.ts`), แก้ช่วงวัน (Date picker ช่องเดียวกดเลือกเริ่ม-จบ), จัดการสิทธิ์สมาชิก (`ManageMembersModal.tsx`), ส่งคำเชิญ `/join/[code]`
+- **Interactive Maps ([PastelTripMap.tsx](src/components/map/PastelTripMap.tsx), [MapDecorations.tsx](src/components/map/MapDecorations.tsx), [TravelAtlasSection.tsx](src/components/profile/TravelAtlasSection.tsx)):**
+  - แผนที่ 2-3 ชั้น (ประเทศ -> จังหวัด/มณฑล -> อำเภอ/เขต) ใช้ข้อมูลพื้นที่ใน [hardcoded-regions.ts](src/lib/maps/hardcoded-regions.ts) + [th-catalog.json](src/lib/maps/th-catalog.json) / [jp-catalog.json](src/lib/maps/jp-catalog.json)
+  - จังหวัดที่มีในทริปนูนเด่นสีพาสเทลต่างกัน จังหวัดที่ไม่มีในทริปห้ามกดเข้าไปชั้นอำเภอได้ มีปุ่มซูมเฉพาะ `+`/`-` ทีละ 10%, การ์ดของหวานน่ารักตอน hover/กดค้างแสดงรายชื่อสถานที่, และการตกแต่งการ์ตูน
+  - ปักหมุด Google Maps (`resolve-map-link`) ดึงชื่อ/พิกัด/วาดไอคอนการ์ตูนอัตโนมัติ (`cartoonize-icon.ts`), หัวใจเริ่มที่ `0`
+- **Expenses & Split Bills ([TripRightPanel.tsx](src/components/trip/TripRightPanel.tsx), [ExpenseModal.tsx](src/components/trip/ExpenseModal.tsx), [PayExpenseModal.tsx](src/components/trip/PayExpenseModal.tsx)):**
+  - สวิตช์มุมมอง **`ยอดใช้จ่าย | ค้างจ่าย`** โทนหมีสีน้ำตาล, ซ่อนคนยอด 0, กดดูรายการรายคนได้ (`MemberExpenseDetailModal.tsx`), แจ้งปุ่ม "จ่ายเงิน" ใต้หัวทริปเมื่อมีคนค้างจ่าย
+  - รองรับหารเท่า/ไม่เท่า, ระบุ PromptPay / บัญชีธนาคารไทยพร้อมโลโก้การ์ตูน ([thai-banks.tsx](src/lib/constants/thai-banks.tsx)) / อัปโหลดรูป QR Code เอง
+- **Device Web Push ([NotificationCenter.tsx](src/components/trip/NotificationCenter.tsx), [useTripNotifications.ts](src/lib/hooks/useTripNotifications.ts), [public/sw.js](public/sw.js)):**
+  - แจ้งเตือนระดับอุปกรณ์ผ่าน VAPID Web Push พร้อม Popup ขอสิทธิ์หลัง Login และจัดการเมนูแจ้งเตือนไม่ให้ตกจอบนมือถือ
+
+---
+
+## 5. Dual Deployment Setup (Cloudflare Workers + Docker)
+1. **Cloudflare Production (`https://trip.saithanp.online`)**
+   - Worker entry: [cloudflare/worker.js](cloudflare/worker.js) + Schema: [cloudflare/schema.sql](cloudflare/schema.sql) + Config: [wrangler.jsonc](wrangler.jsonc)
+   - Static Export build: `npm run cf:build` ([scripts/cf-build.mjs](scripts/cf-build.mjs) ย้าย `src/app/api` และ `src/app/auth` ชั่วคราวระหว่าง build `CF_EXPORT=1` เพื่อสร้าง `./out`) แล้วอัปโหลดไฟล์จาก `./out` เข้าตาราง `static_assets` ใน D1 (`puffytrip-db`) ผ่าน `/api/seed-static` (ใช้ `DEPLOY_TOKEN` ชั่วคราวตอน seed แล้วถอดออกทันทีหลังเสร็จ + Purge Zone Cache)
+   - **Worker Bindings ที่ต้องคงไว้เสมอ (ห้ามทำหายเวลาอัปเดต Worker):**
+     - D1: `DB` (`puffytrip-db`), `DB_WEDDING` (`thida-wedding-db`), `DB_STOCK` (`stock`)
+     - Vars/Secrets: `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`
+   - HTML เสิร์ฟด้วย `Cache-Control: public, max-age=0, must-revalidate` และใช้ `caches.default` เฉพาะ `/_next/static/*` และ `/maps/*` เพื่อไม่ให้ผู้ใช้ติดแคช HTML เก่าหลัง Deploy
+2. **Local Docker (`http://localhost:3200`)**
+   - รันด้วย `docker compose up -d --build` ([docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile))
+   - Container ชื่อ `puffytrip-web` พอร์ต `3200:3000`, `restart: unless-stopped`, Volume `puffytrip_data:/app/.data`
+   - Route `/api/health` ([src/app/api/health/route.ts](src/app/api/health/route.ts)) ใช้ `await connection()` เพื่อบังคับ Dynamic calculation ใน Next.js `cacheComponents: true`
+3. **Verification Checklist Before Finishing Changes:**
+   - รัน `npm run lint` (0 errors) และ `npm run cf:build`
+   - Deploy Cloudflare (ถ้าแก้ UI/Static ให้ seed `./out` + ถอด `DEPLOY_TOKEN` + Purge Cache)
+   - Push ขึ้น GitHub `main` และ `docker compose up -d --build`
+   - ตรวจเช็ค HTTP `200` ทั้ง `https://trip.saithanp.online` และ `http://localhost:3200`
