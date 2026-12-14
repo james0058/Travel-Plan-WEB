@@ -45,11 +45,11 @@ export default function InviteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/40 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/50 p-4 overscroll-contain">
       <div className="cartoon-card w-full max-w-md bg-[#FFFDF9] p-5 sm:p-6 animate-pop-in">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <span className="text-2xl animate-wiggle-cute">💌</span>
+            <span className="text-2xl">💌</span>
             <h2 className="text-lg font-bold text-[#4A3B52]">ส่งคำเชิญเพื่อนเข้าทริป</h2>
           </div>
           <button

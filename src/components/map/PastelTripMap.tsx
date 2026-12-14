@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import { geoMercator, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
@@ -87,7 +87,7 @@ function getDistrictInfo(
   };
 }
 
-export default function PastelTripMap({
+export default memo(function PastelTripMap({
   places,
   tripCountries,
   selectedPlaceId,
@@ -211,9 +211,17 @@ export default function PastelTripMap({
 
   const activeFeatureCollection = selectedProvince && districtGeo ? districtGeo : countryGeo;
 
-  const { projection, pathGen, features } = useMemo(() => {
+  const { projection, pathGen, computedFeatures } = useMemo(() => {
     if (!activeFeatureCollection) {
-      return { projection: null, pathGen: null, features: [] as Feature<Geometry, MapProps>[] };
+      return {
+        projection: null,
+        pathGen: null,
+        computedFeatures: [] as Array<{
+          feat: Feature<Geometry, MapProps>;
+          dPath: string;
+          centroid: [number, number];
+        }>,
+      };
     }
     const width = 600;
     const height = 620;
@@ -237,10 +245,17 @@ export default function PastelTripMap({
           );
 
     const pg = geoPath().projection(proj);
+    const computed = activeFeatureCollection.features
+      .map((feat) => ({
+        feat,
+        dPath: pg(feat) || "",
+        centroid: pg.centroid(feat),
+      }))
+      .filter((item) => item.dPath);
     return {
       projection: proj,
       pathGen: pg,
-      features: activeFeatureCollection.features,
+      computedFeatures: computed,
     };
   }, [activeFeatureCollection, activeCountry, selectedProvince]);
 
@@ -347,8 +362,8 @@ export default function PastelTripMap({
         </div>
 
         {loading && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/60 backdrop-blur-[2px]">
-            <div className="text-3xl animate-bounce-soft">🗺️✨</div>
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/75">
+            <div className="text-3xl">🗺️✨</div>
             <p className="text-xs font-bold text-[#6E5A78] mt-1">
               กำลังวาดแผนที่พาสเทล...
             </p>
@@ -363,10 +378,8 @@ export default function PastelTripMap({
             aria-label="Interactive Pastel Travel Map"
           >
             <g>
-              {features.map((feat, idx) => {
+              {computedFeatures.map(({ feat, dPath }, idx) => {
                 const props = feat.properties || {};
-                const dPath = pathGen(feat) || "";
-                if (!dPath) return null;
 
                 if (!selectedProvince) {
                   // LAYER 1: COUNTRY -> PROVINCES
@@ -383,7 +396,7 @@ export default function PastelTripMap({
                       key={`${code}-${idx}`}
                       className={
                         activeCountry === "TH" || activeCountry === "JP"
-                          ? "cursor-pointer transition-opacity"
+                          ? "cursor-pointer"
                           : ""
                       }
                       onMouseEnter={() =>
@@ -405,7 +418,7 @@ export default function PastelTripMap({
                         fillOpacity={hasPlaces ? 0.96 : 0.78}
                         stroke={hasPlaces ? "#FFFFFF" : UNVISITED_MAP_STROKE}
                         strokeWidth={hasPlaces ? 1.5 : 0.7}
-                        className="transition-all duration-200 hover:brightness-110"
+                        className="hover:opacity-90"
                       />
                     </g>
                   );
@@ -431,7 +444,7 @@ export default function PastelTripMap({
                       fillOpacity={hasVisited ? 0.92 : 0.65}
                       stroke="#FFFFFF"
                       strokeWidth={1.1}
-                      className="transition-all duration-200 hover:fill-opacity-100"
+                      className="hover:fill-opacity-100"
                     />
                   </g>
                 );
@@ -440,13 +453,12 @@ export default function PastelTripMap({
 
             {/* LAYER 1 BADGES: Cute Icons on Provinces with Places */}
             {!selectedProvince &&
-              features.map((feat, idx) => {
+              computedFeatures.map(({ feat, centroid }, idx) => {
                 const props = feat.properties || {};
                 const { code, label } = getFeatureProvinceCode(activeCountry, props);
                 const matched = placesByProvince.get(code);
                 if (!matched || matched.length === 0) return null;
 
-                const centroid = pathGen.centroid(feat);
                 if (!centroid || Number.isNaN(centroid[0]) || Number.isNaN(centroid[1])) {
                   return null;
                 }
@@ -468,7 +480,6 @@ export default function PastelTripMap({
                       fill="#FFFFFF"
                       stroke={topCategory.borderHex}
                       strokeWidth={2.5}
-                      className="drop-shadow-sm"
                     />
                     <text
                       textAnchor="middle"
@@ -551,7 +562,7 @@ export default function PastelTripMap({
 
         {/* Map Legend */}
         <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-2.5 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-full border border-[#F0D9E8] text-[11px] font-semibold shadow-sm">
+          <div className="pointer-events-auto flex items-center gap-2.5 bg-white/95 px-3 py-1.5 rounded-full border border-[#F0D9E8] text-[11px] font-semibold shadow-sm">
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 rounded-full bg-[#FFB5CC] inline-block border border-white" />
               จังหวัดในทริป
@@ -565,4 +576,4 @@ export default function PastelTripMap({
       </div>
     </div>
   );
-}
+});

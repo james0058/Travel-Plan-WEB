@@ -192,11 +192,11 @@ export default function AddPlaceModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/40 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
-      <div className="cartoon-card w-full max-w-2xl bg-[#FFFDF9] p-5 sm:p-6 my-auto max-h-[92vh] overflow-y-auto animate-pop-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/50 p-3 sm:p-4 overflow-y-auto overscroll-contain">
+      <div className="cartoon-card w-full max-w-2xl bg-[#FFFDF9] p-5 sm:p-6 my-auto max-h-[92vh] overflow-y-auto overscroll-contain animate-pop-in">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <span className="text-2xl animate-bounce-soft">📍</span>
+            <span className="text-2xl">📍</span>
             <h2 className="text-lg sm:text-xl font-bold text-[#4A3B52]">
               {initialPlace ? "แก้ไขสถานที่" : "เพิ่มสถานที่ในทริป"}
             </h2>

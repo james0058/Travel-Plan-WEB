@@ -31,7 +31,7 @@ export default function TopNavbar({
   const visibleTrips = trips.filter((t) => isTripActiveOrRecent(t, todayUtcMs));
 
   return (
-    <header className="sticky top-0 z-40 backdrop-blur-md bg-[#FFF9F0]/88 border-b-2 border-[#F5D0E2] shadow-sm">
+    <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
         {/* Brand Logo with Animated Mascots */}
         <Link href="/" className="flex items-center gap-2">

@@ -89,7 +89,6 @@ export default function DateRangePicker({
   const [viewYear, setViewYear] = useState(2026);
   const [viewMonth, setViewMonth] = useState(11);
   const [draftStart, setDraftStart] = useState<string | null>(null);
-  const [hoverIso, setHoverIso] = useState<string | null>(null);
 
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -108,7 +107,6 @@ export default function DateRangePicker({
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false);
         setDraftStart(null);
-        setHoverIso(null);
       }
     };
     document.addEventListener("mousedown", onOutside);
@@ -137,7 +135,6 @@ export default function DateRangePicker({
         setViewMonth(now.getMonth());
       }
       setDraftStart(null);
-      setHoverIso(null);
     }
     setOpen((prev) => !prev);
   };
@@ -173,26 +170,12 @@ export default function DateRangePicker({
     return cells;
   }, [viewYear, viewMonth]);
 
-  const activeRangeStart = useMemo(() => {
-    if (draftStart) {
-      if (hoverIso && hoverIso < draftStart) return hoverIso;
-      return draftStart;
-    }
-    return startDate || null;
-  }, [draftStart, hoverIso, startDate]);
-
-  const activeRangeEnd = useMemo(() => {
-    if (draftStart) {
-      if (hoverIso && hoverIso < draftStart) return draftStart;
-      return hoverIso || draftStart;
-    }
-    return endDate || null;
-  }, [draftStart, hoverIso, endDate]);
+  const activeRangeStart = draftStart || startDate || null;
+  const activeRangeEnd = draftStart ? draftStart : endDate || null;
 
   const handleSelectDay = (clickedIso: string) => {
     if (!draftStart) {
       setDraftStart(clickedIso);
-      setHoverIso(clickedIso);
       return;
     }
     if (clickedIso >= draftStart) {
@@ -201,7 +184,6 @@ export default function DateRangePicker({
       onChange(clickedIso, draftStart);
     }
     setDraftStart(null);
-    setHoverIso(null);
     setOpen(false);
   };
 
@@ -253,7 +235,6 @@ export default function DateRangePicker({
             onClick={() => {
               onChange("", "");
               setDraftStart(null);
-              setHoverIso(null);
             }}
             title="ล้างวันที่"
             className="p-2.5 rounded-xl bg-[#FFE3EC] text-[#9D2B54] hover:bg-[#FFD6E8] shrink-0 cursor-pointer"
@@ -264,7 +245,7 @@ export default function DateRangePicker({
       </div>
 
       {open && (
-        <div className="mt-2 w-full rounded-2xl bg-[#FFFDF9] border-2 border-[#FFD6E8] shadow-[0_8px_24px_rgba(255,143,171,0.22)] p-3.5 space-y-3 z-30">
+        <div className="mt-2 w-full rounded-2xl bg-[#FFFDF9] border-2 border-[#FFD6E8] shadow-[0_4px_0_#F2DCE9] p-3.5 space-y-3 z-30">
           {/* Instruction & Quick Today Jump */}
           <div className="flex items-center justify-between gap-2">
             <span
@@ -340,10 +321,7 @@ export default function DateRangePicker({
                   key={cell.iso}
                   type="button"
                   onClick={() => handleSelectDay(cell.iso)}
-                  onMouseEnter={() => {
-                    if (draftStart) setHoverIso(cell.iso);
-                  }}
-                  className={`relative h-8 rounded-xl text-xs font-bold transition flex items-center justify-center cursor-pointer ${
+                  className={`relative h-8 rounded-xl text-xs font-bold flex items-center justify-center cursor-pointer ${
                     isEndpoint
                       ? "bg-[#FF5D8F] text-white font-extrabold shadow-[0_2px_0_#D6336C]"
                       : isInRange
