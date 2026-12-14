@@ -783,7 +783,7 @@ async function serveStaticFromD1(request, env, pathname) {
           "Content-Type": row.mime_type || detectMimeFromPath(p),
           "Cache-Control": isImmutable
             ? "public, max-age=31536000, immutable"
-            : "public, max-age=300",
+            : "public, max-age=0, must-revalidate",
         },
       });
     }
@@ -1100,29 +1100,57 @@ const worker = {
     }
 
     if (pathname === "/api/health") {
-      const res = await env.DB.prepare(
-        `SELECT
-          (SELECT revision FROM app_state WHERE id = 'main') AS revision,
-          (SELECT updated_at FROM app_state WHERE id = 'main') AS updated_at,
-          COALESCE((SELECT LENGTH(state_json) FROM app_state WHERE id = 'main'), 0) AS state_bytes,
-          (SELECT COUNT(*) FROM media_files) AS media_count,
-          COALESCE((SELECT SUM(size_bytes) FROM media_files), 0) AS media_bytes,
-          (SELECT COUNT(*) FROM static_assets) AS static_count,
-          COALESCE((SELECT SUM(LENGTH(data_b64)) FROM static_assets), 0) AS static_b64_bytes`
-      ).all();
+      const [res, weddingRes, stockRes] = await Promise.all([
+        env.DB.prepare(
+          `SELECT
+            (SELECT revision FROM app_state WHERE id = 'main') AS revision,
+            (SELECT updated_at FROM app_state WHERE id = 'main') AS updated_at,
+            COALESCE((SELECT LENGTH(state_json) FROM app_state WHERE id = 'main'), 0) AS state_bytes,
+            (SELECT COUNT(*) FROM media_files) AS media_count,
+            COALESCE((SELECT SUM(size_bytes) FROM media_files), 0) AS media_bytes,
+            (SELECT COUNT(*) FROM static_assets) AS static_count,
+            COALESCE((SELECT SUM(LENGTH(data_b64)) FROM static_assets), 0) AS static_b64_bytes`
+        ).all(),
+        env.DB_WEDDING
+          ? env.DB_WEDDING.prepare("SELECT 1 AS ok")
+              .all()
+              .catch(() => null)
+          : Promise.resolve(null),
+        env.DB_STOCK
+          ? env.DB_STOCK.prepare("SELECT 1 AS ok")
+              .all()
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
       const row = res?.results?.[0] || null;
-      const usedBytes = Number(res?.meta?.size_after || 0);
-      const limitBytes = 500 * 1024 * 1024; // 500 MB per DB (Workers Free)
-      const paidLimitBytes = 10 * 1024 * 1024 * 1024; // 10 GB per DB (Workers Paid)
+      const puffytripBytes = Number(res?.meta?.size_after || 0);
+      const databases = [{ name: "puffytrip-db", bytes: puffytripBytes }];
+      if (weddingRes?.meta?.size_after != null) {
+        databases.push({
+          name: "thida-wedding-db",
+          bytes: Number(weddingRes.meta.size_after || 0),
+        });
+      }
+      if (stockRes?.meta?.size_after != null) {
+        databases.push({
+          name: "stock",
+          bytes: Number(stockRes.meta.size_after || 0),
+        });
+      }
+      const totalUsedBytes = databases.reduce((sum, item) => sum + item.bytes, 0);
+      const limitBytes = 5 * 1000 * 1000 * 1000; // 5 GB Total storage (Workers Free)
+      const perDbLimitBytes = 500 * 1000 * 1000; // 500 MB per DB (Workers Free)
       return jsonResponse({
         ok: true,
         revision: row ? Number(row.revision || 0) : 0,
         updatedAt: row ? row.updated_at : null,
         database: "cloudflare-d1",
         storage: {
-          usedBytes,
+          usedBytes: puffytripBytes,
+          totalUsedBytes,
           limitBytes,
-          paidLimitBytes,
+          perDbLimitBytes,
+          databases,
           breakdown: {
             appStateBytes: Number(row?.state_bytes || 0),
             mediaBytes: Number(row?.media_bytes || 0),
@@ -1355,15 +1383,21 @@ const worker = {
       if (assetResp.ok) return assetResp;
     }
 
-    // 2. D1 Static Asset Store + Cloudflare Edge Cache
+    // 2. D1 Static Asset Store + Cloudflare Edge Cache (immutable assets only)
     if (request.method === "GET" && env.DB) {
+      const isImmutablePath =
+        pathname.startsWith("/_next/static/") || pathname.startsWith("/maps/");
       const cache = caches.default;
-      const cached = await cache.match(request);
-      if (cached) return cached;
+      if (isImmutablePath) {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+      }
 
       const d1Resp = await serveStaticFromD1(request, env, pathname);
       if (d1Resp) {
-        ctx.waitUntil(cache.put(request, d1Resp.clone()));
+        if (isImmutablePath) {
+          ctx.waitUntil(cache.put(request, d1Resp.clone()));
+        }
         return d1Resp;
       }
     }

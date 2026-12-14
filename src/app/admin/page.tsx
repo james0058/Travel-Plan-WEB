@@ -37,9 +37,12 @@ import type { ActivityLog, RegisteredUser } from "@/types/trip";
 
 interface DatabaseStorageStats {
   usedBytes: number;
+  totalUsedBytes?: number;
   limitBytes: number;
+  perDbLimitBytes?: number;
   paidLimitBytes?: number;
   diskFreeBytes?: number;
+  databases?: Array<{ name: string; bytes: number }>;
   breakdown?: {
     appStateBytes: number;
     mediaBytes: number;
@@ -57,12 +60,14 @@ interface HealthStatus {
   storage?: DatabaseStorageStats;
 }
 
-function formatBytes(bytes: number): string {
+function formatBytes(bytes: number, decimal = false): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  const base = decimal ? 1000 : 1024;
+  const kUnit = decimal ? "kB" : "KB";
+  if (bytes < base) return `${bytes} B`;
+  if (bytes < base * base) return `${(bytes / base).toFixed(2)} ${kUnit}`;
+  if (bytes < base * base * base) return `${(bytes / (base * base)).toFixed(2)} MB`;
+  return `${(bytes / (base * base * base)).toFixed(2)} GB`;
 }
 
 type AccountFilter = "all" | "active" | "suspended" | "admin";
@@ -105,7 +110,6 @@ export default function AdminPage() {
   const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState<string | null>(null);
-  const [d1QuotaMode, setD1QuotaMode] = useState<"free" | "paid">("free");
 
   const loadHealth = useCallback(async () => {
     try {
@@ -441,15 +445,13 @@ export default function AdminPage() {
         {health?.storage && (() => {
           const st = health.storage;
           const isD1 = health.database === "cloudflare-d1";
-          const effectiveLimit =
-            isD1 && d1QuotaMode === "paid" && st.paidLimitBytes
-              ? st.paidLimitBytes
-              : st.limitBytes;
+          const displayUsed = st.totalUsedBytes ?? st.usedBytes;
+          const effectiveLimit = st.limitBytes;
           const usedPct =
             effectiveLimit > 0
-              ? Math.min(100, (st.usedBytes / effectiveLimit) * 100)
+              ? Math.min(100, (displayUsed / effectiveLimit) * 100)
               : 0;
-          const remainingBytes = Math.max(0, effectiveLimit - st.usedBytes);
+          const remainingBytes = Math.max(0, effectiveLimit - displayUsed);
           const barClass =
             usedPct >= 85
               ? "from-[#FF5D8F] to-[#E11D48]"
@@ -466,40 +468,22 @@ export default function AdminPage() {
                   </span>
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-[#4A3B52]">
-                      ความจุฐานข้อมูล ({isD1 ? "Cloudflare D1" : "Docker Volume / Local"})
+                      {isD1
+                        ? "Total Storage ฐานข้อมูล (Cloudflare D1 Free)"
+                        : "ความจุฐานข้อมูล (Docker Volume / Local)"}
                     </h2>
-                    <p className="text-xs font-bold text-[#075985]">
-                      ใช้ไป {formatBytes(st.usedBytes)} / ทั้งหมด{" "}
-                      {formatBytes(effectiveLimit)} ({usedPct.toFixed(2)}%) • คงเหลือ{" "}
-                      {formatBytes(remainingBytes)}
+                    <p className="text-xs sm:text-sm font-bold text-[#075985]">
+                      ใช้ไป {formatBytes(displayUsed, isD1)} / ทั้งหมด{" "}
+                      {formatBytes(effectiveLimit, isD1)} ({usedPct.toFixed(2)}%) • คงเหลือ{" "}
+                      {formatBytes(remainingBytes, isD1)}
                     </p>
                   </div>
                 </div>
 
-                {isD1 && st.paidLimitBytes && (
-                  <div className="inline-flex items-center gap-1 bg-[#F4FAFF] p-1 rounded-full border border-[#BCE0FD]">
-                    <button
-                      type="button"
-                      onClick={() => setD1QuotaMode("free")}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
-                        d1QuotaMode === "free"
-                          ? "bg-[#7CC6FE] text-white"
-                          : "text-[#075985] hover:bg-white"
-                      }`}
-                    >
-                      Free (500 MB)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setD1QuotaMode("paid")}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
-                        d1QuotaMode === "paid"
-                          ? "bg-[#B185DB] text-white"
-                          : "text-[#5B328A] hover:bg-white"
-                      }`}
-                    >
-                      Paid (10 GB)
-                    </button>
+                {isD1 && (
+                  <div className="px-3 py-1.5 rounded-full bg-[#F4FAFF] border border-[#BCE0FD] text-[11px] font-bold text-[#075985]">
+                    puffytrip-db: {formatBytes(st.usedBytes, true)}
+                    {st.perDbLimitBytes ? ` / ${formatBytes(st.perDbLimitBytes, true)} ต่อ DB` : ""}
                   </div>
                 )}
               </div>
@@ -511,24 +495,41 @@ export default function AdminPage() {
                 />
               </div>
 
+              {st.databases && st.databases.length > 0 && (
+                <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                  {st.databases.map((dbItem) => (
+                    <span
+                      key={dbItem.name}
+                      className={`px-2.5 py-1 rounded-full border ${
+                        dbItem.name === "puffytrip-db"
+                          ? "bg-[#E0F2FE] border-[#7CC6FE] text-[#075985]"
+                          : "bg-[#F8FAFC] border-[#CBD5E1] text-[#475569]"
+                      }`}
+                    >
+                      🗄️ {dbItem.name}: {formatBytes(dbItem.bytes, isD1)}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {st.breakdown && (
                 <div className="flex flex-wrap gap-2 text-[11px] font-bold">
                   <span className="px-2.5 py-1 rounded-full bg-[#FFF7FB] border border-[#FFD6E8] text-[#9D2B54]">
-                    🗂️ ข้อมูลทริป & บัญชี: {formatBytes(st.breakdown.appStateBytes)}
+                    🗂️ ข้อมูลทริป & บัญชี: {formatBytes(st.breakdown.appStateBytes, isD1)}
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-[#FFF3B0]/60 border border-[#FFD166] text-[#7A4E00]">
                     🖼️ รูปภาพอัปโหลด ({st.breakdown.mediaCount} ไฟล์):{" "}
-                    {formatBytes(st.breakdown.mediaBytes)}
+                    {formatBytes(st.breakdown.mediaBytes, isD1)}
                   </span>
                   {st.breakdown.staticCount > 0 && (
                     <span className="px-2.5 py-1 rounded-full bg-[#EEF7FF] border border-[#BCE0FD] text-[#075985]">
                       🗺️ ไฟล์แผนที่ & เว็บ ({st.breakdown.staticCount} ไฟล์):{" "}
-                      {formatBytes(st.breakdown.staticBytes)}
+                      {formatBytes(st.breakdown.staticBytes, isD1)}
                     </span>
                   )}
                   {typeof st.diskFreeBytes === "number" && st.diskFreeBytes > 0 && (
                     <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]">
-                      💾 พื้นที่ว่างดิสก์เครื่อง: {formatBytes(st.diskFreeBytes)}
+                      💾 พื้นที่ว่างดิสก์เครื่อง: {formatBytes(st.diskFreeBytes, false)}
                     </span>
                   )}
                 </div>
