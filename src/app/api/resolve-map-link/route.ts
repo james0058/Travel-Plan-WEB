@@ -8,13 +8,27 @@ import {
   TH_DISTRICTS,
   TH_PROVINCES,
 } from "@/lib/maps/catalog-helpers";
+import { safeDecodeText } from "@/lib/utils/decode-text";
+
+function unwrapGoogleRedirect(rawUrl: string): string {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("google.") && u.pathname.startsWith("/sorry")) {
+      const cont = u.searchParams.get("continue");
+      if (cont && cont.includes("google.")) return cont;
+    }
+  } catch {
+    // Ignore non-URL strings
+  }
+  return rawUrl;
+}
 
 function extractLatLngFromString(input: string): {
   lat: number;
   lng: number;
   suggestedName?: string;
 } | null {
-  const trimmed = input.trim();
+  const trimmed = unwrapGoogleRedirect(input.trim());
 
   // 1. Direct coordinates: "18.7883, 98.9853" or "18.7883 98.9853"
   const directMatch = trimmed.match(
@@ -28,13 +42,9 @@ function extractLatLngFromString(input: string): {
   }
 
   let suggestedName: string | undefined;
-  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?]+)/);
+  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?&]+)/);
   if (placeMatch) {
-    try {
-      suggestedName = decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
-    } catch {
-      suggestedName = placeMatch[1].replace(/\+/g, " ");
-    }
+    suggestedName = safeDecodeText(placeMatch[1]);
   }
 
   // 2. !3dLAT!4dLNG (exact pin coordinates in Google Maps URLs)
@@ -82,11 +92,11 @@ async function expandShortUrl(url: string): Promise<string> {
       },
     });
     if (res.url && res.url !== url) {
-      return res.url;
+      return unwrapGoogleRedirect(res.url);
     }
     const html = await res.text();
     const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
-    return ogMatch ? ogMatch[0] : res.url || url;
+    return unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url);
   } catch {
     return url;
   }
@@ -137,12 +147,16 @@ export async function POST(req: Request) {
       if (osmRes.ok) {
         const data = (await osmRes.json()) as {
           name?: string;
+          display_name?: string;
           address?: Record<string, string>;
         };
         const addr = data.address ?? {};
         countryCode = (addr.country_code || "OTHER").toUpperCase();
         countryName = addr.country || countryCode;
         if (!osmName && data.name) osmName = data.name;
+        if (!osmName && data.display_name) {
+          osmName = String(data.display_name).split(",")[0].trim();
+        }
 
         if (countryCode === "TH") {
           const iso = addr["ISO3166-2-lvl4"] || "";

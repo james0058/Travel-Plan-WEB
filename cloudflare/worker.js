@@ -137,20 +137,44 @@ function matchJpDistrictByName(jpCatalog, prefCode, name) {
   );
 }
 
+function safeDecodeText(raw) {
+  let cur = String(raw || "").replace(/\+/g, " ");
+  for (let i = 0; i < 3; i++) {
+    if (!/%[0-9A-Fa-f]{2}/.test(cur)) break;
+    try {
+      const next = decodeURIComponent(cur);
+      if (next === cur) break;
+      cur = next;
+    } catch {
+      break;
+    }
+  }
+  return cur.trim();
+}
+
+function unwrapGoogleRedirect(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes("google.") && u.pathname.startsWith("/sorry")) {
+      const cont = u.searchParams.get("continue");
+      if (cont && cont.includes("google.")) return cont;
+    }
+  } catch {
+    // Ignore non-URL strings
+  }
+  return rawUrl;
+}
+
 function extractLatLngFromString(input) {
-  const trimmed = String(input || "").trim();
+  const trimmed = unwrapGoogleRedirect(String(input || "").trim());
   const directMatch = trimmed.match(/^(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)$/);
   if (directMatch) {
     return { lat: parseFloat(directMatch[1]), lng: parseFloat(directMatch[2]) };
   }
   let suggestedName;
-  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?]+)/);
+  const placeMatch = trimmed.match(/\/maps\/place\/([^/@?&]+)/);
   if (placeMatch) {
-    try {
-      suggestedName = decodeURIComponent(placeMatch[1].replace(/\+/g, " "));
-    } catch {
-      suggestedName = placeMatch[1].replace(/\+/g, " ");
-    }
+    suggestedName = safeDecodeText(placeMatch[1]);
   }
   const pinMatch = trimmed.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
   if (pinMatch) {
@@ -186,10 +210,10 @@ async function expandShortUrl(url) {
       redirect: "follow",
       headers: { "User-Agent": "Mozilla/5.0 (compatible; PuffyTripBot/1.0)" },
     });
-    if (res.url && res.url !== url) return res.url;
+    if (res.url && res.url !== url) return unwrapGoogleRedirect(res.url);
     const html = await res.text();
     const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
-    return ogMatch ? ogMatch[0] : res.url || url;
+    return unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url);
   } catch {
     return url;
   }
@@ -236,6 +260,9 @@ async function handleResolveMapLink(request, env) {
       countryCode = (addr.country_code || "OTHER").toUpperCase();
       countryName = addr.country || countryCode;
       if (!osmName && data.name) osmName = data.name;
+      if (!osmName && data.display_name) {
+        osmName = String(data.display_name).split(",")[0].trim();
+      }
 
       if (countryCode === "TH") {
         const iso = addr["ISO3166-2-lvl4"] || "";

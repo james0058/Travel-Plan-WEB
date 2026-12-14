@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Loader2, MapPin, Sparkles, X } from "lucide-react";
 import { CATEGORY_LIST } from "@/lib/constants/categories";
 import {
@@ -9,6 +9,7 @@ import {
   TH_DISTRICTS,
   TH_PROVINCES,
 } from "@/lib/maps/catalog-helpers";
+import { safeDecodeText } from "@/lib/utils/decode-text";
 import type { Place, PlaceCategory, ResolvedMapLocation, Trip } from "@/types/trip";
 
 interface AddPlaceModalProps {
@@ -31,7 +32,10 @@ export default function AddPlaceModal({
   const [resolveError, setResolveError] = useState("");
   const [resolveSuccess, setResolveSuccess] = useState("");
 
-  const [name, setName] = useState(initialPlace?.name || "");
+  const [name, setName] = useState(
+    initialPlace?.name ? safeDecodeText(initialPlace.name) : ""
+  );
+  const lastAutoNameRef = useRef<string>("");
   const [category, setCategory] = useState<PlaceCategory>(
     initialPlace?.category || "cafe"
   );
@@ -97,8 +101,16 @@ export default function AddPlaceModal({
 
       setLat(String(data.lat));
       setLng(String(data.lng));
-      if (!name && data.suggestedName) {
-        setName(data.suggestedName);
+      if (data.suggestedName) {
+        const cleanName = safeDecodeText(data.suggestedName);
+        if (
+          !name.trim() ||
+          name === lastAutoNameRef.current ||
+          /%[0-9A-Fa-f]{2}/.test(name)
+        ) {
+          setName(cleanName);
+          lastAutoNameRef.current = cleanName;
+        }
       }
       setCountryCode(data.countryCode || "OTHER");
       setProvinceId(data.provinceId || "");

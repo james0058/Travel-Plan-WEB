@@ -16,6 +16,7 @@ import {
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
+import { safeDecodeText } from "@/lib/utils/decode-text";
 import type {
   PackingItem,
   Place,
@@ -191,7 +192,7 @@ export default function TripRightPanel({
               </div>
 
               <h4 className="font-bold text-sm text-[#4A3B52] mt-1 truncate">
-                {place.name}
+                {safeDecodeText(place.name)}
               </h4>
 
               <p className="text-[11px] text-[#6E5A78] flex items-center gap-1 mt-0.5">
