@@ -45,6 +45,29 @@ function parseYmdUtcMs(ymd: string): number {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function detectDevicePlatform(): string {
+  if (typeof navigator === "undefined") return "unknown";
+  const ua = navigator.userAgent || "";
+  if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    return "ios";
+  }
+  if (/Android/i.test(ua)) return "android";
+  if (/Windows/i.test(ua)) return "windows";
+  if (/Mac/i.test(ua)) return "macos";
+  return "web";
+}
+
 function fireBrowserNotification(item: {
   id: string;
   title: string;
@@ -53,13 +76,108 @@ function fireBrowserNotification(item: {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission !== "granted") return;
   try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.ready
+        .then((reg) =>
+          reg.showNotification(item.title, {
+            body: item.body,
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: item.id,
+            data: { url: "/" },
+          })
+        )
+        .catch(() => {
+          new Notification(item.title, {
+            body: item.body,
+            icon: "/icon-192.png",
+            tag: item.id,
+          });
+        });
+      return;
+    }
     new Notification(item.title, {
       body: item.body,
-      icon: "/plane-icon.svg?v=2",
+      icon: "/icon-192.png",
       tag: item.id,
     });
   } catch {
     // Ignore restricted Notification environments
+  }
+}
+
+async function syncDevicePushSubscription({
+  userId,
+  userEmail,
+  requestPermission,
+}: {
+  userId: string;
+  userEmail: string;
+  requestPermission: boolean;
+}): Promise<{
+  permission: NotificationPermission;
+  subscribed: boolean;
+  endpoint?: string;
+}> {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return { permission: "default", subscribed: false };
+  }
+  let perm = Notification.permission;
+  if (requestPermission && perm === "default") {
+    perm = await Notification.requestPermission();
+  }
+  if (perm !== "granted") {
+    return { permission: perm, subscribed: false };
+  }
+  if (!("serviceWorker" in navigator)) {
+    return { permission: perm, subscribed: false };
+  }
+  try {
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    const reg = await navigator.serviceWorker.ready;
+    if (!("pushManager" in reg)) {
+      return { permission: perm, subscribed: false };
+    }
+    const cfgRes = await fetch("/api/push/config", { cache: "no-store" });
+    if (!cfgRes.ok) {
+      return { permission: perm, subscribed: false };
+    }
+    const cfg = (await cfgRes.json()) as { enabled?: boolean; publicKey?: string };
+    if (!cfg.enabled || !cfg.publicKey) {
+      return { permission: perm, subscribed: false };
+    }
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const appServerKey = urlBase64ToUint8Array(cfg.publicKey);
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey.buffer.slice(
+          appServerKey.byteOffset,
+          appServerKey.byteOffset + appServerKey.byteLength
+        ) as ArrayBuffer,
+      });
+    }
+    const subJson = sub.toJSON();
+    if (!subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
+      return { permission: perm, subscribed: false };
+    }
+    await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: subJson.endpoint,
+        keys: {
+          p256dh: subJson.keys.p256dh,
+          auth: subJson.keys.auth,
+        },
+        userId,
+        userEmail,
+        platform: detectDevicePlatform(),
+      }),
+    });
+    return { permission: perm, subscribed: true, endpoint: subJson.endpoint };
+  } catch {
+    return { permission: perm, subscribed: false };
   }
 }
 
@@ -82,6 +200,8 @@ export function useTripNotifications({
   const [browserPermission, setBrowserPermission] =
     useState<NotificationPermission>("default");
   const [browserSupported, setBrowserSupported] = useState(false);
+  const [needsIosHomeScreenInstall, setNeedsIosHomeScreenInstall] =
+    useState(false);
   const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState<boolean>(true);
   const [promptDismissed, setPromptDismissed] = useState<boolean>(true);
 
@@ -90,14 +210,18 @@ export function useTripNotifications({
   const firedReminderIdsRef = useRef<Set<string>>(new Set());
 
   const userId = currentUser?.id || "";
+  const userEmail = currentUser?.email || "";
 
-  // Load persisted read IDs & browser preferences after hydration
+  // Load persisted read IDs & browser/device push preferences after hydration
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
       try {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+        }
         const savedRead = window.localStorage.getItem(
           `puffytrip_read_notifs_${userId}`
         );
@@ -108,14 +232,35 @@ export function useTripNotifications({
         const savedToggle = window.localStorage.getItem(
           `puffytrip_browser_notifs_${userId}`
         );
-        if (savedToggle === "0") setBrowserAlertsEnabled(false);
+        const toggleOn = savedToggle !== "0";
+        if (!toggleOn) setBrowserAlertsEnabled(false);
+
+        const ua = navigator.userAgent || "";
+        const isIos =
+          /iPad|iPhone|iPod/.test(ua) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const isStandalone =
+          window.matchMedia("(display-mode: standalone)").matches ||
+          Boolean((window.navigator as { standalone?: boolean }).standalone);
+        const iosInstallNeeded =
+          isIos && !isStandalone && !("Notification" in window);
+        setNeedsIosHomeScreenInstall(iosInstallNeeded);
+
+        const dismissed = window.localStorage.getItem(
+          `puffytrip_notif_prompt_dismissed_${userId}`
+        );
+        setPromptDismissed(dismissed === "1");
+
         if ("Notification" in window) {
           setBrowserSupported(true);
           setBrowserPermission(Notification.permission);
-          const dismissed = window.localStorage.getItem(
-            `puffytrip_notif_prompt_dismissed_${userId}`
-          );
-          setPromptDismissed(dismissed === "1");
+          if (Notification.permission === "granted" && toggleOn) {
+            void syncDevicePushSubscription({
+              userId,
+              userEmail,
+              requestPermission: false,
+            });
+          }
         }
       } catch {
         // Ignore storage errors
@@ -124,7 +269,7 @@ export function useTripNotifications({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, userEmail]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -446,20 +591,47 @@ export function useTripNotifications({
 
   const toggleBrowserAlerts = useCallback(async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission === "default") {
-      const res = await Notification.requestPermission();
-      setBrowserPermission(res);
-      if (res === "granted") {
-        setBrowserAlertsEnabled(true);
-        window.localStorage.setItem(`puffytrip_browser_notifs_${userId}`, "1");
-        fireBrowserNotification({
-          id: `welcome_${Date.now()}`,
-          title: "🔔 เปิดแจ้งเตือน PuffyTrip แล้ว!",
-          body: "เมื่อเพื่อนเพิ่มบิล หารบิล กดจ่าย หรือขอเข้าทริป ระบบจะแจ้งเตือนให้ทันทีเลย",
+    const sendWelcomeOrTestPush = async (endpoint?: string) => {
+      try {
+        const res = await fetch("/api/push/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint, userId, userEmail }),
         });
+        if (res.ok) {
+          const data = (await res.json()) as { sent?: number };
+          if (typeof data.sent === "number" && data.sent > 0) return;
+        }
+      } catch {
+        // Fallback to local Service Worker / Notification
+      }
+      fireBrowserNotification({
+        id: `welcome_${Date.now()}`,
+        title: "🔔 เปิดแจ้งเตือนอุปกรณ์ PuffyTrip แล้ว!",
+        body: "เมื่อเพื่อนเพิ่มบิล หารเงิน กดจ่าย หรือขอเข้าทริป จะแจ้งเตือนเข้าเครื่องทันทีเลย",
+      });
+    };
+
+    if (Notification.permission === "default") {
+      const result = await syncDevicePushSubscription({
+        userId,
+        userEmail,
+        requestPermission: true,
+      });
+      setBrowserPermission(result.permission);
+      if (result.permission === "granted") {
+        setBrowserAlertsEnabled(true);
+        setPromptDismissed(true);
+        window.localStorage.setItem(`puffytrip_browser_notifs_${userId}`, "1");
+        window.localStorage.setItem(
+          `puffytrip_notif_prompt_dismissed_${userId}`,
+          "1"
+        );
+        await sendWelcomeOrTestPush(result.endpoint);
       }
       return;
     }
+
     if (Notification.permission === "granted") {
       const next = !browserAlertsEnabled;
       setBrowserAlertsEnabled(next);
@@ -468,14 +640,31 @@ export function useTripNotifications({
         next ? "1" : "0"
       );
       if (next) {
-        fireBrowserNotification({
-          id: `re_enable_${Date.now()}`,
-          title: "🔔 เปิดแจ้งเตือนบนเบราว์เซอร์แล้ว",
-          body: "พร้อมรับแจ้งเตือนทริปและบิลจากเพื่อนๆ",
+        const result = await syncDevicePushSubscription({
+          userId,
+          userEmail,
+          requestPermission: false,
         });
+        await sendWelcomeOrTestPush(result.endpoint);
+      } else if ("serviceWorker" in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager?.getSubscription();
+          if (sub) {
+            const endpoint = sub.endpoint;
+            await sub.unsubscribe();
+            await fetch("/api/push/subscribe", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ endpoint }),
+            });
+          }
+        } catch {
+          // Ignore unsubscribe errors
+        }
       }
     }
-  }, [browserAlertsEnabled, userId]);
+  }, [browserAlertsEnabled, userId, userEmail]);
 
   const dismissPermissionPrompt = useCallback(() => {
     setPromptDismissed(true);
@@ -494,9 +683,9 @@ export function useTripNotifications({
   const shouldShowPermissionPrompt = Boolean(
     ready &&
       currentUser &&
-      browserSupported &&
-      browserPermission === "default" &&
-      !promptDismissed
+      !promptDismissed &&
+      ((browserSupported && browserPermission === "default") ||
+        needsIosHomeScreenInstall)
   );
 
   return {
@@ -507,6 +696,7 @@ export function useTripNotifications({
     markAsRead,
     markAllRead,
     browserSupported,
+    needsIosHomeScreenInstall,
     browserPermission,
     browserAlertsEnabled,
     toggleBrowserAlerts,

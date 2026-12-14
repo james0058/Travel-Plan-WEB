@@ -16,6 +16,7 @@ export interface TopNavbarNotificationsProps {
   notifications: TripNotificationItem[];
   unreadCount: number;
   browserSupported: boolean;
+  needsIosHomeScreenInstall?: boolean;
   browserPermission: NotificationPermission;
   browserAlertsEnabled: boolean;
   onToggleBrowserAlerts: () => void;

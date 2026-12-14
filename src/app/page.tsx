@@ -96,6 +96,7 @@ function HomePageContent() {
     notifications: notifCenter.notifications,
     unreadCount: notifCenter.unreadCount,
     browserSupported: notifCenter.browserSupported,
+    needsIosHomeScreenInstall: notifCenter.needsIosHomeScreenInstall,
     browserPermission: notifCenter.browserPermission,
     browserAlertsEnabled: notifCenter.browserAlertsEnabled,
     onToggleBrowserAlerts: notifCenter.toggleBrowserAlerts,
@@ -275,6 +276,7 @@ function HomePageContent() {
         )}
         {notifCenter.shouldShowPermissionPrompt && (
           <NotificationPermissionModal
+            needsIosHomeScreenInstall={notifCenter.needsIosHomeScreenInstall}
             onAllow={notifCenter.toggleBrowserAlerts}
             onLater={notifCenter.dismissPermissionPrompt}
           />
@@ -674,6 +676,7 @@ function HomePageContent() {
 
       {notifCenter.shouldShowPermissionPrompt && (
         <NotificationPermissionModal
+          needsIosHomeScreenInstall={notifCenter.needsIosHomeScreenInstall}
           onAllow={notifCenter.toggleBrowserAlerts}
           onLater={notifCenter.dismissPermissionPrompt}
         />

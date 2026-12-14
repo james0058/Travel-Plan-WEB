@@ -146,9 +146,20 @@ CREATE TABLE IF NOT EXISTS packing_items (
   created_by TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint TEXT PRIMARY KEY,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  user_email TEXT DEFAULT '',
+  platform TEXT DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_places_trip_id ON places (trip_id);
 CREATE INDEX IF NOT EXISTS idx_members_trip_id ON trip_members (trip_id);
 CREATE INDEX IF NOT EXISTS idx_requests_trip_id ON trip_requests (trip_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_trip_id ON trip_expenses (trip_id);
 CREATE INDEX IF NOT EXISTS idx_packing_trip_id ON packing_items (trip_id);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs (created_at);
+CREATE INDEX IF NOT EXISTS idx_push_user_id ON push_subscriptions (user_id);

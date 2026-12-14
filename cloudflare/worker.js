@@ -1,6 +1,6 @@
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -791,6 +791,298 @@ async function serveStaticFromD1(request, env, pathname) {
   return null;
 }
 
+async function handlePushSubscribe(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const endpoint = String(body.endpoint || "").trim();
+  const p256dh = String(body.keys?.p256dh || "").trim();
+  const auth = String(body.keys?.auth || "").trim();
+  if (!endpoint || !p256dh || !auth) {
+    return jsonResponse({ error: "Missing push subscription keys" }, 400);
+  }
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, user_id, user_email, platform, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+  )
+    .bind(
+      endpoint,
+      p256dh,
+      auth,
+      String(body.userId || ""),
+      String(body.userEmail || "").toLowerCase(),
+      String(body.platform || "web"),
+      new Date().toISOString()
+    )
+    .run();
+  return jsonResponse({ ok: true });
+}
+
+function b64UrlEncode(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64UrlDecode(str) {
+  const clean = str.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = clean.length % 4 === 0 ? "" : "=".repeat(4 - (clean.length % 4));
+  const bin = atob(clean + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function concatBytes(...arrays) {
+  const total = arrays.reduce((sum, a) => sum + a.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const a of arrays) {
+    out.set(a, offset);
+    offset += a.length;
+  }
+  return out;
+}
+
+async function hkdfDerive(salt, ikmBytes, infoBytes, lengthBytes) {
+  const baseKey = await crypto.subtle.importKey("raw", ikmBytes, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt, info: infoBytes },
+    baseKey,
+    lengthBytes * 8
+  );
+  return new Uint8Array(bits);
+}
+
+async function createVapidJwt(endpointUrl, subject, privateJwkJson) {
+  const u = new URL(endpointUrl);
+  const exp = Math.floor(Date.now() / 1000) + 12 * 3600;
+  const enc = new TextEncoder();
+  const headerB64 = b64UrlEncode(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const claimsB64 = b64UrlEncode(enc.encode(JSON.stringify({ aud: u.origin, exp, sub: subject })));
+  const signingInput = `${headerB64}.${claimsB64}`;
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    JSON.parse(privateJwkJson),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"]
+  );
+  const sig = new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(signingInput))
+  );
+  return `${signingInput}.${b64UrlEncode(sig)}`;
+}
+
+async function encryptWebPushPayload(p256dhB64, authB64, payloadJson) {
+  const enc = new TextEncoder();
+  const uaPublicBytes = b64UrlDecode(p256dhB64);
+  const authSecret = b64UrlDecode(authB64);
+  const uaPublicKey = await crypto.subtle.importKey(
+    "raw",
+    uaPublicBytes,
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    []
+  );
+  const localKp = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveBits"]
+  );
+  const asPublicBytes = new Uint8Array(await crypto.subtle.exportKey("raw", localKp.publicKey));
+  const sharedSecret = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: "ECDH", public: uaPublicKey }, localKp.privateKey, 256)
+  );
+  const keyInfo = concatBytes(enc.encode("WebPush: info\0"), uaPublicBytes, asPublicBytes);
+  const ikm = await hkdfDerive(authSecret, sharedSecret, keyInfo, 32);
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const cekBytes = await hkdfDerive(salt, ikm, enc.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonceBytes = await hkdfDerive(salt, ikm, enc.encode("Content-Encoding: nonce\0"), 12);
+  const cek = await crypto.subtle.importKey("raw", cekBytes, "AES-GCM", false, ["encrypt"]);
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: nonceBytes },
+      cek,
+      concatBytes(enc.encode(payloadJson), new Uint8Array([0x02]))
+    )
+  );
+  const header = new Uint8Array(21);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096, false);
+  header[20] = asPublicBytes.length;
+  return concatBytes(header, asPublicBytes, ciphertext);
+}
+
+async function sendWebPushMessage(sub, payload, vapidPublicKey, vapidPrivateJwk) {
+  const jwt = await createVapidJwt(sub.endpoint, "mailto:kingofgun0058@gmail.com", vapidPrivateJwk);
+  const body = await encryptWebPushPayload(sub.p256dh, sub.auth, JSON.stringify(payload));
+  const res = await fetch(sub.endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `vapid t=${jwt}, k=${vapidPublicKey}`,
+      "Content-Encoding": "aes128gcm",
+      "Content-Type": "application/octet-stream",
+      TTL: "86400",
+      Urgency: "high",
+    },
+    body,
+  });
+  return { ok: res.ok, status: res.status, gone: res.status === 404 || res.status === 410 };
+}
+
+function computeStatePushEventsWorker(prevState, nextState) {
+  if (!prevState || !nextState) return [];
+  const jobs = [];
+  const nextTrips = Array.isArray(nextState.trips) ? nextState.trips : [];
+  const nextMembers = Array.isArray(nextState.members) ? nextState.members : [];
+  const prevExpenses = Array.isArray(prevState.expenses) ? prevState.expenses : [];
+  const nextExpenses = Array.isArray(nextState.expenses) ? nextState.expenses : [];
+  const prevRequests = Array.isArray(prevState.requests) ? prevState.requests : [];
+  const nextRequests = Array.isArray(nextState.requests) ? nextState.requests : [];
+  const prevPlaces = Array.isArray(prevState.places) ? prevState.places : [];
+  const nextPlaces = Array.isArray(nextState.places) ? nextState.places : [];
+
+  const emailByUid = new Map();
+  for (const m of nextMembers) {
+    if (m.userId && m.profile?.email) emailByUid.set(m.userId, m.profile.email.toLowerCase());
+  }
+  const collectEmails = (uids) => uids.map((u) => emailByUid.get(u)).filter(Boolean);
+
+  const prevExpMap = new Map(prevExpenses.map((e) => [e.id, e]));
+  for (const exp of nextExpenses) {
+    const trip = nextTrips.find((t) => t.id === exp.tripId);
+    const payer = nextMembers.find((m) => m.userId === exp.paidBy)?.profile;
+    const oldExp = prevExpMap.get(exp.id);
+    if (!oldExp) {
+      const splitList = Array.isArray(exp.splitAmong) ? exp.splitAmong : [];
+      const settledSet = new Set(exp.settledBy || []);
+      const targets = splitList.filter((u) => u !== exp.paidBy && !settledSet.has(u));
+      if (targets.length > 0) {
+        jobs.push({
+          targetUserIds: targets,
+          targetEmails: collectEmails(targets),
+          title: `💸 บิลใหม่: ${exp.title}`,
+          body: `${payer?.displayName || "เพื่อน"} เพิ่มบิลในทริป "${trip?.title || "ทริป"}"`,
+          tag: `bill-new-${exp.id}`,
+          url: `/?tripId=${exp.tripId}`,
+        });
+      }
+    } else {
+      const oldSettled = new Set(oldExp.settledBy || []);
+      for (const uid of exp.settledBy || []) {
+        if (!oldSettled.has(uid) && uid !== exp.paidBy) {
+          const mem = nextMembers.find((m) => m.userId === uid)?.profile;
+          jobs.push({
+            targetUserIds: [exp.paidBy],
+            targetEmails: collectEmails([exp.paidBy]),
+            title: `✅ ${mem?.displayName || "เพื่อน"} จ่ายบิลแล้ว!`,
+            body: `บิล "${exp.title}" (${trip?.title || "ทริป"})`,
+            tag: `bill-settled-${exp.id}-${uid}`,
+            url: `/?tripId=${exp.tripId}`,
+          });
+        }
+      }
+    }
+  }
+
+  const prevReqMap = new Map(prevRequests.map((r) => [r.id, r]));
+  for (const req of nextRequests) {
+    const oldReq = prevReqMap.get(req.id);
+    const trip = nextTrips.find((t) => t.id === req.tripId);
+    if (!oldReq && req.status === "pending") {
+      const managers = nextMembers
+        .filter(
+          (m) =>
+            m.tripId === req.tripId &&
+            (m.role === "owner" || m.role === "co_owner" || m.userId === trip?.ownerId) &&
+            m.userId !== req.userId
+        )
+        .map((m) => m.userId);
+      const uniqueTargets = Array.from(
+        new Set(trip?.ownerId && trip.ownerId !== req.userId ? [trip.ownerId, ...managers] : managers)
+      );
+      if (uniqueTargets.length > 0) {
+        jobs.push({
+          targetUserIds: uniqueTargets,
+          targetEmails: collectEmails(uniqueTargets),
+          title: `🙋 มีคำขอเข้าทริป "${trip?.title || "ทริป"}"`,
+          body: `${req.profile?.displayName || "เพื่อน"} ขอเข้าร่วมทริป`,
+          tag: `req-new-${req.id}`,
+          url: `/?tripId=${req.tripId}`,
+        });
+      }
+    } else if (oldReq && oldReq.status === "pending" && req.status === "approved") {
+      jobs.push({
+        targetUserIds: [req.userId],
+        targetEmails: req.profile?.email ? [req.profile.email.toLowerCase()] : collectEmails([req.userId]),
+        title: `🎉 ได้รับอนุมัติเข้าทริปแล้ว!`,
+        body: `ยินดีต้อนรับเข้าสู่ทริป "${trip?.title || "ทริป"}"`,
+        tag: `req-ok-${req.id}`,
+        url: `/?tripId=${req.tripId}`,
+      });
+    }
+  }
+
+  const prevPlaceIds = new Set(prevPlaces.map((p) => p.id));
+  for (const pl of nextPlaces) {
+    if (!prevPlaceIds.has(pl.id)) {
+      const trip = nextTrips.find((t) => t.id === pl.tripId);
+      const targets = nextMembers
+        .filter((m) => m.tripId === pl.tripId && m.userId !== pl.addedBy?.id)
+        .map((m) => m.userId);
+      if (targets.length > 0) {
+        jobs.push({
+          targetUserIds: targets,
+          targetEmails: collectEmails(targets),
+          title: `📍 สถานที่ใหม่: ${pl.name}`,
+          body: `${pl.addedBy?.displayName || "เพื่อน"} ปักหมุดลงทริป "${trip?.title || "ทริป"}"`,
+          tag: `place-${pl.id}`,
+          url: `/?tripId=${pl.tripId}`,
+        });
+      }
+    }
+  }
+  return jobs.slice(0, 6);
+}
+
+async function dispatchPushForStateDiffInD1(db, prevState, nextState, env) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_JWK) return;
+  const jobs = computeStatePushEventsWorker(prevState, nextState);
+  if (jobs.length === 0) return;
+
+  const allSubs = await db
+    .prepare("SELECT endpoint, p256dh, auth, user_id, user_email FROM push_subscriptions")
+    .all();
+  const subs = allSubs?.results || [];
+  if (subs.length === 0) return;
+
+  const goneEndpoints = [];
+  for (const job of jobs) {
+    const idSet = new Set(job.targetUserIds);
+    const emailSet = new Set(job.targetEmails.map((e) => e.toLowerCase()));
+    const matched = subs.filter(
+      (s) => idSet.has(s.user_id) || (s.user_email && emailSet.has(s.user_email.toLowerCase()))
+    );
+    for (const sub of matched) {
+      try {
+        const res = await sendWebPushMessage(
+          sub,
+          { title: job.title, body: job.body, tag: job.tag, url: job.url },
+          env.VAPID_PUBLIC_KEY,
+          env.VAPID_PRIVATE_JWK
+        );
+        if (res.gone) goneEndpoints.push(sub.endpoint);
+      } catch {
+        // Ignore single delivery failure
+      }
+    }
+  }
+  if (goneEndpoints.length > 0) {
+    await db.batch(
+      goneEndpoints.map((ep) => db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(ep))
+    );
+  }
+}
+
 const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -831,6 +1123,77 @@ const worker = {
 
     if (request.method === "POST" && pathname === "/api/resolve-map-link") {
       return handleResolveMapLink(request, env);
+    }
+
+    if (request.method === "GET" && pathname === "/api/push/config") {
+      const publicKey = env.VAPID_PUBLIC_KEY || "";
+      return jsonResponse({ enabled: Boolean(publicKey && env.VAPID_PRIVATE_JWK), publicKey });
+    }
+
+    if (request.method === "POST" && pathname === "/api/push/subscribe") {
+      return handlePushSubscribe(request, env);
+    }
+
+    if (request.method === "DELETE" && pathname === "/api/push/subscribe") {
+      const body = await request.json().catch(() => ({}));
+      const ep = String(body.endpoint || "").trim();
+      if (ep) {
+        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(ep).run();
+      }
+      return jsonResponse({ ok: true });
+    }
+
+    if (request.method === "POST" && pathname === "/api/push/test") {
+      if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_JWK) {
+        return jsonResponse({ ok: false, sent: 0 });
+      }
+      const body = await request.json().catch(() => ({}));
+      const ep = String(body.endpoint || "").trim();
+      const uid = String(body.userId || "").trim();
+      const email = String(body.userEmail || "").trim().toLowerCase();
+      let rows = [];
+      if (ep) {
+        const res = await env.DB.prepare(
+          "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?"
+        )
+          .bind(ep)
+          .all();
+        rows = res?.results || [];
+      } else if (uid || email) {
+        const res = await env.DB.prepare(
+          "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? OR LOWER(user_email) = ?"
+        )
+          .bind(uid, email)
+          .all();
+        rows = res?.results || [];
+      }
+      let sent = 0;
+      for (const sub of rows) {
+        try {
+          const res = await sendWebPushMessage(
+            sub,
+            {
+              title: body.title || "🔔 เปิดแจ้งเตือน PuffyTrip บนอุปกรณ์แล้ว!",
+              body:
+                body.body ||
+                "เมื่อมีบิลใหม่ เพื่อนกดจ่าย หรือขอเข้าทริป ระบบจะแจ้งเตือนขึ้นอุปกรณ์นี้ทันที",
+              tag: "puffytrip-welcome",
+              url: "/",
+            },
+            env.VAPID_PUBLIC_KEY,
+            env.VAPID_PRIVATE_JWK
+          );
+          if (res.ok) sent++;
+          if (res.gone) {
+            await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?")
+              .bind(sub.endpoint)
+              .run();
+          }
+        } catch {
+          // Ignore single push error
+        }
+      }
+      return jsonResponse({ ok: sent > 0, sent });
     }
 
     if (request.method === "PUT" && pathname === "/api/seed-static") {
@@ -881,10 +1244,11 @@ const worker = {
         return jsonResponse({ error: "Missing state payload" }, 400);
       }
       const existing = await env.DB.prepare(
-        "SELECT revision FROM app_state WHERE id = ?"
+        "SELECT revision, state_json FROM app_state WHERE id = ?"
       )
         .bind("main")
         .first();
+      const prevState = existing?.state_json ? JSON.parse(existing.state_json) : null;
       const nextRevision = (existing ? Number(existing.revision) : 0) + 1;
       const updatedAt = new Date().toISOString();
 
@@ -895,6 +1259,12 @@ const worker = {
         .run();
 
       await mirrorStateTablesInD1(env.DB, body.state);
+
+      if (prevState) {
+        ctx.waitUntil(
+          dispatchPushForStateDiffInD1(env.DB, prevState, body.state, env).catch(() => {})
+        );
+      }
 
       return jsonResponse({ ok: true, revision: nextRevision, updatedAt });
     }

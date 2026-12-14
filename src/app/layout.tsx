@@ -20,9 +20,16 @@ export const metadata: Metadata = {
   title: "PuffyTrip ✈️ — วางแผนเที่ยวพาสเทลสุดน่ารักกับแก๊งเพื่อน",
   description:
     "เว็บวางแผนทริปท่องเที่ยวสไตล์การ์ตูนพาสเทล ปักหมุด Google Maps ลงแผนที่ 2 ชั้น ชวนเพื่อน Request เข้าทริป และจัดการตารางเวลา-งบประมาณร่วมกัน",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "PuffyTrip",
+  },
   icons: {
     icon: [
       { url: "/plane-icon.svg?v=2", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/favicon.ico?v=2", sizes: "64x64" },
     ],
     shortcut: ["/favicon.ico?v=2"],

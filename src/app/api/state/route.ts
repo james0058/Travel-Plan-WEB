@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { dispatchPushForStateDiffDocker } from "@/lib/push/docker-push-store";
+import type { SharedTripDatabase } from "@/lib/store/seed-demo";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const STATE_FILE = path.join(DATA_DIR, "state.json");
@@ -43,6 +45,13 @@ export async function PUT(request: Request) {
       fs.writeFileSync(STATE_FILE, JSON.stringify(record), "utf8");
     } catch {
       // Read-only filesystem fallback
+    }
+
+    if (current.state) {
+      void dispatchPushForStateDiffDocker(
+        current.state as Partial<SharedTripDatabase>,
+        body.state as Partial<SharedTripDatabase>
+      ).catch(() => {});
     }
 
     return NextResponse.json({

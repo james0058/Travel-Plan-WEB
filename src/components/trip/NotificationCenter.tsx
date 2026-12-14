@@ -35,6 +35,7 @@ export function NotificationBell({
   notifications,
   unreadCount,
   browserSupported,
+  needsIosHomeScreenInstall = false,
   browserPermission,
   browserAlertsEnabled,
   onToggleBrowserAlerts,
@@ -44,6 +45,7 @@ export function NotificationBell({
   notifications: TripNotificationItem[];
   unreadCount: number;
   browserSupported: boolean;
+  needsIosHomeScreenInstall?: boolean;
   browserPermission: NotificationPermission;
   browserAlertsEnabled: boolean;
   onToggleBrowserAlerts: () => void;
@@ -85,7 +87,7 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-3xl bg-white border-2 border-[#FF8FAB] shadow-[0_12px_30px_rgba(74,59,82,0.18)] p-3 z-50 space-y-2.5 animate-pop-in">
+        <div className="fixed inset-x-3 top-[138px] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-24px)] rounded-3xl bg-white border-2 border-[#FF8FAB] shadow-[0_12px_30px_rgba(74,59,82,0.2)] p-3 z-50 space-y-2.5 animate-pop-in">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E6F0]">
             <div>
               <p className="text-sm font-extrabold text-[#4A3B52] flex items-center gap-1.5">
@@ -109,45 +111,59 @@ export function NotificationBell({
             )}
           </div>
 
-          {/* Browser Notification permission toggle */}
-          {browserSupported && (
-            <div className="px-2.5 py-2 rounded-2xl bg-[#F4FAFF] border border-[#BCE0FD] flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-extrabold text-[#075985]">
-                  แจ้งเตือนบนเบราว์เซอร์ / Windows
-                </p>
-                <p className="text-[10px] text-[#6E5A78] truncate">
-                  {browserPermission === "denied"
-                    ? "ถูกบล็อกอยู่ — กรุณาอนุญาตที่ไอคอนกุญแจมุมบนซ้าย"
-                    : browserPermission === "granted"
-                    ? browserAlertsEnabled
-                      ? "เปิดใช้งานอยู่ ✓ เด้งเตือนบิลและคำขออัตโนมัติ"
-                      : "ปิดเสียงเด้งเบราว์เซอร์ชั่วคราว"
-                    : "กดเปิดเพื่อให้เบราว์เซอร์เด้งแจ้งเตือนได้"}
-                </p>
-              </div>
-              {browserPermission !== "denied" && (
-                <button
-                  type="button"
-                  onClick={onToggleBrowserAlerts}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 flex items-center gap-1 cursor-pointer ${
-                    browserPermission === "granted" && browserAlertsEnabled
-                      ? "bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]"
-                      : "bg-[#7CC6FE] border-[#4A90E2] text-white"
-                  }`}
-                >
-                  {browserPermission === "granted" && browserAlertsEnabled ? (
-                    <>
-                      <BellRing className="w-3 h-3" /> เปิดอยู่
-                    </>
-                  ) : (
-                    <>
-                      <BellOff className="w-3 h-3" /> เปิดเตือน
-                    </>
-                  )}
-                </button>
-              )}
+          {/* Device / OS Push Notification permission toggle */}
+          {needsIosHomeScreenInstall ? (
+            <div className="px-3 py-2.5 rounded-2xl bg-[#FFF6FB] border border-[#FFB5CC] space-y-1">
+              <p className="text-[11px] font-extrabold text-[#9D2B54]">
+                📲 iPhone / iPad แจ้งเตือนระดับเครื่อง
+              </p>
+              <p className="text-[10px] text-[#6E5A78] leading-relaxed">
+                กดปุ่ม <span className="font-bold text-[#9D2B54]">แชร์ (⬆️)</span>{" "}
+                ด้านล่าง Safari แล้วเลือก{" "}
+                <span className="font-bold text-[#9D2B54]">เพิ่มลงหน้าจอโฮม</span>{" "}
+                จากนั้นเปิดผ่านไอคอนบนหน้าจอเพื่อรับแจ้งเตือนเข้าเครื่อง iOS ได้เลย!
+              </p>
             </div>
+          ) : (
+            browserSupported && (
+              <div className="px-2.5 py-2 rounded-2xl bg-[#F4FAFF] border border-[#BCE0FD] flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold text-[#075985]">
+                    แจ้งเตือนเข้าอุปกรณ์ (iOS / Android / Windows)
+                  </p>
+                  <p className="text-[10px] text-[#6E5A78] truncate">
+                    {browserPermission === "denied"
+                      ? "ถูกบล็อกอยู่ — กรุณาอนุญาตในการตั้งค่าการแจ้งเตือน"
+                      : browserPermission === "granted"
+                      ? browserAlertsEnabled
+                        ? "เปิดใช้งานอยู่ ✓ เด้งเตือนเข้าเครื่องอัตโนมัติ"
+                        : "ปิดการแจ้งเตือนเข้าเครื่องชั่วคราว"
+                      : "กดเปิดเพื่อรับ Push แจ้งเตือนระดับอุปกรณ์"}
+                  </p>
+                </div>
+                {browserPermission !== "denied" && (
+                  <button
+                    type="button"
+                    onClick={onToggleBrowserAlerts}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 flex items-center gap-1 cursor-pointer ${
+                      browserPermission === "granted" && browserAlertsEnabled
+                        ? "bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]"
+                        : "bg-[#7CC6FE] border-[#4A90E2] text-white"
+                    }`}
+                  >
+                    {browserPermission === "granted" && browserAlertsEnabled ? (
+                      <>
+                        <BellRing className="w-3 h-3" /> เปิดอยู่
+                      </>
+                    ) : (
+                      <>
+                        <BellOff className="w-3 h-3" /> เปิดเตือน
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )
           )}
 
           {/* List */}
@@ -258,9 +274,11 @@ export function NotificationToastStack({
 }
 
 export function NotificationPermissionModal({
+  needsIosHomeScreenInstall = false,
   onAllow,
   onLater,
 }: {
+  needsIosHomeScreenInstall?: boolean;
   onAllow: () => void | Promise<void>;
   onLater: () => void;
 }) {
@@ -290,33 +308,66 @@ export function NotificationPermissionModal({
 
         <div className="space-y-1.5">
           <h3 className="text-lg font-extrabold text-[#4A3B52]">
-            เปิดแจ้งเตือนทริปด้วยน้า~ 🔔
+            {needsIosHomeScreenInstall
+              ? "รับแจ้งเตือนบน iPhone ด้วยน้า~ 📱"
+              : "เปิดแจ้งเตือนเข้าเครื่องด้วยน้า~ 🔔"}
           </h3>
-          <p className="text-xs text-[#6E5A78] leading-relaxed">
-            จะได้ไม่พลาดเวลาเพื่อน{" "}
-            <span className="font-bold text-[#9D2B54]">เพิ่มบิล / หารเงิน</span>{" "}
-            กดจ่ายคืน ขอเข้าทริป หรือปักหมุดที่เที่ยวใหม่!
-          </p>
+          {needsIosHomeScreenInstall ? (
+            <div className="text-xs text-[#6E5A78] leading-relaxed space-y-2 text-left bg-[#FFF5FA] border border-[#FFD6E8] rounded-2xl p-3">
+              <p className="font-bold text-[#9D2B54] text-center">
+                ระบบ iOS ต้องเปิดจากแอปบนหน้าจอโฮม:
+              </p>
+              <p>
+                1. กดปุ่ม <span className="font-extrabold text-[#4A3B52]">แชร์ (⬆️)</span> ด้านล่าง Safari
+              </p>
+              <p>
+                2. เลือก{" "}
+                <span className="font-extrabold text-[#4A3B54]">
+                  เพิ่มลงหน้าจอโฮม (Add to Home Screen)
+                </span>
+              </p>
+              <p>3. เปิด PuffyTrip จากไอคอนแล้วกดอนุญาตแจ้งเตือนเข้าเครื่องได้เลย!</p>
+            </div>
+          ) : (
+            <p className="text-xs text-[#6E5A78] leading-relaxed">
+              รับ Push แจ้งเตือนระดับอุปกรณ์ทันทีเมื่อเพื่อน{" "}
+              <span className="font-bold text-[#9D2B54]">เพิ่มบิล / หารเงิน</span>{" "}
+              กดจ่ายคืน ขอเข้าทริป หรือปักหมุดที่เที่ยวใหม่!
+            </p>
+          )}
         </div>
 
         <div className="space-y-2 pt-1">
-          <button
-            type="button"
-            onClick={onAllow}
-            className="cartoon-btn w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#FF8FAB] to-[#FF5D8F] text-white border-2 border-[#D6336C] shadow-[0_4px_0_#D6336C] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer animate-wiggle-cute hover:brightness-105"
-          >
-            <Bell className="w-4 h-4 animate-bell-wiggle" />
-            <span>อนุญาตแจ้งเตือนเลย!</span>
-            <Sparkles className="w-4 h-4" />
-          </button>
+          {needsIosHomeScreenInstall ? (
+            <button
+              type="button"
+              onClick={onLater}
+              className="cartoon-btn w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#FF8FAB] to-[#FF5D8F] text-white border-2 border-[#D6336C] shadow-[0_4px_0_#D6336C] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer animate-wiggle-cute hover:brightness-105"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>รับทราบแล้ว!</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onAllow}
+                className="cartoon-btn w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#FF8FAB] to-[#FF5D8F] text-white border-2 border-[#D6336C] shadow-[0_4px_0_#D6336C] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer animate-wiggle-cute hover:brightness-105"
+              >
+                <Bell className="w-4 h-4 animate-bell-wiggle" />
+                <span>อนุญาตแจ้งเตือนอุปกรณ์เลย!</span>
+                <Sparkles className="w-4 h-4" />
+              </button>
 
-          <button
-            type="button"
-            onClick={onLater}
-            className="w-full py-1.5 rounded-full text-xs font-bold text-[#8C7A96] hover:text-[#4A3B52] cursor-pointer"
-          >
-            ไว้คราวหลัง
-          </button>
+              <button
+                type="button"
+                onClick={onLater}
+                className="w-full py-1.5 rounded-full text-xs font-bold text-[#8C7A96] hover:text-[#4A3B52] cursor-pointer"
+              >
+                ไว้คราวหลัง
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

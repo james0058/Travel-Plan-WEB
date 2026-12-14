@@ -7,6 +7,9 @@ services:
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-422910881064-6ureniior3lvaqujqal6pn9ka91pjkec.apps.googleusercontent.com}
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+    env_file:
+      - path: .env.local
+        required: false
     environment:
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-422910881064-6ureniior3lvaqujqal6pn9ka91pjkec.apps.googleusercontent.com}
     image: puffytrip-web:latest
