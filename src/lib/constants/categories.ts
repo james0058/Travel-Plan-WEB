@@ -106,7 +106,7 @@ export const PLACE_CATEGORIES: Record<PlaceCategory, CategoryMeta> = {
 
 export const CATEGORY_LIST: CategoryMeta[] = Object.values(PLACE_CATEGORIES);
 
-// Soft pastel fills assigned deterministically to active provinces/prefectures on the map
+// Soft pastel fills assigned distinctly to active provinces/districts/countries on the map
 export const MAP_PASTEL_PALETTE = [
   "#FFB5CC", // cotton candy pink
   "#A8DCFF", // sky pastel blue
@@ -114,10 +114,62 @@ export const MAP_PASTEL_PALETTE = [
   "#D8BFFF", // lavender purple
   "#B5F2CC", // mint cream
   "#FFD0B5", // peach cream
+  "#FF9EBB", // strawberry rose
+  "#9EE6E8", // aqua frost
+  "#FBE39C", // honey lemon
+  "#C7C9FF", // periwinkle mist
+  "#C6F6B6", // pistachio pastel
+  "#FFC6DA", // sakura blossom
+  "#B3E5FC", // baby cerulean
+  "#F5C6FF", // soft orchid
+  "#FFDCB8", // apricot milk
+  "#A9EAD2", // seafoam green
+  "#FFE0EB", // rose quartz
+  "#D0E7FF", // cloud azure
+];
+
+// Distinct muted smoke-slate/plum-teal fills for unvisited map cells so each region has a unique color
+export const UNVISITED_MAP_PALETTE = [
+  "#4A4E69",
+  "#575D7B",
+  "#3F455E",
+  "#5F5473",
+  "#475970",
+  "#544A68",
+  "#3D4E63",
+  "#635F7E",
+  "#4E5570",
+  "#5A4F6B",
+  "#425064",
+  "#57637C",
+  "#504964",
+  "#3B4458",
+  "#615B76",
+  "#48536B",
 ];
 
 export const UNVISITED_MAP_FILL = "#4A4E69";
 export const UNVISITED_MAP_STROKE = "#2D3047";
+
+function hashRegionCode(code: string, idx: number): number {
+  let h = idx * 131 + 17;
+  for (let i = 0; i < code.length; i++) {
+    h = (h * 33 + code.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+export function getDistinctRegionColor(
+  code: string,
+  idx: number,
+  isVisited: boolean
+): string {
+  const hash = hashRegionCode(code || String(idx), idx);
+  if (isVisited) {
+    return MAP_PASTEL_PALETTE[hash % MAP_PASTEL_PALETTE.length];
+  }
+  return UNVISITED_MAP_PALETTE[hash % UNVISITED_MAP_PALETTE.length];
+}
 
 export const CUTE_GIF_PRESETS = [
   {
