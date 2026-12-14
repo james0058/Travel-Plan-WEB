@@ -13,6 +13,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
+import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
 import type {
@@ -699,14 +700,12 @@ export default function TripRightPanel({
           </div>
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-              URL รูป GIF การ์ตูนหน้าปกทริป
+              รูปปกทริป / GIF
             </label>
-            <input
-              type="url"
+            <CoverImagePicker
               disabled={!isMember}
               value={editGif}
-              onChange={(e) => setEditGif(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] text-xs bg-white"
+              onChange={setEditGif}
             />
           </div>
           {isMember && (

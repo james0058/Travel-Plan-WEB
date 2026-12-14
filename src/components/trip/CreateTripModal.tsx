@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import confetti from "canvas-confetti";
 import { X } from "lucide-react";
+import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { CUTE_GIF_PRESETS } from "@/lib/constants/categories";
 
@@ -163,17 +164,14 @@ export default function CreateTripModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-                ลิงก์ GIF ตกแต่งหน้าปกทริป (ไม่บังคับ)
+                รูปปกทริป / GIF (ไม่บังคับ)
               </label>
-              <input
-                type="url"
+              <CoverImagePicker
                 value={coverGifUrl}
-                onChange={(e) => setCoverGifUrl(e.target.value)}
-                placeholder="https://media.giphy.com/..."
-                className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs"
+                onChange={setCoverGifUrl}
               />
             </div>
             <div>
