@@ -10,10 +10,20 @@ import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 function JoinTripContent() {
   const router = useRouter();
   const params = useParams<{ code: string }>();
-  const code = (params?.code || "").toUpperCase();
   const store = useTripAppStore();
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  const paramCode = (params?.code || "").toUpperCase();
+  const code = useMemo(() => {
+    if (store.ready && typeof window !== "undefined") {
+      const m = window.location.pathname.match(/\/join\/([^/?#]+)/i);
+      if (m?.[1]) {
+        return decodeURIComponent(m[1]).toUpperCase();
+      }
+    }
+    return paramCode;
+  }, [store.ready, paramCode]);
 
   useEffect(() => {
     if (store.ready && !store.currentUser) {
@@ -89,7 +99,10 @@ function JoinTripContent() {
 
   const isMember = isUserTripMember(trip, members, store.currentUser);
   const myRequest = store.db.requests.find(
-    (r) => r.tripId === trip.id && r.userId === store.currentUser!.id
+    (r) =>
+      r.tripId === trip.id &&
+      (r.userId === store.currentUser!.id ||
+        r.profile?.email?.toLowerCase() === store.currentUser!.email.toLowerCase())
   );
 
   const handleRequest = (e: React.FormEvent) => {
