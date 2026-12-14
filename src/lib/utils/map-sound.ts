@@ -421,3 +421,156 @@ export function playTickCheckSound(checked = true): void {
     }
   });
 }
+
+/**
+ * Plays a cute fluttering double-beat heart chime when liking/unliking a place.
+ */
+export function playHeartVoteSound(liked = true): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+      if (liked) {
+        // Soft warm heart thump
+        const beat = ctx.createOscillator();
+        const beatGain = ctx.createGain();
+        beat.type = "sine";
+        beat.frequency.setValueAtTime(210, t);
+        beat.frequency.exponentialRampToValueAtTime(115, t + 0.065);
+        beatGain.gain.setValueAtTime(0.001, t);
+        beatGain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        beatGain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        beat.connect(beatGain);
+        beatGain.connect(ctx.destination);
+        beat.start(t);
+        beat.stop(t + 0.08);
+
+        // Sweet ascending double heart chime
+        const chimes = [
+          { f1: 880, f2: 1046.5, offset: 0.018, dur: 0.11, peak: 0.07 },
+          { f1: 1174.66, f2: 1567.98, offset: 0.072, dur: 0.17, peak: 0.085 },
+        ];
+        chimes.forEach((c) => {
+          const start = t + c.offset;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(c.f1, start);
+          osc.frequency.exponentialRampToValueAtTime(c.f2, start + c.dur * 0.65);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(c.peak, start + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + c.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + c.dur + 0.01);
+        });
+      } else {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, t);
+        osc.frequency.exponentialRampToValueAtTime(320, t + 0.085);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.075, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.11);
+      }
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
+
+/**
+ * Plays a gentle wooden close/dismiss sound for Cancel ("ยกเลิก") buttons matching the cartoon button style.
+ */
+export function playCancelBackSound(): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+
+      const tap = ctx.createOscillator();
+      const tapGain = ctx.createGain();
+      tap.type = "triangle";
+      tap.frequency.setValueAtTime(280, t);
+      tap.frequency.exponentialRampToValueAtTime(130, t + 0.05);
+      tapGain.gain.setValueAtTime(0.11, t);
+      tapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      tap.connect(tapGain);
+      tapGain.connect(ctx.destination);
+      tap.start(t);
+      tap.stop(t + 0.065);
+
+      const close = ctx.createOscillator();
+      const closeGain = ctx.createGain();
+      close.type = "sine";
+      close.frequency.setValueAtTime(523.25, t + 0.02);
+      close.frequency.exponentialRampToValueAtTime(392, t + 0.12);
+      closeGain.gain.setValueAtTime(0.001, t + 0.02);
+      closeGain.gain.linearRampToValueAtTime(0.065, t + 0.04);
+      closeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      close.connect(closeGain);
+      closeGain.connect(ctx.destination);
+      close.start(t + 0.02);
+      close.stop(t + 0.15);
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}
+
+/**
+ * Plays a cheerful rising pop-chime for Add / Plus ("+" / "เพิ่ม...") buttons.
+ */
+export function playAddPlusSound(): void {
+  const nowMs = Date.now();
+  if (nowMs - lastUiSoundAt < 55) return;
+  lastUiSoundAt = nowMs;
+
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+
+      const pop = ctx.createOscillator();
+      const popGain = ctx.createGain();
+      pop.type = "triangle";
+      pop.frequency.setValueAtTime(380, t);
+      pop.frequency.exponentialRampToValueAtTime(640, t + 0.045);
+      popGain.gain.setValueAtTime(0.11, t);
+      popGain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      pop.connect(popGain);
+      popGain.connect(ctx.destination);
+      pop.start(t);
+      pop.stop(t + 0.06);
+
+      const notes = [880, 1318.51];
+      notes.forEach((freq, idx) => {
+        const start = t + 0.02 + idx * 0.045;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.07, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.14);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  });
+}

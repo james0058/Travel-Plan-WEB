@@ -70,8 +70,9 @@ export default function DeleteTripModal({
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
+              data-ui-sound="cancel"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-white text-xs font-bold text-[#6E5A78] cursor-pointer"
+              className="cartoon-btn px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-[#FFF9FC] hover:bg-[#F8EDFF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
             >
               ยกเลิก
             </button>

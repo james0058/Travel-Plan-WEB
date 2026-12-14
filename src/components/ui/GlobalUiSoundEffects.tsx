@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 import {
+  playAddPlusSound,
+  playCancelBackSound,
   playDropdownTapSound,
+  playHeartVoteSound,
   playTickCheckSound,
   playUiPressSound,
 } from "@/lib/utils/map-sound";
@@ -72,6 +75,22 @@ export default function GlobalUiSoundEffects() {
 
       if (soundTag === "none" || soundTag === "door") return;
 
+      if (soundTag === "heart-on") {
+        playHeartVoteSound(true);
+        return;
+      }
+      if (soundTag === "heart-off") {
+        playHeartVoteSound(false);
+        return;
+      }
+      if (soundTag === "cancel") {
+        playCancelBackSound();
+        return;
+      }
+      if (soundTag === "add") {
+        playAddPlusSound();
+        return;
+      }
       if (soundTag === "tick-on") {
         playTickCheckSound(true);
         return;
@@ -103,6 +122,13 @@ export default function GlobalUiSoundEffects() {
       if (role === "checkbox" || role === "switch") {
         const wasChecked = el.getAttribute("aria-checked") === "true";
         playTickCheckSound(!wasChecked);
+        return;
+      }
+
+      // Fallback text check for unannotated Cancel/Close buttons
+      const label = (el.textContent || "").trim().toLowerCase();
+      if (label === "ยกเลิก" || label === "cancel") {
+        playCancelBackSound();
         return;
       }
 

@@ -51,6 +51,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | **ปุ่ม/ลิงก์/แท็บ/ฟังก์ชันทั่วไป** | `playUiPressSound()` | เคาะไม้นุ่มๆ + กระดิ่งใสพาสเทล (โทนเดียวกับประตู) | ทำงานอัตโนมัติบน `<button>`, `<a>`, `[role="button"]`, `<summary>` |
 | **ปุ่ม Dropdown & ตัวเลือก** | `playDropdownTapSound("open" \| "pick")` | เสียงไม้เคาะแบบ **"แต๊กๆ"** 2 จังหวะ | อัตโนมัติสำหรับ `<select>` (`pointerdown` + `change`) และปุ่มที่มี `aria-expanded` / `aria-haspopup` หรือใส่ `data-ui-sound="dropdown"` / `data-ui-sound="dropdown-item"` |
 | **ช่องติ๊ก / เช็กลิสต์ / สวิตช์** | `playTickCheckSound(checked)` | เปิด/ติ๊ก ON: `"ติ๊ง-ปิ๊ง!"` ใสเด้ง / OFF: `"ปุ๊บ"` นุ่มๆ | อัตโนมัติสำหรับ `<input type="checkbox\|radio">` และปุ่มที่มี `role="checkbox\|switch"` หรือใส่ `data-ui-sound="tick-on"` / `data-ui-sound="tick-off"` |
+| **ปุ่มหัวใจ / ถูกใจ** | `playHeartVoteSound(liked)` | กดใจ: ตึ๊ก-ตัก + ปิ๊งใสไล่ขึ้นหวาน / เอาออก: `"ปุ๊บ"` นุ่มๆ | ใส่ `data-ui-sound={voted ? "heart-off" : "heart-on"}` |
+| **ปุ่มเพิ่ม / บวก (`+`)** | `playAddPlusSound()` | ป๊อปไม้ใส + ปิ๊งขาขึ้นสดใส | ใส่ `data-ui-sound="add"` บนปุ่ม `+`, `เพิ่มสถานที่`, `สร้างแพลน`, `เพิ่มบิลใหม่`, ซูม `+` |
+| **ปุ่มยกเลิก / Cancel** | `playCancelBackSound()` | เคาะไม้นุ่ม + โน้ตปิดลงต่ำน่ารัก (เข้ากับปุ่ม `.cartoon-btn` ขอบ `#E5D4FF` เงา `#D8B4FE`) | ใส่ `data-ui-sound="cancel"` หรือข้อความ `"ยกเลิก"` / `"cancel"` |
 | **ประตูออกจากระบบ** | `playDoorOpenSound()` | เสียงกลอนไม้ + บานพับประตูการ์ตูน + วิ้งใส | ใส่ `data-ui-sound="door"` บนปุ่มประตูเพื่อกันเสียงซ้ำ |
 | **วาปเข้า/ออกจากระบบ** | `playFloralPortalSound("enter" \| "exit")` | ลมพายุดอกไม้ + โน้ตอาร์เพจจิโอ | เรียกผ่าน `triggerFloralPortalNavigation()` |
 | **แผนที่ยกนูน/กดหมุด** | `playEarthShiftSound("hover" \| "thud")` | เสียงแผ่นดินไหวทุ้มลึก (ไม่มีปุ่มปิดเสียง) | เรียกตรงใน `PastelTripMap.tsx` |

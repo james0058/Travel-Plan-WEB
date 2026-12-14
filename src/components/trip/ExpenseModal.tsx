@@ -733,15 +733,17 @@ export function ExpenseModal({
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
+              data-ui-sound="cancel"
               onClick={onClose}
-              className="cartoon-btn px-4 py-2 rounded-full bg-white border-2 border-[#E8D5E5] text-xs font-bold cursor-pointer"
+              className="cartoon-btn px-4 py-2 rounded-full bg-[#FFF9FC] hover:bg-[#F8EDFF] border-2 border-[#E5D4FF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
+              data-ui-sound={isEditing ? undefined : "add"}
               disabled={qrUploading}
-              className="cartoon-btn px-5 py-2 rounded-full bg-[#FF8FAB] text-white border-2 border-[#E05780] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="cartoon-btn px-5 py-2 rounded-full bg-[#FF8FAB] text-white border-2 border-[#E05780] shadow-[0_3px_0_#E05780] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <Check className="w-4 h-4" />
               {isEditing ? "บันทึกการแก้ไขบิล" : "เพิ่มบิลลงทริป"}

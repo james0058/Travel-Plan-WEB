@@ -860,8 +860,9 @@ export default function AdminPage() {
                             </button>
                             <button
                               type="button"
+                              data-ui-sound="cancel"
                               onClick={() => setConfirmDeleteTripId(null)}
-                              className="px-2.5 py-1 rounded-full bg-[#F1E8F6] text-[#4A3B52] text-xs font-bold cursor-pointer"
+                              className="cartoon-btn px-2.5 py-1 rounded-full bg-[#FFF9FC] hover:bg-[#F8EDFF] border border-[#E5D4FF] text-[#6E5A78] text-xs font-bold cursor-pointer"
                             >
                               ยกเลิก
                             </button>

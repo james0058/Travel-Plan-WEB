@@ -203,6 +203,7 @@ export default function TopNavbar({
 
           <button
             type="button"
+            data-ui-sound="add"
             onClick={onOpenCreateTrip}
             className="cartoon-btn px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1 cursor-pointer"
           >

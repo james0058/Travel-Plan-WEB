@@ -340,6 +340,7 @@ export default function TripRightPanel({
           >
             <button
               type="button"
+              data-ui-sound={voted ? "heart-off" : "heart-on"}
               onClick={() => onToggleVote(place.id)}
               className={`cartoon-btn px-2 py-1 rounded-full border text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 voted
@@ -495,6 +496,7 @@ export default function TripRightPanel({
         {isMember && (
           <button
             type="button"
+            data-ui-sound="add"
             onClick={onOpenAddPlace}
             className="cartoon-btn px-3.5 py-1.5 rounded-full bg-[#FF8FAB] text-white text-xs sm:text-sm font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] flex items-center gap-1 cursor-pointer"
           >
@@ -662,6 +664,7 @@ export default function TripRightPanel({
                 {isMember && (
                   <button
                     type="button"
+                    data-ui-sound="add"
                     onClick={() => {
                       setEditingExpense(null);
                       setShowExpenseModal(true);
@@ -983,6 +986,7 @@ export default function TripRightPanel({
               </select>
               <button
                 type="submit"
+                data-ui-sound="add"
                 className="cartoon-btn px-3.5 py-1.5 rounded-xl bg-[#B185DB] text-white text-xs font-bold border-2 border-[#8A56C2] cursor-pointer"
               >
                 + เพิ่ม

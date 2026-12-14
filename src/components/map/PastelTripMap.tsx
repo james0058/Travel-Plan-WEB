@@ -1565,6 +1565,7 @@ export default memo(function PastelTripMap({
           <div className="pointer-events-auto flex flex-col gap-1.5">
             <button
               type="button"
+              data-ui-sound="add"
               onClick={() => handleZoomStep(ZOOM_STEP)}
               disabled={zoom >= ZOOM_MAX}
               aria-label="ซูมเข้า"

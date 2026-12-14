@@ -246,6 +246,7 @@ function HomePageContent() {
             <div className="flex flex-wrap justify-center gap-2 pt-1">
               <button
                 type="button"
+                data-ui-sound="add"
                 onClick={() => setShowCreateTrip(true)}
                 className="cartoon-btn px-4 py-2 rounded-full bg-[#FFD166] text-[#6B4400] text-xs font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1 cursor-pointer"
               >
