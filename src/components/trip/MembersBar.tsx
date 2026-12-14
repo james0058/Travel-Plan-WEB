@@ -200,6 +200,7 @@ export default function MembersBar({
                     </button>
                     <button
                       type="button"
+                      data-ui-sound="cancel"
                       onClick={() => onRespondRequest(req.id, "rejected")}
                       title="ปฏิเสธ"
                       className="cartoon-btn p-1.5 rounded-xl bg-[#FDA4AF] text-[#881337] border border-[#F43F5E] cursor-pointer"

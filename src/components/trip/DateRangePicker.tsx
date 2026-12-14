@@ -232,6 +232,7 @@ export default function DateRangePicker({
         {!disabled && (startDate || endDate) && (
           <button
             type="button"
+            data-ui-sound="cancel"
             onClick={() => {
               onChange("", "");
               setDraftStart(null);

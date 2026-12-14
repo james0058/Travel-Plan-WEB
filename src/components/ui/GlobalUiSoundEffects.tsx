@@ -125,9 +125,18 @@ export default function GlobalUiSoundEffects() {
         return;
       }
 
-      // Fallback text check for unannotated Cancel/Close buttons
+      // Fallback text / aria-label check for unannotated Cancel/Close buttons
       const label = (el.textContent || "").trim().toLowerCase();
-      if (label === "ยกเลิก" || label === "cancel") {
+      const aria = (el.getAttribute("aria-label") || "").trim().toLowerCase();
+      if (
+        label === "ยกเลิก" ||
+        label === "cancel" ||
+        label === "ปิด" ||
+        label === "close" ||
+        label === "ไว้คราวหลัง" ||
+        aria.includes("ปิด") ||
+        aria.includes("close")
+      ) {
         playCancelBackSound();
         return;
       }

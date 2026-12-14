@@ -53,7 +53,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 | **ช่องติ๊ก / เช็กลิสต์ / สวิตช์** | `playTickCheckSound(checked)` | เปิด/ติ๊ก ON: `"ติ๊ง-ปิ๊ง!"` ใสเด้ง / OFF: `"ปุ๊บ"` นุ่มๆ | อัตโนมัติสำหรับ `<input type="checkbox\|radio">` และปุ่มที่มี `role="checkbox\|switch"` หรือใส่ `data-ui-sound="tick-on"` / `data-ui-sound="tick-off"` |
 | **ปุ่มหัวใจ / ถูกใจ** | `playHeartVoteSound(liked)` | กดใจ: ตึ๊ก-ตัก + ปิ๊งใสไล่ขึ้นหวาน / เอาออก: `"ปุ๊บ"` นุ่มๆ | ใส่ `data-ui-sound={voted ? "heart-off" : "heart-on"}` |
 | **ปุ่มเพิ่ม / บวก (`+`)** | `playAddPlusSound()` | ป๊อปไม้ใส + ปิ๊งขาขึ้นสดใส | ใส่ `data-ui-sound="add"` บนปุ่ม `+`, `เพิ่มสถานที่`, `สร้างแพลน`, `เพิ่มบิลใหม่`, ซูม `+` |
-| **ปุ่มยกเลิก / Cancel** | `playCancelBackSound()` | เคาะไม้นุ่ม + โน้ตปิดลงต่ำน่ารัก (เข้ากับปุ่ม `.cartoon-btn` ขอบ `#E5D4FF` เงา `#D8B4FE`) | ใส่ `data-ui-sound="cancel"` หรือข้อความ `"ยกเลิก"` / `"cancel"` |
+| **ปุ่มยกเลิก / ปุ่มปิด (`X`)** | `playCancelBackSound()` | เคาะไม้นุ่ม + โน้ตปิดลงต่ำน่ารัก (ปุ่มยกเลิกใช้ `.cartoon-btn` ขอบ `#E5D4FF` เงา `#D8B4FE`, ปุ่ม `X` ปิดหน้าต่างใช้ `.cartoon-btn` กลมชมพูพาสเทลขอบ `#FFB5CC` เงา `#FF8FAB`) | ใส่ `data-ui-sound="cancel"` หรือข้อความ `"ยกเลิก"` / `"cancel"` / `"ปิด"` / `aria-label` มีคำว่า `"ปิด"` / `"close"` |
 | **ประตูออกจากระบบ** | `playDoorOpenSound()` | เสียงกลอนไม้ + บานพับประตูการ์ตูน + วิ้งใส | ใส่ `data-ui-sound="door"` บนปุ่มประตูเพื่อกันเสียงซ้ำ |
 | **วาปเข้า/ออกจากระบบ** | `playFloralPortalSound("enter" \| "exit")` | ลมพายุดอกไม้ + โน้ตอาร์เพจจิโอ | เรียกผ่าน `triggerFloralPortalNavigation()` |
 | **แผนที่ยกนูน/กดหมุด** | `playEarthShiftSound("hover" \| "thud")` | เสียงแผ่นดินไหวทุ้มลึก (ไม่มีปุ่มปิดเสียง) | เรียกตรงใน `PastelTripMap.tsx` |

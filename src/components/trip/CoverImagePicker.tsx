@@ -108,6 +108,7 @@ export default function CoverImagePicker({
             {value && !disabled && (
               <button
                 type="button"
+                data-ui-sound="cancel"
                 onClick={() => {
                   onChange("");
                   setSizeInfo("");

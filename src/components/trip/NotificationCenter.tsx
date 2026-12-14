@@ -265,8 +265,9 @@ export function NotificationToastStack({
             </button>
             <button
               type="button"
+              data-ui-sound="cancel"
               onClick={() => onDismiss(toast.id)}
-              className="p-1 rounded-full text-[#8C7A96] hover:bg-[#FFE3EC] hover:text-[#9D2B54] cursor-pointer"
+              className="cartoon-btn w-6 h-6 rounded-full bg-[#FFE3EC] text-[#9D2B54] hover:bg-[#FFD6E8] border border-[#FFB5CC] flex items-center justify-center cursor-pointer shrink-0"
               aria-label="ปิดการแจ้งเตือน"
             >
               <X className="w-3.5 h-3.5" />
@@ -292,9 +293,10 @@ export function NotificationPermissionModal({
       <div className="cartoon-card w-full max-w-sm bg-gradient-to-b from-[#FFF7FB] via-white to-[#F2FAFF] border-2 border-[#FF8FAB] shadow-[0_14px_32px_rgba(74,59,82,0.2)] p-5 sm:p-6 text-center space-y-4 animate-pop-in relative overflow-hidden">
         <button
           type="button"
+          data-ui-sound="cancel"
           onClick={onLater}
           aria-label="ปิดหน้าต่าง"
-          className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#FFE3EC] text-[#9D2B54] flex items-center justify-center cursor-pointer hover:brightness-95"
+          className="cartoon-btn absolute top-3 right-3 w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -366,8 +368,9 @@ export function NotificationPermissionModal({
 
               <button
                 type="button"
+                data-ui-sound="cancel"
                 onClick={onLater}
-                className="w-full py-1.5 rounded-full text-xs font-bold text-[#8C7A96] hover:text-[#4A3B52] cursor-pointer"
+                className="cartoon-btn w-full py-1.5 rounded-full text-xs font-bold text-[#6E5A78] bg-[#FFF9FC] hover:bg-[#F8EDFF] border border-[#E5D4FF] cursor-pointer"
               >
                 ไว้คราวหลัง
               </button>

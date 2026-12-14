@@ -38,8 +38,10 @@ export default function DeleteTripModal({
 
           <button
             type="button"
+            data-ui-sound="cancel"
+            aria-label="ปิดหน้าต่าง"
             onClick={onClose}
-            className="p-2 rounded-full bg-[#FFE3EC] text-[#9D2B54] cursor-pointer"
+            className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

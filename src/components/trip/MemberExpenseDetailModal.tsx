@@ -93,9 +93,10 @@ export function MemberExpenseDetailModal({
 
           <button
             type="button"
+            data-ui-sound="cancel"
             onClick={onClose}
             aria-label="ปิดหน้าต่าง"
-            className="w-8 h-8 rounded-full bg-[#F5E1CE] text-[#7A4B2C] hover:bg-[#ECD0B4] flex items-center justify-center cursor-pointer shrink-0"
+            className="cartoon-btn w-8 h-8 rounded-full bg-[#F5E1CE] text-[#7A4B2C] hover:bg-[#ECD0B4] border-2 border-[#CFA076] shadow-[0_2px_0_#A47148] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
