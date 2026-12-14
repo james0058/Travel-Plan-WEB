@@ -14,9 +14,15 @@ import EditTripDatesModal from "@/components/trip/EditTripDatesModal";
 import InviteModal from "@/components/trip/InviteModal";
 import ManageMembersModal from "@/components/trip/ManageMembersModal";
 import MembersBar from "@/components/trip/MembersBar";
+import { NotificationToastStack } from "@/components/trip/NotificationCenter";
 import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripRightPanel from "@/components/trip/TripRightPanel";
+import {
+  useTripNotifications,
+  type TripNotificationItem,
+  type TripToastItem,
+} from "@/lib/hooks/useTripNotifications";
 import {
   getUserTripRole,
   isUserTripMember,
@@ -59,6 +65,40 @@ function HomePageContent() {
   const [showDeleteTrip, setShowDeleteTrip] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
   const [quickPayExpenseId, setQuickPayExpenseId] = useState<string | null>(null);
+
+  const notifCenter = useTripNotifications({
+    ready: store.ready,
+    db: store.db,
+    currentUser: store.currentUser,
+    todayUtcMs: store.todayUtcMs,
+  });
+
+  const handleOpenNotification = (
+    item: Pick<TripNotificationItem | TripToastItem, "id" | "kind" | "tripId" | "expenseId" | "placeId">
+  ) => {
+    notifCenter.markAsRead(item.id);
+    if (item.tripId) {
+      setSelectedTripId(item.tripId);
+    }
+    if (item.expenseId) {
+      setQuickPayExpenseId(item.expenseId);
+    } else if (item.placeId) {
+      setSelectedPlaceId(item.placeId);
+    } else if (item.kind === "request_pending") {
+      setShowManageMembers(true);
+    }
+  };
+
+  const navbarNotificationProps = {
+    notifications: notifCenter.notifications,
+    unreadCount: notifCenter.unreadCount,
+    browserSupported: notifCenter.browserSupported,
+    browserPermission: notifCenter.browserPermission,
+    browserAlertsEnabled: notifCenter.browserAlertsEnabled,
+    onToggleBrowserAlerts: notifCenter.toggleBrowserAlerts,
+    onMarkAllRead: notifCenter.markAllRead,
+    onSelectNotification: handleOpenNotification,
+  };
 
   useEffect(() => {
     if (store.ready && !store.currentUser) {
@@ -187,6 +227,12 @@ function HomePageContent() {
             await store.signOut();
             router.replace("/login");
           }}
+          notificationProps={navbarNotificationProps}
+        />
+        <NotificationToastStack
+          toasts={notifCenter.toasts}
+          onDismiss={notifCenter.dismissToast}
+          onAction={handleOpenNotification}
         />
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="cartoon-card max-w-md w-full p-6 text-center space-y-4">
@@ -271,6 +317,13 @@ function HomePageContent() {
           await store.signOut();
           router.replace("/login");
         }}
+        notificationProps={navbarNotificationProps}
+      />
+
+      <NotificationToastStack
+        toasts={notifCenter.toasts}
+        onDismiss={notifCenter.dismissToast}
+        onAction={handleOpenNotification}
       />
 
       <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 pt-4 space-y-4">

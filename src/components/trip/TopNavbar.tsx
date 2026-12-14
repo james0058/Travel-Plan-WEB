@@ -4,11 +4,24 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Clock, History, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
+import { NotificationBell } from "@/components/trip/NotificationCenter";
+import type { TripNotificationItem } from "@/lib/hooks/useTripNotifications";
 import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
 } from "@/lib/utils/trip-dates";
 import type { Trip, UserProfile } from "@/types/trip";
+
+export interface TopNavbarNotificationsProps {
+  notifications: TripNotificationItem[];
+  unreadCount: number;
+  browserSupported: boolean;
+  browserPermission: NotificationPermission;
+  browserAlertsEnabled: boolean;
+  onToggleBrowserAlerts: () => void;
+  onMarkAllRead: () => void;
+  onSelectNotification: (item: TripNotificationItem) => void;
+}
 
 interface TopNavbarProps {
   currentUser: UserProfile;
@@ -19,6 +32,7 @@ interface TopNavbarProps {
   onSelectTrip: (id: string) => void;
   onOpenCreateTrip: () => void;
   onSignOut: () => void;
+  notificationProps?: TopNavbarNotificationsProps;
 }
 
 export default function TopNavbar({
@@ -30,6 +44,7 @@ export default function TopNavbar({
   onSelectTrip,
   onOpenCreateTrip,
   onSignOut,
+  notificationProps,
 }: TopNavbarProps) {
   const visibleTrips = trips.filter((t) => isTripActiveOrRecent(t, todayUtcMs));
   const selectedTrip =
@@ -193,8 +208,10 @@ export default function TopNavbar({
           </button>
         </div>
 
-        {/* Profile, Admin & Logout */}
+        {/* Profile, Notifications, Admin & Logout */}
         <div className="flex items-center gap-2">
+          {notificationProps && <NotificationBell {...notificationProps} />}
+
           {isAdmin && (
             <Link
               href="/admin"
