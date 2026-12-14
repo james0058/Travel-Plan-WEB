@@ -3,11 +3,12 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, History, Plus, Sparkles } from "lucide-react";
+import { Calendar, Camera, History, Plus, Sparkles } from "lucide-react";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
 import CreateTripModal from "@/components/trip/CreateTripModal";
+import EditTripCoverModal from "@/components/trip/EditTripCoverModal";
 import InviteModal from "@/components/trip/InviteModal";
 import MembersBar from "@/components/trip/MembersBar";
 import TopNavbar from "@/components/trip/TopNavbar";
@@ -36,6 +37,7 @@ function HomePageContent() {
   const [showCreateTrip, setShowCreateTrip] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddPlace, setShowAddPlace] = useState(false);
+  const [showEditCover, setShowEditCover] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
   useEffect(() => {
@@ -250,12 +252,37 @@ function HomePageContent() {
         <section className="cartoon-card p-4 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              {activeTrip.coverGifUrl ? (
+              {isMember ? (
+                <button
+                  type="button"
+                  onClick={() => setShowEditCover(true)}
+                  title="แก้ไขรูปปกทริป"
+                  className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
+                >
+                  {activeTrip.coverGifUrl ? (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden bg-[#FFF3B0]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={activeTrip.coverGifUrl}
+                        alt={activeTrip.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md bg-[#FFF3B0]/70 flex items-center justify-center">
+                      <TravelBearMascot className="w-14 h-14 sm:w-16 sm:h-16" />
+                    </div>
+                  )}
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#FF8FAB] text-white border-2 border-white shadow flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <Camera className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              ) : activeTrip.coverGifUrl ? (
                 <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden shrink-0 bg-[#FFF3B0]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activeTrip.coverGifUrl}
-                    alt="Trip Sticker GIF"
+                    alt={activeTrip.title}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -360,6 +387,18 @@ function HomePageContent() {
             const created = store.createTrip(input);
             setSelectedTripId(created.id);
           }}
+        />
+      )}
+
+      {showEditCover && (
+        <EditTripCoverModal
+          trip={activeTrip}
+          onClose={() => setShowEditCover(false)}
+          onSave={(nextUrl) =>
+            store.updateTrip(activeTrip.id, {
+              coverGifUrl: nextUrl || undefined,
+            })
+          }
         />
       )}
 

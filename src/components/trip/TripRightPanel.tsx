@@ -312,7 +312,16 @@ export default function TripRightPanel({
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                if (item.id === "info") {
+                  setEditTitle(trip.title);
+                  setEditDesc(trip.description);
+                  setEditStart(trip.startDate);
+                  setEditEnd(trip.endDate);
+                  setEditGif(trip.coverGifUrl || "");
+                }
+                setTab(item.id);
+              }}
               className={`cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer ${
                 tab === item.id
                   ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"

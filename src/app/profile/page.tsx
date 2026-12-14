@@ -253,9 +253,21 @@ export default function ProfilePage() {
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-extrabold text-base text-[#4A3B52]">
-                          {trip.title}
-                        </h3>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {trip.coverGifUrl ? (
+                            <div className="w-10 h-10 rounded-xl border-2 border-[#FFD6E8] overflow-hidden shrink-0 bg-[#FFF3B0]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={trip.coverGifUrl}
+                                alt={trip.title}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          ) : null}
+                          <h3 className="font-extrabold text-base text-[#4A3B52] truncate">
+                            {trip.title}
+                          </h3>
+                        </div>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${badgeStyle}`}
                         >
