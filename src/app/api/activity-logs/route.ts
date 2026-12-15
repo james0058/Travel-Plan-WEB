@@ -5,11 +5,16 @@ import {
   ADMIN_EMAILS,
   getVerifiedSessionFromRequest,
 } from "@/lib/auth/session";
+import { d1Query, isD1Configured } from "@/lib/cloudflare/d1-client";
+import {
+  MAX_LOGS_PER_USER,
+  getActivityLogCountsD1,
+  upsertActivityLogsAndTrimD1,
+} from "@/lib/cloudflare/d1-sync";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const STATE_FILE = path.join(DATA_DIR, "state.json");
 const LOGS_FILE = path.join(DATA_DIR, "activity-logs.json");
-const MAX_LOGS_PER_USER = 1000;
 
 interface StoredLog {
   id: string;
@@ -68,7 +73,11 @@ function readLogsFromDisk(): StoredLog[] {
       const st = JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) as {
         state?: Record<string, unknown>;
       };
-      if (st?.state && Array.isArray(st.state.activityLogs) && st.state.activityLogs.length > 0) {
+      if (
+        st?.state &&
+        Array.isArray(st.state.activityLogs) &&
+        st.state.activityLogs.length > 0
+      ) {
         const legacy = st.state.activityLogs
           .map(normalizeLog)
           .filter((x): x is StoredLog => x !== null);
@@ -114,11 +123,53 @@ export async function GET(request: Request) {
   if (!ADMIN_EMAILS.includes(session.email)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
   const url = new URL(request.url);
   const emailFilter = (url.searchParams.get("email") || "").trim().toLowerCase();
   const countsOnly = url.searchParams.get("countsOnly") === "1";
-  const rawLimit = Number(url.searchParams.get("limit") || (emailFilter ? 1000 : 300));
-  const limit = Math.max(1, Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300));
+  const rawLimit = Number(
+    url.searchParams.get("limit") || (emailFilter ? MAX_LOGS_PER_USER : 300)
+  );
+  const limit = Math.max(
+    1,
+    Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300)
+  );
+
+  if (isD1Configured()) {
+    const { userCounts, totalCount } = await getActivityLogCountsD1();
+    if (countsOnly) {
+      return NextResponse.json({
+        ok: true,
+        logs: [],
+        userCounts,
+        totalCount,
+        maxPerUser: MAX_LOGS_PER_USER,
+      });
+    }
+    const rowsRes = emailFilter
+      ? await d1Query<StoredLog>(
+          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+           FROM activity_logs
+           WHERE LOWER(actor_email) = ?
+           ORDER BY created_at DESC
+           LIMIT ?`,
+          [emailFilter, limit]
+        )
+      : await d1Query<StoredLog>(
+          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+           FROM activity_logs
+           ORDER BY created_at DESC
+           LIMIT ?`,
+          [limit]
+        );
+    return NextResponse.json({
+      ok: true,
+      logs: rowsRes.results || [],
+      userCounts,
+      totalCount,
+      maxPerUser: MAX_LOGS_PER_USER,
+    });
+  }
 
   const allLogs = readLogsFromDisk();
   const { userCounts, totalCount } = computeCounts(allLogs);
@@ -175,6 +226,12 @@ export async function POST(request: Request) {
     if (incoming.length === 0) {
       return NextResponse.json({ error: "No valid logs provided" }, { status: 400 });
     }
+
+    if (isD1Configured()) {
+      const inserted = await upsertActivityLogsAndTrimD1(incoming);
+      return NextResponse.json({ ok: true, inserted });
+    }
+
     const existing = readLogsFromDisk();
     const byId = new Map<string, StoredLog>();
     for (const l of [...incoming, ...existing]) {
@@ -196,6 +253,7 @@ export async function DELETE(request: Request) {
   if (!ADMIN_EMAILS.includes(session.email)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
   const url = new URL(request.url);
   const body = (await request.json().catch(() => null)) as {
     mode?: string;
@@ -210,14 +268,48 @@ export async function DELETE(request: Request) {
   const olderThanDays = Number(
     body?.olderThanDays ?? url.searchParams.get("olderThanDays") ?? 0
   );
-
-  const existing = readLogsFromDisk();
-  let remaining: StoredLog[] = existing;
   const cutoffIso =
     Number.isFinite(olderThanDays) && olderThanDays > 0
       ? new Date(Date.now() - olderThanDays * 86_400_000).toISOString()
       : "";
 
+  if (isD1Configured()) {
+    let delResult;
+    if (mode === "all") {
+      delResult = await d1Query("DELETE FROM activity_logs");
+    } else if (mode === "older_than" && cutoffIso) {
+      delResult = await d1Query(
+        "DELETE FROM activity_logs WHERE created_at < ?",
+        [cutoffIso]
+      );
+    } else if (mode === "user" && targetEmail) {
+      if (cutoffIso) {
+        delResult = await d1Query(
+          "DELETE FROM activity_logs WHERE LOWER(actor_email) = ? AND created_at < ?",
+          [targetEmail, cutoffIso]
+        );
+      } else {
+        delResult = await d1Query(
+          "DELETE FROM activity_logs WHERE LOWER(actor_email) = ?",
+          [targetEmail]
+        );
+      }
+    } else {
+      return NextResponse.json({ error: "Invalid clear mode" }, { status: 400 });
+    }
+    const { userCounts, totalCount } = await getActivityLogCountsD1();
+    return NextResponse.json({
+      ok: true,
+      deletedCount: Number(delResult.meta?.changes || 0),
+      remainingCount: totalCount,
+      userCounts,
+      totalCount,
+      maxPerUser: MAX_LOGS_PER_USER,
+    });
+  }
+
+  const existing = readLogsFromDisk();
+  let remaining: StoredLog[] = existing;
   if (mode === "all") {
     remaining = [];
   } else if (mode === "older_than" && cutoffIso) {

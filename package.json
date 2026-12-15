@@ -8,7 +8,11 @@
     "cf:build": "node scripts/cf-build.mjs",
     "deploy": "npx wrangler deploy",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:backup": "node scripts/db-sync.mjs backup",
+    "db:export-sql": "node scripts/db-sync.mjs export-sql",
+    "host:windows": "powershell -ExecutionPolicy Bypass -File scripts/host-windows.ps1",
+    "host:stop": "powershell -ExecutionPolicy Bypass -File scripts/stop-windows.ps1"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

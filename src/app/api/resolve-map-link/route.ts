@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
 import {
   findNearestThDistrict,
   JP_PREFECTURES,
@@ -371,6 +372,10 @@ async function expandMapUrlWithMeta(url: string): Promise<{
 }
 
 export async function POST(req: Request) {
+  const session = getVerifiedSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await req.json()) as {
       input?: string;

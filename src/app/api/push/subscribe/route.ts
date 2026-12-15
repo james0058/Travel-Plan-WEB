@@ -1,16 +1,20 @@
 import { NextResponse } from "next/server";
+import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
+import { d1Query, isD1Configured } from "@/lib/cloudflare/d1-client";
 import {
   removePushSubscription,
   upsertPushSubscription,
 } from "@/lib/push/docker-push-store";
 
 export async function POST(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
       endpoint?: string;
       keys?: { p256dh?: string; auth?: string };
-      userId?: string;
-      userEmail?: string;
       platform?: string;
     };
     const endpoint = String(body.endpoint || "").trim();
@@ -23,26 +27,58 @@ export async function POST(request: Request) {
       );
     }
 
+    if (isD1Configured()) {
+      await d1Query(
+        "INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth, user_id, user_email, platform, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+          endpoint,
+          p256dh,
+          auth,
+          session.uid,
+          session.email,
+          String(body.platform || "web"),
+          new Date().toISOString(),
+        ]
+      );
+      return NextResponse.json({ ok: true });
+    }
+
     upsertPushSubscription({
       endpoint,
       p256dh,
       auth,
-      userId: String(body.userId || ""),
-      userEmail: String(body.userEmail || "").toLowerCase(),
+      userId: session.uid,
+      userEmail: session.email,
       platform: String(body.platform || "web"),
       updatedAt: new Date().toISOString(),
     });
     return NextResponse.json({ ok: true });
   } catch {
-    return NextResponse.json({ error: "Invalid subscription payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid subscription payload" },
+      { status: 400 }
+    );
   }
 }
 
 export async function DELETE(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as { endpoint?: string };
     const endpoint = String(body.endpoint || "").trim();
-    if (endpoint) removePushSubscription(endpoint);
+    if (endpoint) {
+      if (isD1Configured()) {
+        await d1Query(
+          "DELETE FROM push_subscriptions WHERE endpoint = ? AND (user_id = ? OR LOWER(user_email) = ?)",
+          [endpoint, session.uid, session.email]
+        );
+      } else {
+        removePushSubscription(endpoint);
+      }
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: true });

@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
+import { d1First, d1Query, isD1Configured } from "@/lib/cloudflare/d1-client";
+import { isTripMemberD1 } from "@/lib/cloudflare/d1-sync";
 import {
   decryptDriveToken,
   ensureGoogleDriveFolder,
@@ -11,23 +14,27 @@ import {
 } from "@/lib/drive/docker-drive-store";
 
 export async function POST(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
-      userId?: string;
       tripId?: string;
       tripTitle?: string;
     };
-    const userId = String(body.userId || "").trim();
+    const userId = session.uid;
     const tripId = String(body.tripId || "").trim();
     const tripTitle = String(body.tripTitle || "Trip").trim();
 
-    if (!userId || !tripId) {
-      return NextResponse.json(
-        { error: "Missing userId or tripId" },
-        { status: 400 }
-      );
+    if (!tripId) {
+      return NextResponse.json({ error: "Missing tripId" }, { status: 400 });
     }
-    if (!isUserMemberOfTripDocker(tripId, userId)) {
+
+    const isMember = isD1Configured()
+      ? await isTripMemberD1(tripId, userId)
+      : isUserMemberOfTripDocker(tripId, userId);
+    if (!isMember) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -41,13 +48,51 @@ export async function POST(request: Request) {
       );
     }
 
+    if (isD1Configured()) {
+      const rec = await d1First<{
+        encrypted_refresh_token: string;
+        root_folder_id: string;
+        status: string;
+      }>(
+        "SELECT encrypted_refresh_token, root_folder_id, status FROM user_drive_tokens WHERE user_id = ?",
+        [userId]
+      );
+      if (!rec || rec.status !== "connected") {
+        return NextResponse.json({ error: "DRIVE_NOT_CONNECTED" }, { status: 401 });
+      }
+      const refreshToken = await decryptDriveToken(
+        rec.encrypted_refresh_token,
+        encKey
+      );
+      const { accessToken, expiresIn } = await refreshGoogleAccessToken({
+        refreshToken,
+        clientId,
+        clientSecret,
+      });
+
+      let rootFolderId = rec.root_folder_id;
+      if (!rootFolderId) {
+        rootFolderId = await ensureGoogleDriveFolder({
+          accessToken,
+          name: "PuffyTrip",
+        });
+        await d1Query(
+          "UPDATE user_drive_tokens SET root_folder_id = ?, updated_at = ? WHERE user_id = ?",
+          [rootFolderId, new Date().toISOString(), userId]
+        );
+      }
+      const folderId = await ensureGoogleDriveFolder({
+        accessToken,
+        name: tripTitle.slice(0, 80) || "PuffyTrip Album",
+        parentId: rootFolderId,
+      });
+      return NextResponse.json({ accessToken, folderId, expiresIn });
+    }
+
     const store = readLocalPhotoStore();
     const rec = store.driveTokens[userId];
     if (!rec || rec.status !== "connected") {
-      return NextResponse.json(
-        { error: "DRIVE_NOT_CONNECTED" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "DRIVE_NOT_CONNECTED" }, { status: 401 });
     }
 
     const refreshToken = await decryptDriveToken(

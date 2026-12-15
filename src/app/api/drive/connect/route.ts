@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
+import { d1First, d1Query, isD1Configured } from "@/lib/cloudflare/d1-client";
 import {
   encryptDriveToken,
   ensureGoogleDriveFolder,
@@ -10,19 +12,21 @@ import {
 } from "@/lib/drive/docker-drive-store";
 
 export async function POST(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
       code?: string;
-      userId?: string;
-      userEmail?: string;
     };
     const code = String(body.code || "").trim();
-    const userId = String(body.userId || "").trim();
-    const userEmail = String(body.userEmail || "").trim().toLowerCase();
+    const userId = session.uid;
+    const userEmail = session.email;
 
-    if (!code || !userId) {
+    if (!code) {
       return NextResponse.json(
-        { error: "Missing OAuth code or userId" },
+        { error: "Missing OAuth code" },
         { status: 400 }
       );
     }
@@ -47,6 +51,49 @@ export async function POST(request: Request) {
       clientId,
       clientSecret,
     });
+
+    if (isD1Configured()) {
+      const existing = await d1First<{
+        encrypted_refresh_token: string;
+        google_email: string;
+      }>(
+        "SELECT encrypted_refresh_token, google_email FROM user_drive_tokens WHERE user_id = ?",
+        [userId]
+      );
+      if (!tokens.refreshToken && !existing?.encrypted_refresh_token) {
+        return NextResponse.json(
+          {
+            error:
+              "Google ไม่ได้ส่ง Refresh Token กลับมา กรุณากดอนุญาตใหม่อีกครั้ง (prompt=consent)",
+          },
+          { status: 400 }
+        );
+      }
+      const encryptedRefreshToken = tokens.refreshToken
+        ? await encryptDriveToken(tokens.refreshToken, encKey)
+        : existing!.encrypted_refresh_token;
+      const rootFolderId = await ensureGoogleDriveFolder({
+        accessToken: tokens.accessToken,
+        name: "PuffyTrip",
+      });
+      const finalEmail = userEmail || existing?.google_email || "";
+      await d1Query(
+        "INSERT OR REPLACE INTO user_drive_tokens (user_id, google_email, encrypted_refresh_token, root_folder_id, status, updated_at) VALUES (?, ?, ?, ?, 'connected', ?)",
+        [
+          userId,
+          finalEmail,
+          encryptedRefreshToken,
+          rootFolderId,
+          new Date().toISOString(),
+        ]
+      );
+      return NextResponse.json({
+        ok: true,
+        connected: true,
+        googleEmail: finalEmail,
+        rootFolderId,
+      });
+    }
 
     const store = readLocalPhotoStore();
     const existing = store.driveTokens[userId];
@@ -98,10 +145,14 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const userId = String(searchParams.get("userId") || "").trim();
-  if (!userId) {
-    return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const userId = session.uid;
+  if (isD1Configured()) {
+    await d1Query("DELETE FROM user_drive_tokens WHERE user_id = ?", [userId]);
+    return NextResponse.json({ ok: true, connected: false });
   }
   const store = readLocalPhotoStore();
   if (store.driveTokens[userId]) {

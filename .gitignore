@@ -36,6 +36,7 @@ yarn-error.log*
 
 # local data & cloudflare temp
 /.data
+/.bin
 /.cf-tmp
 /.wrangler
 
