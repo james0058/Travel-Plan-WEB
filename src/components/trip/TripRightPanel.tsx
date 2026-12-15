@@ -535,7 +535,7 @@ export default function TripRightPanel({
             { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, gifIcon: "/icons/tab-photos.gif" },
             {
               id: "budget" as SubTab,
-              gifIcon: "/icons/tab-budget.gif",
+              gifIcon: "/icons/tab-budget.gif?v=2",
               label:
                 myUnpaidCount > 0
                   ? `งบ & หารบิล (ค้าง ${myUnpaidCount})`
