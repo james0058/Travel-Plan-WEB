@@ -14,6 +14,7 @@ import type {
   TripMember,
   TripMemberRole,
   TripRequest,
+  UserAccessTrace,
   UserProfile,
 } from "@/types/trip";
 
@@ -425,6 +426,57 @@ export function useTripAppStore() {
       window.clearInterval(interval);
     };
   }, [acceptPendingEmailInvites, clearClientSession, pushSharedState]);
+
+  useEffect(() => {
+    if (!currentUser || typeof window === "undefined") return;
+    const recordPageVisit = () => {
+      const pageUrl = `${window.location.pathname}${window.location.search}`.slice(0, 300) || "/";
+      const dedupeKey = `${currentUser.email.toLowerCase()}:${pageUrl}`;
+      const now = Date.now();
+      try {
+        const raw = window.sessionStorage.getItem("puffytrip_last_pv");
+        if (raw) {
+          const prev = JSON.parse(raw) as { key?: string; at?: number };
+          if (prev.key === dedupeKey && now - Number(prev.at || 0) < 60_000) {
+            return;
+          }
+        }
+        window.sessionStorage.setItem(
+          "puffytrip_last_pv",
+          JSON.stringify({ key: dedupeKey, at: now })
+        );
+      } catch {
+        // Ignore sessionStorage error
+      }
+      void fetch("/api/activity-logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          log: {
+            id:
+              typeof crypto !== "undefined" && crypto.randomUUID
+                ? crypto.randomUUID()
+                : `pv_${now}`,
+            action: "page_view",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            url: pageUrl,
+            method: "GET",
+            statusCode: 200,
+            detail: `เปิดหน้า ${pageUrl}`,
+            createdAt: new Date(now).toISOString(),
+          },
+        }),
+      }).catch(() => {});
+    };
+
+    recordPageVisit();
+    window.addEventListener("popstate", recordPageVisit);
+    return () => {
+      window.removeEventListener("popstate", recordPageVisit);
+    };
+  }, [currentUser]);
 
   const updateDb = useCallback(
     (updater: (prev: SharedTripDatabase) => SharedTripDatabase) => {
@@ -1199,6 +1251,7 @@ export function useTripAppStore() {
         userCounts: Record<string, number>;
         totalCount: number;
         maxPerUser: number;
+        accessTraces?: UserAccessTrace[];
       };
     },
     []
@@ -1206,7 +1259,7 @@ export function useTripAppStore() {
 
   const clearActivityLogs = useCallback(
     async (opts: {
-      mode: "user" | "older_than" | "all";
+      mode: "user" | "older_than" | "all" | "anon";
       email?: string;
       olderThanDays?: number;
     }) => {

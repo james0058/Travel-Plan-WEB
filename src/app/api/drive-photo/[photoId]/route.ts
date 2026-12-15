@@ -10,6 +10,7 @@ import {
   isUserMemberOfTripDocker,
   readLocalPhotoStore,
 } from "@/lib/drive/docker-drive-store";
+import { logBlockedRequest } from "@/lib/security/access-logger";
 
 export async function GET(
   request: Request,
@@ -60,6 +61,7 @@ export async function GET(
       }
     }
     if (!authorized) {
+      await logBlockedRequest(request, 403, `Forbidden drive-photo (${photoId})`);
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -99,6 +101,7 @@ export async function GET(
       }
     }
     if (!authorized) {
+      await logBlockedRequest(request, 403, `Forbidden drive-photo (${photoId})`);
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   Ban,
   CheckCircle2,
   Compass,
   Database,
   ExternalLink,
+  Globe,
   HardDrive,
   History,
+  Link2,
   MapPin,
   RefreshCw,
   Search,
@@ -41,7 +44,7 @@ import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
 } from "@/lib/utils/trip-dates";
-import type { ActivityLog, RegisteredUser } from "@/types/trip";
+import type { ActivityLog, RegisteredUser, UserAccessTrace } from "@/types/trip";
 
 interface DatabaseStorageStats {
   usedBytes: number;
@@ -100,11 +103,12 @@ export default function AdminPage() {
   const [logFilterGroup, setLogFilterGroup] = useState<ActivityFilterGroup>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
   const [serverLogs, setServerLogs] = useState<ActivityLog[]>([]);
+  const [accessTraces, setAccessTraces] = useState<UserAccessTrace[]>([]);
   const [userLogCounts, setUserLogCounts] = useState<Record<string, number>>({});
   const [totalLogCount, setTotalLogCount] = useState<number | null>(null);
   const [maxLogsPerUser, setMaxLogsPerUser] = useState<number>(MAX_ACTIVITY_LOGS_PER_USER);
   const [confirmClearSystemMode, setConfirmClearSystemMode] = useState<
-    "7d" | "30d" | "all" | null
+    "7d" | "30d" | "all" | "anon" | null
   >(null);
   const [clearingSystemLogs, setClearingSystemLogs] = useState(false);
   const [clearSystemNotice, setClearSystemNotice] = useState<string | null>(null);
@@ -141,6 +145,7 @@ export default function AdminPage() {
     try {
       const res = await fetchActivityLogs({ limit: 300 });
       setServerLogs(res.logs || []);
+      setAccessTraces(res.accessTraces || []);
       setUserLogCounts(res.userCounts || {});
       setTotalLogCount(typeof res.totalCount === "number" ? res.totalCount : 0);
       if (res.maxPerUser) setMaxLogsPerUser(res.maxPerUser);
@@ -206,6 +211,8 @@ export default function AdminPage() {
       const payload =
         confirmClearSystemMode === "all"
           ? ({ mode: "all" } as const)
+          : confirmClearSystemMode === "anon"
+          ? ({ mode: "anon" } as const)
           : ({
               mode: "older_than",
               olderThanDays: confirmClearSystemMode === "7d" ? 7 : 30,
@@ -246,22 +253,39 @@ export default function AdminPage() {
     );
   }, [store.db.users, store.db.members]);
 
+  const traceByActorKey = useMemo(() => {
+    const map = new Map<string, UserAccessTrace>();
+    for (const t of accessTraces) {
+      if (t.actorKey) map.set(t.actorKey.toLowerCase(), t);
+      if (t.actorEmail) map.set(t.actorEmail.toLowerCase(), t);
+    }
+    return map;
+  }, [accessTraces]);
+
+  const anonTraces = useMemo(
+    () => accessTraces.filter((t) => t.actorKey.startsWith("anon:")),
+    [accessTraces]
+  );
+
   const filteredAccounts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return accounts.filter((u) => {
       if (accountFilter === "active" && u.status !== "active") return false;
       if (accountFilter === "suspended" && u.status !== "suspended") return false;
       if (accountFilter === "admin" && u.role !== "admin") return false;
+      const tr = traceByActorKey.get(u.email.toLowerCase());
       if (
         q &&
         !u.displayName.toLowerCase().includes(q) &&
-        !u.email.toLowerCase().includes(q)
+        !u.email.toLowerCase().includes(q) &&
+        !(tr?.lastIp || u.lastIp || "").toLowerCase().includes(q) &&
+        !(tr?.lastUrl || u.lastUrl || "").toLowerCase().includes(q)
       ) {
         return false;
       }
       return true;
     });
-  }, [accounts, accountFilter, searchQuery]);
+  }, [accounts, accountFilter, searchQuery, traceByActorKey]);
 
   const stats = useMemo(() => {
     const activeAccounts = accounts.filter((u) => u.status === "active").length;
@@ -694,7 +718,7 @@ export default function AdminPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ค้นหาชื่อหรืออีเมล..."
+                  placeholder="ค้นหาชื่อ, อีเมล, IP หรือ URL..."
                   className="w-full pl-9 pr-3 py-2 rounded-full bg-[#FFF9F0] border-2 border-[#FFD6E8] text-xs sm:text-sm focus:outline-none focus:border-[#FF8FAB]"
                 />
               </div>
@@ -865,6 +889,39 @@ export default function AdminPage() {
                         </div>
                       </div>
 
+                      {(() => {
+                        const trace = traceByActorKey.get(accEmailLower);
+                        const ipText = trace?.lastIp || acc.lastIp;
+                        const urlText = trace?.lastUrl || acc.lastUrl;
+                        if (!ipText && !urlText) return null;
+                        return (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] bg-[#F8FBFF] border border-[#DCEEFF] rounded-xl px-2.5 py-1.5">
+                            {ipText && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D6EEFF] text-[#075985] font-mono font-extrabold">
+                                <Globe className="w-2.5 h-2.5" />
+                                {ipText}
+                              </span>
+                            )}
+                            {urlText && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#CBE7FF] text-[#1E3A8A] font-mono font-bold max-w-[230px] truncate"
+                                title={urlText}
+                              >
+                                <Link2 className="w-2.5 h-2.5 shrink-0" />
+                                {trace?.lastMethod ? `${trace.lastMethod} ` : ""}
+                                {urlText}
+                              </span>
+                            )}
+                            {trace && trace.alertCount > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#991B1B] font-extrabold ml-auto">
+                                <AlertTriangle className="w-2.5 h-2.5" />
+                                เตือน {trace.alertCount}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7D6B88]">
                         <span>เริ่ม: {formatAdminTimestamp(acc.firstSeenAt)}</span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5EEFF] text-[#5B328A] border border-[#DDD6FE] font-extrabold">
@@ -1015,6 +1072,15 @@ export default function AdminPage() {
 
               {!confirmClearSystemMode && (totalLogCount ?? serverLogs.length) > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {anonTraces.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearSystemMode("anon")}
+                      className="px-2.5 py-1 rounded-full bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-[11px] font-bold cursor-pointer"
+                    >
+                      ล้างรอยผู้บุกรุก
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setConfirmClearSystemMode("30d")}
@@ -1046,6 +1112,8 @@ export default function AdminPage() {
                 <span className="font-bold text-[#9D2B54]">
                   {confirmClearSystemMode === "all"
                     ? "⚠️ ยืนยันล้างบันทึกกิจกรรมทั้งหมดในระบบ (ทุกบัญชี) ใช่ไหม?"
+                    : confirmClearSystemMode === "anon"
+                    ? "ยืนยันล้างประวัติ IP ที่ยังไม่ล็อกอิน/เตือนบุกรุกทั้งหมด ใช่ไหม?"
                     : confirmClearSystemMode === "7d"
                     ? "ยืนยันล้างบันทึกกิจกรรมที่เก่ากว่า 7 วันทั้งระบบ ใช่ไหม?"
                     : "ยืนยันล้างบันทึกกิจกรรมที่เก่ากว่า 30 วันทั้งระบบ ใช่ไหม?"}
@@ -1086,6 +1154,36 @@ export default function AdminPage() {
               </div>
             )}
 
+            {anonTraces.length > 0 && (
+              <div className="p-3 rounded-2xl bg-[#FFF5F5] border-2 border-[#FCA5A5] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-[#991B1B] inline-flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4" />
+                    ตรวจพบการยิงเข้าถึงโดยยังไม่ล็อกอิน / ถูกบล็อก ({anonTraces.length} IP)
+                  </p>
+                  <span className="text-[11px] text-[#B91C1C]">
+                    กดที่ IP เพื่อดูประวัติ URL ทั้งหมด
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {anonTraces.slice(0, 12).map((t) => (
+                    <button
+                      key={t.actorKey}
+                      type="button"
+                      onClick={() => setSelectedAccountEmail(t.actorKey.toLowerCase())}
+                      className="px-2.5 py-1 rounded-full bg-white border border-[#FCA5A5] text-[11px] font-mono font-bold text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer inline-flex items-center gap-1.5"
+                      title={`${t.lastMethod} ${t.lastUrl} (${t.lastUserAgent})`}
+                    >
+                      <span>🚨 {t.lastIp}</span>
+                      <span className="text-[#7F1D1D] font-sans font-semibold">
+                        ({t.hitCount} hits • {t.lastUrl})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="relative flex-1 min-w-[200px] max-w-md">
                 <Search className="w-4 h-4 text-[#9A85A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1093,7 +1191,7 @@ export default function AdminPage() {
                   type="text"
                   value={logSearchQuery}
                   onChange={(e) => setLogSearchQuery(e.target.value)}
-                  placeholder="ค้นหาชื่อ, อีเมล หรือรายละเอียดกิจกรรม..."
+                  placeholder="ค้นหาชื่อ, อีเมล, IP, URL หรือรายละเอียดกิจกรรม..."
                   className="w-full pl-9 pr-3 py-1.5 rounded-full bg-[#FFF9F0] border-2 border-[#EDE2FF] text-xs sm:text-sm focus:outline-none focus:border-[#B185DB]"
                 />
               </div>
@@ -1128,7 +1226,10 @@ export default function AdminPage() {
                   q &&
                   !log.actorName.toLowerCase().includes(q) &&
                   !log.actorEmail.toLowerCase().includes(q) &&
-                  !log.detail.toLowerCase().includes(q)
+                  !log.detail.toLowerCase().includes(q) &&
+                  !(log.ip || "").toLowerCase().includes(q) &&
+                  !(log.url || "").toLowerCase().includes(q) &&
+                  !(log.userAgent || "").toLowerCase().includes(q)
                 ) {
                   return false;
                 }
@@ -1147,33 +1248,81 @@ export default function AdminPage() {
                 <div className="space-y-2">
                   {filteredLogs.slice(0, 150).map((log) => {
                     const badge = getLogBadge(log.action);
+                    const isBlocked =
+                      (typeof log.statusCode === "number" && log.statusCode >= 400) ||
+                      log.action === "security_alert";
                     return (
                       <div
                         key={log.id}
-                        className="p-3 rounded-2xl bg-[#FFFDF9] border border-[#EFE3F7] flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className={`p-3 rounded-2xl border flex flex-col gap-1.5 text-xs ${
+                          isBlocked
+                            ? "bg-[#FFF5F5] border-[#FCA5A5]"
+                            : "bg-[#FFFDF9] border-[#EFE3F7]"
+                        }`}
                       >
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] inline-flex items-center gap-1 ${badge.bg} ${badge.text}`}
-                          >
-                            <span>{badge.emoji}</span>
-                            <span>{badge.label}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] inline-flex items-center gap-1 ${badge.bg} ${badge.text}`}
+                            >
+                              <span>{badge.emoji}</span>
+                              <span>{badge.label}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedAccountEmail(log.actorEmail.toLowerCase())
+                              }
+                              className="font-extrabold text-[#5B328A] hover:underline cursor-pointer"
+                              title={`ดูกิจกรรมทั้งหมดของ ${log.actorEmail}`}
+                            >
+                              {log.actorName || log.actorEmail}
+                            </button>
+                            <span className="text-[#7D6B88] break-words">
+                              {log.detail}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-[#9A85A8]">
+                            {formatAdminTimestamp(log.createdAt)}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedAccountEmail(log.actorEmail.toLowerCase())
-                            }
-                            className="font-extrabold text-[#5B328A] hover:underline cursor-pointer"
-                            title={`ดูกิจกรรมทั้งหมดของ ${log.actorEmail}`}
-                          >
-                            {log.actorName || log.actorEmail}
-                          </button>
-                          <span className="text-[#7D6B88]">{log.detail}</span>
                         </div>
-                        <span className="text-[11px] text-[#9A85A8]">
-                          {formatAdminTimestamp(log.createdAt)}
-                        </span>
+                        {(log.ip || log.url || log.userAgent) && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            {log.ip && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#EFF7FF] border border-[#CBE7FF] text-[#075985] font-mono font-bold">
+                                IP: {log.ip}
+                              </span>
+                            )}
+                            {log.url && (
+                              <span
+                                className="px-2 py-0.5 rounded-full bg-white border border-[#E7DCF0] text-[#5B328A] font-mono font-bold max-w-[340px] truncate"
+                                title={log.url}
+                              >
+                                {log.method ? `${log.method} ` : ""}
+                                {log.url}
+                              </span>
+                            )}
+                            {typeof log.statusCode === "number" && log.statusCode > 0 && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-mono font-extrabold ${
+                                  isBlocked
+                                    ? "bg-[#FEE2E2] text-[#991B1B]"
+                                    : "bg-[#E8FFF2] text-[#166534]"
+                                }`}
+                              >
+                                HTTP {log.statusCode}
+                              </span>
+                            )}
+                            {log.userAgent && (
+                              <span
+                                className="text-[#8E7C99] truncate max-w-[260px]"
+                                title={log.userAgent}
+                              >
+                                {log.userAgent}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1185,24 +1334,31 @@ export default function AdminPage() {
       </main>
 
       {selectedAccountEmail && (() => {
+        const selectedTrace = traceByActorKey.get(selectedAccountEmail) || null;
         const matchedAccount =
           accounts.find((a) => a.email.toLowerCase() === selectedAccountEmail) ||
           ({
             id: selectedAccountEmail,
             email: selectedAccountEmail,
-            displayName: selectedAccountEmail,
+            displayName: selectedTrace?.actorName || selectedAccountEmail,
             avatarUrl: "",
             role: "user",
             status: "active",
-            firstSeenAt: "",
-            lastLoginAt: "",
+            firstSeenAt: selectedTrace?.updatedAt || "",
+            lastLoginAt: selectedTrace?.updatedAt || "",
             loginCount: 0,
+            lastIp: selectedTrace?.lastIp,
+            lastUrl: selectedTrace?.lastUrl,
+            lastMethod: selectedTrace?.lastMethod,
+            lastSeenAt: selectedTrace?.updatedAt,
+            lastUserAgent: selectedTrace?.lastUserAgent,
           } satisfies RegisteredUser);
 
         return (
           <UserActivityModal
             key={matchedAccount.email.toLowerCase()}
             account={matchedAccount}
+            accessTrace={selectedTrace}
             db={store.db}
             isSelf={
               matchedAccount.email.toLowerCase() ===

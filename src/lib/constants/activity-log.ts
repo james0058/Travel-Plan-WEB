@@ -5,6 +5,8 @@ export const MAX_ACTIVITY_LOGS_PER_USER = 1000;
 export type ActivityFilterGroup =
   | "all"
   | "auth"
+  | "access"
+  | "security"
   | "trip"
   | "place"
   | "expense"
@@ -27,6 +29,27 @@ export const LOG_BADGE: Record<ActivityLogAction, ActivityBadgeMeta> = {
     group: "auth",
     bg: "bg-[#D6EEFF]",
     text: "text-[#075985]",
+  },
+  page_view: {
+    label: "เปิดหน้าเว็บ",
+    emoji: "🌐",
+    group: "access",
+    bg: "bg-[#E0F2FE]",
+    text: "text-[#0369A1]",
+  },
+  api_access: {
+    label: "เรียก API",
+    emoji: "🔌",
+    group: "access",
+    bg: "bg-[#F3E8FF]",
+    text: "text-[#6B21A8]",
+  },
+  security_alert: {
+    label: "เตือนบุกรุก",
+    emoji: "🚨",
+    group: "security",
+    bg: "bg-[#FEE2E2]",
+    text: "text-[#991B1B]",
   },
   create_trip: {
     label: "สร้างทริป",
@@ -181,6 +204,8 @@ export const ACTIVITY_FILTER_OPTIONS: Array<{
 }> = [
   { key: "all", label: "ทั้งหมด" },
   { key: "auth", label: "เข้าสู่ระบบ" },
+  { key: "access", label: "URL & IP" },
+  { key: "security", label: "บุกรุก/401-403" },
   { key: "trip", label: "ทริป" },
   { key: "place", label: "สถานที่" },
   { key: "expense", label: "บิล/งบ" },

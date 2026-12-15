@@ -5,6 +5,10 @@ import {
   getVerifiedSessionFromRequest,
   signSessionToken,
 } from "@/lib/auth/session";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 import type { UserProfile } from "@/types/trip";
 
 export async function GET(request: Request) {
@@ -34,6 +38,7 @@ export async function POST(request: Request) {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!gRes.ok) {
+      await logBlockedRequest(request, 401, "Invalid Google OAuth token");
       return NextResponse.json(
         { error: "ไม่สามารถตรวจสอบตัวตนกับ Google ได้" },
         { status: 401 }
@@ -64,11 +69,22 @@ export async function POST(request: Request) {
         `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(email)}`,
     };
 
-    const token = signSessionToken({
+    const sessionPayload = {
       uid: userProfile.id,
       email: userProfile.email,
       name: userProfile.displayName,
       exp: Date.now() + SESSION_MAX_AGE_SEC * 1000,
+    };
+    const token = signSessionToken(sessionPayload);
+
+    await recordRequestTrace({
+      request,
+      session: sessionPayload,
+      action: "login",
+      statusCode: 200,
+      urlOverride: "/login",
+      detail: `เข้าสู่ระบบด้วย Google (${userProfile.email})`,
+      writeActivityRow: false,
     });
 
     const isHttps = new URL(request.url).protocol === "https:";

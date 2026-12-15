@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 import {
   ADMIN_EMAILS,
   getVerifiedSessionFromRequest,
@@ -8,105 +6,25 @@ import {
 import { d1Query, isD1Configured } from "@/lib/cloudflare/d1-client";
 import {
   MAX_LOGS_PER_USER,
+  ensureAccessLogSchemaD1,
   getActivityLogCountsD1,
   upsertActivityLogsAndTrimD1,
 } from "@/lib/cloudflare/d1-sync";
+import {
+  clearAccessTracesByMode,
+  getClientIpFromRequest,
+  listAllAccessTraces,
+  logBlockedRequest,
+  normalizeStoredLog,
+  readLogsFromDisk,
+  recordRequestTrace,
+  summarizeUserAgent,
+  trimPerUserCap,
+  writeLogsToDisk,
+  type StoredActivityLog,
+} from "@/lib/security/access-logger";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
-const STATE_FILE = path.join(DATA_DIR, "state.json");
-const LOGS_FILE = path.join(DATA_DIR, "activity-logs.json");
-
-interface StoredLog {
-  id: string;
-  action: string;
-  actorEmail: string;
-  actorName: string;
-  detail: string;
-  createdAt: string;
-}
-
-function normalizeLog(raw: unknown): StoredLog | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  const id = String(r.id || "").trim();
-  const actorEmail = String(r.actorEmail || r.actor_email || "")
-    .trim()
-    .toLowerCase();
-  if (!id || !actorEmail) return null;
-  return {
-    id,
-    action: String(r.action || "login"),
-    actorEmail,
-    actorName: String(r.actorName || r.actor_name || actorEmail),
-    detail: String(r.detail || ""),
-    createdAt: String(r.createdAt || r.created_at || new Date().toISOString()),
-  };
-}
-
-function trimPerUserCap(logs: StoredLog[]): StoredLog[] {
-  const sorted = [...logs].sort((a, b) =>
-    (b.createdAt || "").localeCompare(a.createdAt || "")
-  );
-  const perUserCount = new Map<string, number>();
-  const kept: StoredLog[] = [];
-  for (const log of sorted) {
-    const email = log.actorEmail.toLowerCase();
-    const cur = perUserCount.get(email) || 0;
-    if (cur < MAX_LOGS_PER_USER) {
-      kept.push(log);
-      perUserCount.set(email, cur + 1);
-    }
-  }
-  return kept;
-}
-
-function readLogsFromDisk(): StoredLog[] {
-  try {
-    let logs: StoredLog[] = [];
-    if (fs.existsSync(LOGS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(LOGS_FILE, "utf8"));
-      if (Array.isArray(parsed)) {
-        logs = parsed.map(normalizeLog).filter((x): x is StoredLog => x !== null);
-      }
-    }
-    if (fs.existsSync(STATE_FILE)) {
-      const st = JSON.parse(fs.readFileSync(STATE_FILE, "utf8")) as {
-        state?: Record<string, unknown>;
-      };
-      if (
-        st?.state &&
-        Array.isArray(st.state.activityLogs) &&
-        st.state.activityLogs.length > 0
-      ) {
-        const legacy = st.state.activityLogs
-          .map(normalizeLog)
-          .filter((x): x is StoredLog => x !== null);
-        const byId = new Map<string, StoredLog>();
-        for (const l of [...logs, ...legacy]) {
-          if (!byId.has(l.id)) byId.set(l.id, l);
-        }
-        logs = trimPerUserCap(Array.from(byId.values()));
-        writeLogsToDisk(logs);
-        delete st.state.activityLogs;
-        fs.writeFileSync(STATE_FILE, JSON.stringify(st), "utf8");
-      }
-    }
-    return logs;
-  } catch {
-    return [];
-  }
-}
-
-function writeLogsToDisk(logs: StoredLog[]) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(LOGS_FILE, JSON.stringify(logs), "utf8");
-  } catch {
-    // Ignore read-only fallback
-  }
-}
-
-function computeCounts(logs: StoredLog[]) {
+function computeCounts(logs: StoredActivityLog[]) {
   const userCounts: Record<string, number> = {};
   for (const log of logs) {
     const email = log.actorEmail.toLowerCase();
@@ -115,12 +33,25 @@ function computeCounts(logs: StoredLog[]) {
   return { userCounts, totalCount: logs.length };
 }
 
+function getSafeRefererPath(request: Request): string {
+  const ref = request.headers.get("referer");
+  if (!ref) return "";
+  try {
+    const u = new URL(ref);
+    return `${u.pathname}${u.search}`.slice(0, 300);
+  } catch {
+    return "";
+  }
+}
+
 export async function GET(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated logs read");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!ADMIN_EMAILS.includes(session.email)) {
+    await logBlockedRequest(request, 403, "Non-admin logs read", session);
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -135,7 +66,10 @@ export async function GET(request: Request) {
     Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300)
   );
 
+  const accessTraces = await listAllAccessTraces();
+
   if (isD1Configured()) {
+    await ensureAccessLogSchemaD1();
     const { userCounts, totalCount } = await getActivityLogCountsD1();
     if (countsOnly) {
       return NextResponse.json({
@@ -144,19 +78,22 @@ export async function GET(request: Request) {
         userCounts,
         totalCount,
         maxPerUser: MAX_LOGS_PER_USER,
+        accessTraces,
       });
     }
     const rowsRes = emailFilter
-      ? await d1Query<StoredLog>(
-          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+      ? await d1Query<StoredActivityLog>(
+          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt,
+                  ip_address AS ip, request_url AS url, http_method AS method, status_code AS statusCode, user_agent AS userAgent
            FROM activity_logs
            WHERE LOWER(actor_email) = ?
            ORDER BY created_at DESC
            LIMIT ?`,
           [emailFilter, limit]
         )
-      : await d1Query<StoredLog>(
-          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+      : await d1Query<StoredActivityLog>(
+          `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt,
+                  ip_address AS ip, request_url AS url, http_method AS method, status_code AS statusCode, user_agent AS userAgent
            FROM activity_logs
            ORDER BY created_at DESC
            LIMIT ?`,
@@ -168,6 +105,7 @@ export async function GET(request: Request) {
       userCounts,
       totalCount,
       maxPerUser: MAX_LOGS_PER_USER,
+      accessTraces,
     });
   }
 
@@ -181,6 +119,7 @@ export async function GET(request: Request) {
       userCounts,
       totalCount,
       maxPerUser: MAX_LOGS_PER_USER,
+      accessTraces,
     });
   }
 
@@ -194,12 +133,14 @@ export async function GET(request: Request) {
     userCounts,
     totalCount,
     maxPerUser: MAX_LOGS_PER_USER,
+    accessTraces,
   });
 }
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated log write");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -212,20 +153,47 @@ export async function POST(request: Request) {
       : body?.log
       ? [body.log]
       : [];
+
+    const ip = getClientIpFromRequest(request);
+    const userAgent = summarizeUserAgent(request);
+    const refererPath = getSafeRefererPath(request);
+
     const incoming = incomingRaw
-      .map((raw) =>
-        raw && typeof raw === "object"
-          ? normalizeLog({
-              ...(raw as Record<string, unknown>),
-              actorEmail: session.email,
-              actorName: session.name,
-            })
-          : null
-      )
-      .filter((x): x is StoredLog => x !== null);
+      .map((raw) => {
+        if (!raw || typeof raw !== "object") return null;
+        const r = raw as Record<string, unknown>;
+        const pageUrl =
+          String(r.url || "").trim().slice(0, 300) || refererPath || "/";
+        const method =
+          String(r.method || "").trim().toUpperCase() ||
+          (r.action === "page_view" ? "GET" : "POST");
+        return normalizeStoredLog({
+          ...r,
+          actorEmail: session.email,
+          actorName: session.name,
+          ip,
+          url: pageUrl,
+          method,
+          statusCode: Number(r.statusCode || 200),
+          userAgent,
+        });
+      })
+      .filter((x): x is StoredActivityLog => x !== null);
+
     if (incoming.length === 0) {
       return NextResponse.json({ error: "No valid logs provided" }, { status: 400 });
     }
+
+    const latest = incoming[0];
+    await recordRequestTrace({
+      request,
+      session,
+      action: (latest.action as "page_view") || "api_access",
+      statusCode: latest.statusCode || 200,
+      urlOverride: latest.url || refererPath || "/",
+      methodOverride: latest.method || "GET",
+      writeActivityRow: false,
+    });
 
     if (isD1Configured()) {
       const inserted = await upsertActivityLogsAndTrimD1(incoming);
@@ -233,7 +201,7 @@ export async function POST(request: Request) {
     }
 
     const existing = readLogsFromDisk();
-    const byId = new Map<string, StoredLog>();
+    const byId = new Map<string, StoredActivityLog>();
     for (const l of [...incoming, ...existing]) {
       if (!byId.has(l.id)) byId.set(l.id, l);
     }
@@ -248,9 +216,11 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated logs delete");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!ADMIN_EMAILS.includes(session.email)) {
+    await logBlockedRequest(request, 403, "Non-admin logs delete", session);
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -274,14 +244,22 @@ export async function DELETE(request: Request) {
       : "";
 
   if (isD1Configured()) {
+    await ensureAccessLogSchemaD1();
     let delResult;
     if (mode === "all") {
       delResult = await d1Query("DELETE FROM activity_logs");
+      await clearAccessTracesByMode("all");
+    } else if (mode === "anon") {
+      delResult = await d1Query(
+        "DELETE FROM activity_logs WHERE actor_email LIKE 'anon:%' OR action = 'security_alert'"
+      );
+      await clearAccessTracesByMode("anon");
     } else if (mode === "older_than" && cutoffIso) {
       delResult = await d1Query(
         "DELETE FROM activity_logs WHERE created_at < ?",
         [cutoffIso]
       );
+      await clearAccessTracesByMode("older_than", undefined, cutoffIso);
     } else if (mode === "user" && targetEmail) {
       if (cutoffIso) {
         delResult = await d1Query(
@@ -293,6 +271,7 @@ export async function DELETE(request: Request) {
           "DELETE FROM activity_logs WHERE LOWER(actor_email) = ?",
           [targetEmail]
         );
+        await clearAccessTracesByMode("user", targetEmail);
       }
     } else {
       return NextResponse.json({ error: "Invalid clear mode" }, { status: 400 });
@@ -309,11 +288,18 @@ export async function DELETE(request: Request) {
   }
 
   const existing = readLogsFromDisk();
-  let remaining: StoredLog[] = existing;
+  let remaining: StoredActivityLog[] = existing;
   if (mode === "all") {
     remaining = [];
+    await clearAccessTracesByMode("all");
+  } else if (mode === "anon") {
+    remaining = existing.filter(
+      (l) => !l.actorEmail.startsWith("anon:") && l.action !== "security_alert"
+    );
+    await clearAccessTracesByMode("anon");
   } else if (mode === "older_than" && cutoffIso) {
     remaining = existing.filter((l) => (l.createdAt || "") >= cutoffIso);
+    await clearAccessTracesByMode("older_than", undefined, cutoffIso);
   } else if (mode === "user" && targetEmail) {
     if (cutoffIso) {
       remaining = existing.filter(
@@ -323,6 +309,7 @@ export async function DELETE(request: Request) {
       );
     } else {
       remaining = existing.filter((l) => l.actorEmail.toLowerCase() !== targetEmail);
+      await clearAccessTracesByMode("user", targetEmail);
     }
   } else {
     return NextResponse.json({ error: "Invalid clear mode" }, { status: 400 });

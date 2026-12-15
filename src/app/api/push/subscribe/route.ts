@@ -5,12 +5,25 @@ import {
   removePushSubscription,
   upsertPushSubscription,
 } from "@/lib/push/docker-push-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated push subscribe");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    writeActivityRow: false,
+    traceMinIntervalMs: 30_000,
+  });
   try {
     const body = (await request.json()) as {
       endpoint?: string;

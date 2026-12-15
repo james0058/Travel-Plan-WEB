@@ -27,10 +27,18 @@ export interface RegisteredUser extends UserProfile {
   firstSeenAt: string;
   lastLoginAt: string;
   loginCount: number;
+  lastIp?: string;
+  lastUrl?: string;
+  lastMethod?: string;
+  lastSeenAt?: string;
+  lastUserAgent?: string;
 }
 
 export type ActivityLogAction =
   | "login"
+  | "page_view"
+  | "api_access"
+  | "security_alert"
   | "create_trip"
   | "edit_trip"
   | "add_place"
@@ -58,6 +66,25 @@ export interface ActivityLog {
   actorName: string;
   detail: string;
   createdAt: string;
+  ip?: string;
+  url?: string;
+  method?: string;
+  statusCode?: number;
+  userAgent?: string;
+}
+
+export interface UserAccessTrace {
+  actorKey: string;
+  actorEmail: string;
+  actorName: string;
+  lastIp: string;
+  lastUrl: string;
+  lastMethod: string;
+  lastStatus: number;
+  lastUserAgent: string;
+  hitCount: number;
+  alertCount: number;
+  updatedAt: string;
 }
 
 export interface Trip {

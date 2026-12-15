@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
 import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
+import {
   findNearestThDistrict,
   JP_PREFECTURES,
   matchJpDistrictByName,
@@ -374,8 +378,17 @@ async function expandMapUrlWithMeta(url: string): Promise<{
 export async function POST(req: Request) {
   const session = getVerifiedSessionFromRequest(req);
   if (!session) {
+    await logBlockedRequest(req, 401, "Unauthenticated resolve-map-link");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request: req,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    writeActivityRow: false,
+    traceMinIntervalMs: 30_000,
+  });
   try {
     const body = (await req.json()) as {
       input?: string;

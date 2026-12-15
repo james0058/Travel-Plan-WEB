@@ -8,11 +8,16 @@ import {
   readLocalPhotoStore,
   writeLocalPhotoStore,
 } from "@/lib/drive/docker-drive-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 import type { TripPhotoShare } from "@/types/trip";
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated photo share");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -33,11 +38,20 @@ export async function POST(request: Request) {
       ? await isTripOwnerD1(tripId, userId)
       : isUserTripOwnerDocker(tripId, userId);
     if (!isOwner) {
+      await logBlockedRequest(request, 403, `Non-owner share change (${tripId})`, session);
       return NextResponse.json(
         { error: "เฉพาะหัวหน้าทริปเท่านั้นที่จัดการลิงก์แชร์ได้" },
         { status: 403 }
       );
     }
+    void recordRequestTrace({
+      request,
+      session,
+      action: "api_access",
+      statusCode: 200,
+      writeActivityRow: false,
+      traceMinIntervalMs: 30_000,
+    });
 
     if (isD1Configured()) {
       const existing = await d1First<{

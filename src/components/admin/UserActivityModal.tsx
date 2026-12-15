@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
   Ban,
   Calendar,
   Compass,
   ExternalLink,
+  Globe,
+  Link2,
   Loader2,
   MapPin,
   Search,
@@ -30,10 +33,16 @@ import type { SharedTripDatabase } from "@/lib/store/seed-demo";
 import { getUserTripRole, isUserTripMember } from "@/lib/store/trip-store";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { getPlacePhotoSrc } from "@/lib/utils/maps-url";
-import type { ActivityLog, RegisteredUser, TripMemberRole } from "@/types/trip";
+import type {
+  ActivityLog,
+  RegisteredUser,
+  TripMemberRole,
+  UserAccessTrace,
+} from "@/types/trip";
 
 interface UserActivityModalProps {
   account: RegisteredUser;
+  accessTrace?: UserAccessTrace | null;
   db: SharedTripDatabase;
   isSelf: boolean;
   onToggleAccountStatus: (userId: string, nextStatus: "active" | "suspended") => void;
@@ -65,6 +74,7 @@ const TRIP_ROLE_LABEL: Record<TripMemberRole, { label: string; cls: string }> = 
 
 export default function UserActivityModal({
   account,
+  accessTrace,
   db,
   isSelf,
   onToggleAccountStatus,
@@ -181,7 +191,10 @@ export default function UserActivityModal({
       if (
         q &&
         !entry.detail.toLowerCase().includes(q) &&
-        !badge.label.toLowerCase().includes(q)
+        !badge.label.toLowerCase().includes(q) &&
+        !(entry.ip || "").toLowerCase().includes(q) &&
+        !(entry.url || "").toLowerCase().includes(q) &&
+        !(entry.userAgent || "").toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -336,6 +349,47 @@ export default function UserActivityModal({
           </div>
         </div>
 
+        {/* Network & Security Trace Strip */}
+        {(accessTrace || account.lastIp || account.lastUrl) && (
+          <div className="px-4 sm:px-5 py-2 bg-[#F8FBFF] border-b border-[#DCEEFF] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#D6EEFF] text-[#075985] font-extrabold font-mono">
+                <Globe className="w-3 h-3" />
+                IP: {accessTrace?.lastIp || account.lastIp || "-"}
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#CBE7FF] text-[#1E3A8A] font-bold font-mono max-w-[260px] truncate"
+                title={accessTrace?.lastUrl || account.lastUrl || "-"}
+              >
+                <Link2 className="w-3 h-3 shrink-0" />
+                {accessTrace?.lastMethod ? `${accessTrace.lastMethod} ` : ""}
+                {accessTrace?.lastUrl || account.lastUrl || "-"}
+              </span>
+              {(accessTrace?.lastUserAgent || account.lastUserAgent) && (
+                <span
+                  className="text-[#6B5A78] truncate max-w-[220px]"
+                  title={accessTrace?.lastUserAgent || account.lastUserAgent}
+                >
+                  • {accessTrace?.lastUserAgent || account.lastUserAgent}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {accessTrace && (
+                <span className="px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#3730A3] font-bold">
+                  {accessTrace.hitCount.toLocaleString()} hits
+                </span>
+              )}
+              {accessTrace && accessTrace.alertCount > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#991B1B] font-extrabold">
+                  <AlertTriangle className="w-3 h-3" />
+                  เตือน {accessTrace.alertCount}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Modal View Switch & Clear Controls */}
         <div className="px-4 sm:px-5 pt-3 pb-2 flex items-center justify-between gap-2 flex-wrap bg-[#FFFDF9]">
           <div className="flex items-center gap-2">
@@ -442,7 +496,7 @@ export default function UserActivityModal({
                     type="text"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="ค้นหากิจกรรมของบัญชีนี้ (เช่น ชื่อทริป, ชื่อสถานที่)..."
+                    placeholder="ค้นหากิจกรรม, IP หรือ URL (เช่น /api/state, 192.168...)..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white border-2 border-[#EDE2FF] text-xs focus:outline-none focus:border-[#B185DB]"
                   />
                 </div>
@@ -482,25 +536,70 @@ export default function UserActivityModal({
                 <div className="space-y-2">
                   {filteredTimeline.map((entry) => {
                     const badge = getLogBadge(entry.action);
+                    const isBlockedStatus =
+                      typeof entry.statusCode === "number" && entry.statusCode >= 400;
                     return (
                       <div
                         key={entry.id}
-                        className="p-3 rounded-2xl bg-white border-2 border-[#F1E8F6] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                        className={`p-3 rounded-2xl border-2 flex flex-col gap-1.5 text-xs ${
+                          isBlockedStatus || entry.action === "security_alert"
+                            ? "bg-[#FFF5F5] border-[#FECACA]"
+                            : "bg-white border-[#F1E8F6]"
+                        }`}
                       >
-                        <div className="flex items-start sm:items-center gap-2 min-w-0">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] shrink-0 inline-flex items-center gap-1 ${badge.bg} ${badge.text}`}
-                          >
-                            <span>{badge.emoji}</span>
-                            <span>{badge.label}</span>
-                          </span>
-                          <span className="text-[#4A3B52] font-semibold break-words">
-                            {entry.detail}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="flex items-start sm:items-center gap-2 min-w-0">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] shrink-0 inline-flex items-center gap-1 ${badge.bg} ${badge.text}`}
+                            >
+                              <span>{badge.emoji}</span>
+                              <span>{badge.label}</span>
+                            </span>
+                            <span className="text-[#4A3B52] font-semibold break-words">
+                              {entry.detail}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-[#9A85A8] shrink-0">
+                            {formatAdminTimestamp(entry.createdAt)}
                           </span>
                         </div>
-                        <span className="text-[11px] text-[#9A85A8] shrink-0">
-                          {formatAdminTimestamp(entry.createdAt)}
-                        </span>
+                        {(entry.ip || entry.url || entry.userAgent) && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] pl-0.5">
+                            {entry.ip && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#EFF7FF] border border-[#CBE7FF] text-[#075985] font-mono font-bold">
+                                IP: {entry.ip}
+                              </span>
+                            )}
+                            {entry.url && (
+                              <span
+                                className="px-2 py-0.5 rounded-full bg-[#F8F5FF] border border-[#E7DCF0] text-[#5B328A] font-mono font-bold max-w-[320px] truncate"
+                                title={entry.url}
+                              >
+                                {entry.method ? `${entry.method} ` : ""}
+                                {entry.url}
+                              </span>
+                            )}
+                            {typeof entry.statusCode === "number" && entry.statusCode > 0 && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-mono font-extrabold ${
+                                  isBlockedStatus
+                                    ? "bg-[#FEE2E2] text-[#991B1B]"
+                                    : "bg-[#E8FFF2] text-[#166534]"
+                                }`}
+                              >
+                                HTTP {entry.statusCode}
+                              </span>
+                            )}
+                            {entry.userAgent && (
+                              <span
+                                className="text-[#8E7C99] truncate max-w-[260px]"
+                                title={entry.userAgent}
+                              >
+                                {entry.userAgent}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}

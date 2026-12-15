@@ -12,10 +12,15 @@ import {
   readLocalPhotoStore,
   writeLocalPhotoStore,
 } from "@/lib/drive/docker-drive-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated Drive upload token");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -35,8 +40,17 @@ export async function POST(request: Request) {
       ? await isTripMemberD1(tripId, userId)
       : isUserMemberOfTripDocker(tripId, userId);
     if (!isMember) {
+      await logBlockedRequest(request, 403, `Non-member Drive upload token (${tripId})`, session);
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    void recordRequestTrace({
+      request,
+      session,
+      action: "api_access",
+      statusCode: 200,
+      writeActivityRow: false,
+      traceMinIntervalMs: 30_000,
+    });
 
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
     const clientSecret = process.env.GOOGLE_CLIENT_SECRET || "";

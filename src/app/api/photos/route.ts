@@ -18,12 +18,17 @@ import {
   readLocalPhotoStore,
   writeLocalPhotoStore,
 } from "@/lib/drive/docker-drive-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 import type { PhotoMatchSource, TripPhoto } from "@/types/trip";
 
 export async function GET(request: Request) {
   await connection();
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated photos read");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { searchParams } = new URL(request.url);
@@ -36,8 +41,17 @@ export async function GET(request: Request) {
 
   if (isD1Configured()) {
     if (!(await isTripMemberD1(tripId, userId))) {
+      await logBlockedRequest(request, 403, `Non-member photos read (${tripId})`, session);
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    void recordRequestTrace({
+      request,
+      session,
+      action: "api_access",
+      statusCode: 200,
+      writeActivityRow: false,
+      traceMinIntervalMs: 60_000,
+    });
     const [rows, shareRow] = await Promise.all([
       d1Query<Record<string, unknown>>(
         "SELECT * FROM trip_photos WHERE trip_id = ? ORDER BY COALESCE(taken_at, created_at) ASC",
@@ -63,8 +77,17 @@ export async function GET(request: Request) {
   }
 
   if (!isUserMemberOfTripDocker(tripId, userId)) {
+    await logBlockedRequest(request, 403, `Non-member photos read (${tripId})`, session);
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    writeActivityRow: false,
+    traceMinIntervalMs: 60_000,
+  });
 
   const store = readLocalPhotoStore();
   const photos = store.photos.filter((p) => p.tripId === tripId);
@@ -75,6 +98,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated photos create");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -97,8 +121,16 @@ export async function POST(request: Request) {
       ? await isTripMemberD1(tripId, userId)
       : isUserMemberOfTripDocker(tripId, userId);
     if (!isMember) {
+      await logBlockedRequest(request, 403, `Non-member photos create (${tripId})`, session);
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
+    void recordRequestTrace({
+      request,
+      session,
+      action: "api_access",
+      statusCode: 200,
+      writeActivityRow: false,
+    });
 
     const nowIso = new Date().toISOString();
     const created: TripPhoto[] = [];
@@ -189,6 +221,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated photo update");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -303,6 +336,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated photo delete");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { searchParams } = new URL(request.url);

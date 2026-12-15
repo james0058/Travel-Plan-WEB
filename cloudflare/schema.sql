@@ -49,7 +49,26 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   actor_email TEXT NOT NULL,
   actor_name TEXT NOT NULL,
   detail TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  ip_address TEXT NOT NULL DEFAULT '',
+  request_url TEXT NOT NULL DEFAULT '',
+  http_method TEXT NOT NULL DEFAULT '',
+  status_code INTEGER NOT NULL DEFAULT 0,
+  user_agent TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS user_access_traces (
+  actor_key TEXT PRIMARY KEY,
+  actor_email TEXT NOT NULL DEFAULT '',
+  actor_name TEXT NOT NULL DEFAULT '',
+  last_ip TEXT NOT NULL DEFAULT '',
+  last_url TEXT NOT NULL DEFAULT '',
+  last_method TEXT NOT NULL DEFAULT '',
+  last_status INTEGER NOT NULL DEFAULT 0,
+  last_user_agent TEXT NOT NULL DEFAULT '',
+  hit_count INTEGER NOT NULL DEFAULT 1,
+  alert_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS trips (

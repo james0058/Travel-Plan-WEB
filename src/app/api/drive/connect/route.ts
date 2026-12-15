@@ -10,12 +10,26 @@ import {
   readLocalPhotoStore,
   writeLocalPhotoStore,
 } from "@/lib/drive/docker-drive-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated Drive connect");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    detail: "เชื่อมต่อ Google Drive (/api/drive/connect)",
+    writeActivityRow: true,
+    throttleMs: 0,
+  });
   try {
     const body = (await request.json()) as {
       code?: string;

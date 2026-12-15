@@ -8,6 +8,10 @@ import {
   mirrorStateTablesToD1,
 } from "@/lib/cloudflare/d1-sync";
 import { dispatchPushForStateDiffDocker } from "@/lib/push/docker-push-store";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 import type { SharedTripDatabase } from "@/lib/store/seed-demo";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -82,8 +86,17 @@ function applyNonAdminStateGuards(
 export async function GET(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated state read");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    writeActivityRow: false,
+    traceMinIntervalMs: 120_000,
+  });
 
   if (isD1Configured()) {
     try {
@@ -116,6 +129,7 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated state write");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const isAdmin = ADMIN_EMAILS.includes(session.email);
@@ -140,7 +154,10 @@ export async function PUT(request: Request) {
 
       if (!isAdmin) {
         const guardErr = applyNonAdminStateGuards(session, prevState, body.state);
-        if (guardErr) return guardErr;
+        if (guardErr) {
+          await logBlockedRequest(request, guardErr.status, "Blocked state mutation", session);
+          return guardErr;
+        }
       }
 
       const nextRevision = (existing ? Number(existing.revision) : 0) + 1;
@@ -171,6 +188,14 @@ export async function PUT(request: Request) {
           body.state as Partial<SharedTripDatabase>
         ).catch(() => {});
       }
+      void recordRequestTrace({
+        request,
+        session,
+        action: "api_access",
+        statusCode: 200,
+        writeActivityRow: false,
+        traceMinIntervalMs: 30_000,
+      });
 
       return NextResponse.json({ ok: true, revision: nextRevision, updatedAt });
     }
@@ -180,8 +205,19 @@ export async function PUT(request: Request) {
       (current.state as Partial<SharedTripDatabase> | null) || null;
     if (!isAdmin) {
       const guardErr = applyNonAdminStateGuards(session, prevLocalState, body.state);
-      if (guardErr) return guardErr;
+      if (guardErr) {
+        await logBlockedRequest(request, guardErr.status, "Blocked state mutation", session);
+        return guardErr;
+      }
     }
+    void recordRequestTrace({
+      request,
+      session,
+      action: "api_access",
+      statusCode: 200,
+      writeActivityRow: false,
+      traceMinIntervalMs: 30_000,
+    });
 
     const nextRevision = (current.revision || 0) + 1;
     const updatedAt = new Date().toISOString();

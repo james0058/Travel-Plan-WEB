@@ -11,6 +11,38 @@ import type { ActivityLog, PublicRecapPayload, TripPhoto } from "@/types/trip";
 
 export const MAX_LOGS_PER_USER = 1000;
 
+let accessSchemaEnsured = false;
+
+export async function ensureAccessLogSchemaD1(): Promise<void> {
+  if (accessSchemaEnsured) return;
+  accessSchemaEnsured = true;
+  const alterStmts = [
+    "ALTER TABLE activity_logs ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE activity_logs ADD COLUMN request_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE activity_logs ADD COLUMN http_method TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE activity_logs ADD COLUMN status_code INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE activity_logs ADD COLUMN user_agent TEXT NOT NULL DEFAULT ''",
+  ];
+  for (const sql of alterStmts) {
+    await d1Query(sql).catch(() => {});
+  }
+  await d1Query(
+    `CREATE TABLE IF NOT EXISTS user_access_traces (
+      actor_key TEXT PRIMARY KEY,
+      actor_email TEXT NOT NULL DEFAULT '',
+      actor_name TEXT NOT NULL DEFAULT '',
+      last_ip TEXT NOT NULL DEFAULT '',
+      last_url TEXT NOT NULL DEFAULT '',
+      last_method TEXT NOT NULL DEFAULT '',
+      last_status INTEGER NOT NULL DEFAULT 0,
+      last_user_agent TEXT NOT NULL DEFAULT '',
+      hit_count INTEGER NOT NULL DEFAULT 1,
+      alert_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    )`
+  ).catch(() => {});
+}
+
 export function mapD1PhotoRow(r: Record<string, unknown>): TripPhoto {
   return {
     id: String(r.id || ""),
@@ -85,9 +117,20 @@ export async function upsertActivityLogsAndTrimD1(
     detail?: string;
     createdAt?: string;
     created_at?: string;
+    ip?: string;
+    ip_address?: string;
+    url?: string;
+    request_url?: string;
+    method?: string;
+    http_method?: string;
+    statusCode?: number;
+    status_code?: number;
+    userAgent?: string;
+    user_agent?: string;
   }>
 ): Promise<number> {
   if (!Array.isArray(logs) || logs.length === 0) return 0;
+  await ensureAccessLogSchemaD1();
   const normalized = logs
     .map((raw) => {
       if (!raw || typeof raw !== "object") return null;
@@ -96,6 +139,7 @@ export async function upsertActivityLogsAndTrimD1(
         .trim()
         .toLowerCase();
       if (!id || !actorEmail) return null;
+      const scRaw = Number(raw.statusCode ?? raw.status_code ?? 0);
       return {
         id,
         action: String(raw.action || "login"),
@@ -105,6 +149,11 @@ export async function upsertActivityLogsAndTrimD1(
         createdAt: String(
           raw.createdAt || raw.created_at || new Date().toISOString()
         ),
+        ip: String(raw.ip || raw.ip_address || "").trim(),
+        url: String(raw.url || raw.request_url || "").trim(),
+        method: String(raw.method || raw.http_method || "").trim().toUpperCase(),
+        statusCode: Number.isFinite(scRaw) && scRaw > 0 ? scRaw : 0,
+        userAgent: String(raw.userAgent || raw.user_agent || "").trim(),
       };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
@@ -116,7 +165,7 @@ export async function upsertActivityLogsAndTrimD1(
   for (const log of normalized) {
     touchedEmails.add(log.actorEmail);
     insertStmts.push({
-      sql: "INSERT OR IGNORE INTO activity_logs (id, action, actor_email, actor_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+      sql: "INSERT OR IGNORE INTO activity_logs (id, action, actor_email, actor_name, detail, created_at, ip_address, request_url, http_method, status_code, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       params: [
         log.id,
         log.action,
@@ -124,6 +173,11 @@ export async function upsertActivityLogsAndTrimD1(
         log.actorName,
         log.detail,
         log.createdAt,
+        log.ip,
+        log.url,
+        log.method,
+        log.statusCode,
+        log.userAgent,
       ],
     });
   }

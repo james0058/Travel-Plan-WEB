@@ -7,12 +7,25 @@ import {
   removePushSubscription,
 } from "@/lib/push/docker-push-store";
 import { sendWebPushMessage } from "@/lib/push/web-push-crypto";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated push test");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    writeActivityRow: false,
+    traceMinIntervalMs: 30_000,
+  });
   try {
     const body = (await request.json().catch(() => ({}))) as {
       endpoint?: string;

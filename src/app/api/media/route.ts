@@ -3,6 +3,10 @@ import fs from "fs";
 import path from "path";
 import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
 import { d1Batch, isD1Configured, type D1Statement } from "@/lib/cloudflare/d1-client";
+import {
+  logBlockedRequest,
+  recordRequestTrace,
+} from "@/lib/security/access-logger";
 
 const MEDIA_DIR = path.join(process.cwd(), ".data", "media");
 const MAX_MEDIA_BYTES = 2 * 1024 * 1024;
@@ -11,8 +15,18 @@ const CHUNK_CHAR_LIMIT = 700000;
 export async function POST(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   if (!session) {
+    await logBlockedRequest(request, 401, "Unauthenticated media upload");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  void recordRequestTrace({
+    request,
+    session,
+    action: "api_access",
+    statusCode: 200,
+    detail: "อัปโหลดไฟล์สื่อ (/api/media)",
+    writeActivityRow: true,
+    throttleMs: 0,
+  });
   try {
     const body = (await request.json().catch(() => ({}))) as {
       filename?: string;

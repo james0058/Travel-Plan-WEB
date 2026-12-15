@@ -28,6 +28,7 @@ function backupLocalData() {
   for (const name of [
     "state.json",
     "activity-logs.json",
+    "access-traces.json",
     "photos.json",
     "push-subscriptions.json",
   ]) {
@@ -77,9 +78,18 @@ function importFromSql(sqlFilePath) {
     );
   }
 
+  const logCols = new Set(
+    db
+      .prepare("PRAGMA table_info(activity_logs)")
+      .all()
+      .map((c) => String(c.name || ""))
+  );
+  const hasExtendedLogCols = logCols.has("ip_address");
   const logs = db
     .prepare(
-      "SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt FROM activity_logs ORDER BY created_at DESC"
+      hasExtendedLogCols
+        ? "SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt, ip_address AS ip, request_url AS url, http_method AS method, status_code AS statusCode, user_agent AS userAgent FROM activity_logs ORDER BY created_at DESC"
+        : "SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt FROM activity_logs ORDER BY created_at DESC"
     )
     .all();
   fs.writeFileSync(
@@ -87,6 +97,33 @@ function importFromSql(sqlFilePath) {
     JSON.stringify(logs),
     "utf8"
   );
+
+  const traceTable = db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='user_access_traces'")
+    .get();
+  if (traceTable) {
+    const tracesMap = {};
+    for (const r of db.prepare("SELECT * FROM user_access_traces").all()) {
+      tracesMap[String(r.actor_key)] = {
+        actorKey: String(r.actor_key || ""),
+        actorEmail: String(r.actor_email || ""),
+        actorName: String(r.actor_name || ""),
+        lastIp: String(r.last_ip || ""),
+        lastUrl: String(r.last_url || ""),
+        lastMethod: String(r.last_method || ""),
+        lastStatus: Number(r.last_status || 0),
+        lastUserAgent: String(r.last_user_agent || ""),
+        hitCount: Number(r.hit_count || 1),
+        alertCount: Number(r.alert_count || 0),
+        updatedAt: String(r.updated_at || ""),
+      };
+    }
+    fs.writeFileSync(
+      path.join(dataDir, "access-traces.json"),
+      JSON.stringify(tracesMap),
+      "utf8"
+    );
+  }
 
   const mFiles = db.prepare("SELECT filename, mime_type FROM media_files").all();
   for (const mf of mFiles) {
@@ -236,11 +273,39 @@ function exportLocalToSql(outPathArg) {
       lines.push("DELETE FROM activity_logs;");
       for (const l of logs) {
         lines.push(
-          `INSERT OR IGNORE INTO activity_logs (id, action, actor_email, actor_name, detail, created_at) VALUES (${sqlLit(
+          `INSERT OR IGNORE INTO activity_logs (id, action, actor_email, actor_name, detail, created_at, ip_address, request_url, http_method, status_code, user_agent) VALUES (${sqlLit(
             l.id
           )}, ${sqlLit(l.action)}, ${sqlLit(l.actorEmail)}, ${sqlLit(
             l.actorName
-          )}, ${sqlLit(l.detail)}, ${sqlLit(l.createdAt)});`
+          )}, ${sqlLit(l.detail)}, ${sqlLit(l.createdAt)}, ${sqlLit(
+            l.ip || ""
+          )}, ${sqlLit(l.url || "")}, ${sqlLit(l.method || "")}, ${Number(
+            l.statusCode || 0
+          )}, ${sqlLit(l.userAgent || "")});`
+        );
+      }
+    }
+  }
+
+  const tracesPath = path.join(dataDir, "access-traces.json");
+  if (fs.existsSync(tracesPath)) {
+    const tracesMap = JSON.parse(fs.readFileSync(tracesPath, "utf8"));
+    if (tracesMap && typeof tracesMap === "object") {
+      lines.push("DELETE FROM user_access_traces;");
+      for (const t of Object.values(tracesMap)) {
+        if (!t?.actorKey) continue;
+        lines.push(
+          `INSERT OR REPLACE INTO user_access_traces (actor_key, actor_email, actor_name, last_ip, last_url, last_method, last_status, last_user_agent, hit_count, alert_count, updated_at) VALUES (${sqlLit(
+            t.actorKey
+          )}, ${sqlLit(t.actorEmail || "")}, ${sqlLit(t.actorName || "")}, ${sqlLit(
+            t.lastIp || ""
+          )}, ${sqlLit(t.lastUrl || "")}, ${sqlLit(t.lastMethod || "")}, ${Number(
+            t.lastStatus || 0
+          )}, ${sqlLit(t.lastUserAgent || "")}, ${Number(
+            t.hitCount || 1
+          )}, ${Number(t.alertCount || 0)}, ${sqlLit(
+            t.updatedAt || new Date().toISOString()
+          )});`
         );
       }
     }
