@@ -17,7 +17,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
-import { getTopicEmoji } from "@/lib/constants/place-extra-topics";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import TripPhotosTab from "@/components/photos/TripPhotosTab";
 import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
@@ -461,7 +460,6 @@ export default function TripRightPanel({
             onClick={(e) => e.stopPropagation()}
           >
             {place.extraInfo.map((item) => {
-              const emoji = getTopicEmoji(item.topicKey);
               const valIsUrl = /^https?:\/\//i.test(item.value || "");
               return (
                 <div
@@ -469,7 +467,7 @@ export default function TripRightPanel({
                   className="text-[11px] leading-relaxed text-[#4A3B52] flex flex-wrap items-baseline gap-1"
                 >
                   <span className="font-extrabold text-[#5B328A]">
-                    {emoji} {item.label} :
+                    {item.label} :
                   </span>
                   {item.value ? (
                     valIsUrl ? (

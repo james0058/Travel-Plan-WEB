@@ -3,10 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
-import {
-  PLACE_EXTRA_TOPICS,
-  getTopicEmoji,
-} from "@/lib/constants/place-extra-topics";
+import { PLACE_EXTRA_TOPICS } from "@/lib/constants/place-extra-topics";
 import {
   JP_DISTRICTS,
   JP_PREFECTURES,
@@ -103,7 +100,7 @@ export default function AddPlaceModal({
         {
           id: `ex_${Date.now()}`,
           topicKey: "eticket_link",
-          label: "ลิงก์ตั๋ว / E-Ticket / ใบจอง",
+          label: "ตั๋วออนไลน์",
           value: "",
           url: initialPlace.attachmentUrls[0],
         },
@@ -1063,7 +1060,6 @@ export default function AddPlaceModal({
                     }`}
                   >
                     <span>{isSelected ? "☑️" : "⬜"}</span>
-                    <span>{topic.emoji}</span>
                     <span>{topic.label}</span>
                   </button>
                 );
@@ -1076,7 +1072,6 @@ export default function AddPlaceModal({
                   const preset = PLACE_EXTRA_TOPICS.find(
                     (t) => t.key === item.topicKey
                   );
-                  const emoji = getTopicEmoji(item.topicKey);
                   return (
                     <div
                       key={item.id}
@@ -1098,9 +1093,8 @@ export default function AddPlaceModal({
                             className="flex-1 px-2.5 py-1 rounded-lg border border-[#E7DCF0] bg-[#FFFDF9] text-xs font-bold text-[#5B328A] focus:outline-none focus:border-[#B185DB]"
                           />
                         ) : (
-                          <span className="text-xs font-extrabold text-[#5B328A] inline-flex items-center gap-1">
-                            <span>{emoji}</span>
-                            <span>{item.label}</span>
+                          <span className="text-xs font-extrabold text-[#5B328A]">
+                            {item.label}
                           </span>
                         )}
                         <button
