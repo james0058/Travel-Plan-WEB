@@ -973,20 +973,13 @@ export default memo(function PastelTripMap({
           </div>
         )}
 
-        {loading && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/75">
-            <div className="text-3xl">🗺️✨</div>
-            <p className="text-xs font-bold text-[#6E5A78] mt-1">
-              กำลังวาดแผนที่พาสเทล...
-            </p>
-          </div>
-        )}
-
         {pathGen && projection && (
           <svg
             ref={svgRef}
             viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-            className="w-full h-full select-none relative z-[1]"
+            className={`w-full h-full select-none relative z-[1] transition-opacity duration-300 ${
+              loading ? "opacity-40" : "opacity-100"
+            }`}
             style={{
               touchAction: zoom > 1 ? "none" : "manipulation",
               WebkitTouchCallout: "none",

@@ -12,7 +12,16 @@ interface PortalTriggerDetail {
 }
 
 const PORTAL_EVENT_NAME = "puffytrip:floral-portal";
+const APP_READY_EVENT_NAME = "puffytrip:app-ready";
 let activePortalRunning = false;
+let appReadySignaled = false;
+
+export function notifyAppPageReady(): void {
+  appReadySignaled = true;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(APP_READY_EVENT_NAME));
+  }
+}
 
 /**
  * Triggers a silky-smooth GPU-composited + Canvas 3D Floral Warp Tunnel
@@ -192,6 +201,7 @@ export default function FloralPortalTransition() {
     const getStage = () => document.getElementById("puffytrip-stage");
 
     const resetStage = () => {
+      delete document.documentElement.dataset.arrivalPending;
       const stage = getStage();
       if (!stage) return;
       stage.style.transition = "";
@@ -222,8 +232,15 @@ export default function FloralPortalTransition() {
           sArrival.style.transform = "scale3d(0.86, 0.86, 1)";
           sArrival.style.opacity = "0";
         }
+        delete document.documentElement.dataset.arrivalPending;
 
-        const revealTimer = window.setTimeout(() => {
+        let minElapsed = false;
+        let revealed = false;
+
+        const startReveal = () => {
+          if (revealed) return;
+          revealed = true;
+          window.removeEventListener(APP_READY_EVENT_NAME, onAppReady);
           stagePhaseRef.current = "revealing";
           setPhase("revealing");
 
@@ -246,8 +263,21 @@ export default function FloralPortalTransition() {
             activePortalRunning = false;
           }, 640);
           timersRef.current.push(doneTimer);
+        };
+
+        const onAppReady = () => {
+          if (minElapsed) startReveal();
+        };
+        window.addEventListener(APP_READY_EVENT_NAME, onAppReady);
+
+        const minTimer = window.setTimeout(() => {
+          minElapsed = true;
+          if (appReadySignaled) startReveal();
         }, 620);
-        timersRef.current.push(revealTimer);
+        const maxTimer = window.setTimeout(() => {
+          startReveal();
+        }, 2500);
+        timersRef.current.push(minTimer, maxTimer);
         return;
       }
 
@@ -316,8 +346,11 @@ export default function FloralPortalTransition() {
       !pathname.startsWith("/recap");
 
     const triggerArrivalWarp = () => {
+      if (!shouldAutoWarpPath(window.location.pathname)) {
+        delete document.documentElement.dataset.arrivalPending;
+        return;
+      }
       if (activePortalRunning) return;
-      if (!shouldAutoWarpPath(window.location.pathname)) return;
       triggerFloralPortalNavigation({ mode: "enter", arrivalOnly: true });
     };
 

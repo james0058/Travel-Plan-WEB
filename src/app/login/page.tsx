@@ -1,6 +1,5 @@
 import React, { Suspense } from "react";
 import LoginView from "@/components/auth/LoginView";
-import { TravelBearMascot } from "@/components/cartoon/Mascots";
 
 export const metadata = {
   title: "เข้าสู่ระบบด้วย Google · PuffyTrip",
@@ -9,13 +8,7 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <TravelBearMascot className="w-20 h-20" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <LoginView />
     </Suspense>
   );

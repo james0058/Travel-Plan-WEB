@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Calendar, Camera, Edit3, History, Plus, QrCode, Sparkles, Trash2, Wallet } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
+import { notifyAppPageReady } from "@/components/auth/FloralPortalTransition";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import AddPlaceModal from "@/components/trip/AddPlaceModal";
@@ -184,12 +185,14 @@ function HomePageContent() {
     [store.db.packingItems, activeTrip]
   );
 
+  useEffect(() => {
+    if (store.ready) {
+      notifyAppPageReady();
+    }
+  }, [store.ready]);
+
   if (!store.ready || !store.currentUser) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-        <TravelBearMascot className="w-24 h-24" />
-      </div>
-    );
+    return <div className="min-h-screen" aria-busy="true" />;
   }
 
   if (store.isSuspended) {
@@ -817,13 +820,7 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-          <TravelBearMascot className="w-24 h-24" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
       <HomePageContent />
     </Suspense>
   );

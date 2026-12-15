@@ -67,7 +67,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('puffytrip_theme')==='dark'){document.documentElement.dataset.theme='dark';document.documentElement.classList.add('theme-dark');}}catch(e){}})();`,
+            __html: `(function(){try{if(localStorage.getItem('puffytrip_theme')==='dark'){document.documentElement.dataset.theme='dark';document.documentElement.classList.add('theme-dark');}var p=location.pathname||'';if(p.indexOf('/login')!==0&&p.indexOf('/auth/callback')!==0&&p.indexOf('/recap')!==0){document.documentElement.dataset.arrivalPending='1';}}catch(e){}})();`,
           }}
         />
       </head>

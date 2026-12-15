@@ -71,12 +71,16 @@ export default function ProfilePage() {
     return store.db.places.filter((p) => tripIds.has(p.tripId)).length;
   }, [myTrips, store.db.places]);
 
+  useEffect(() => {
+    if (store.ready) {
+      import("@/components/auth/FloralPortalTransition").then((m) =>
+        m.notifyAppPageReady()
+      );
+    }
+  }, [store.ready]);
+
   if (!store.ready || !store.currentUser) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-        <TravelBearMascot className="w-24 h-24" />
-      </div>
-    );
+    return <div className="min-h-screen" aria-busy="true" />;
   }
 
   if (store.isSuspended) {

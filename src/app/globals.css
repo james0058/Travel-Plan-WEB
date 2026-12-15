@@ -624,3 +624,8 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 .animate-wing-flap {
   animation: wing-flap 1.6s ease-in-out infinite;
 }
+
+html[data-arrival-pending="1"] #puffytrip-stage {
+  opacity: 0 !important;
+  transform: scale3d(0.86, 0.86, 1);
+}

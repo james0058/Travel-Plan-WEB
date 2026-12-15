@@ -348,12 +348,16 @@ export default function AdminPage() {
     };
   }, [accounts, store.db, store.todayUtcMs]);
 
+  useEffect(() => {
+    if (store.ready) {
+      import("@/components/auth/FloralPortalTransition").then((m) =>
+        m.notifyAppPageReady()
+      );
+    }
+  }, [store.ready]);
+
   if (!store.ready || !store.currentUser) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-        <TravelBearMascot className="w-24 h-24" />
-      </div>
-    );
+    return <div className="min-h-screen" aria-busy="true" />;
   }
 
   if (!store.isAdmin) {
