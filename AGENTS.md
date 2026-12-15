@@ -96,10 +96,15 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 ---
 
 ## 4. Core Features & Architecture
-- **Auth & Admin ([LoginView.tsx](src/components/auth/LoginView.tsx), [admin/page.tsx](src/app/admin/page.tsx)):**
-  - บังคับล็อกอินผ่าน Google OAuth (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) ก่อนเข้าดูทริป
-  - Admin ประจำระบบคือ `kingofgun0058@gmail.com` (ล็อกอินแล้วเลือกไปหน้า Trip หรือ Admin ได้)
-  - หน้า `/admin` แสดง **Total Storage** รวมทุก D1 Database ในบัญชี Cloudflare Free (`puffytrip-db`, `thida-wedding-db`, `stock`) เทียบโควตา **`5.00 GB`** (`500 MB` ต่อ 1 DB) ด้วยหน่วยฐาน `1000` (kB/MB/GB) ให้ตรงกับ Cloudflare Dashboard และแสดงพื้นที่ว่างดิสก์เมื่อรันบน Docker
+- **Auth, Signed Session & Security Forensics ([LoginView.tsx](src/components/auth/LoginView.tsx), [admin/page.tsx](src/app/admin/page.tsx), [access-logger.ts](src/lib/access-logger.ts)):**
+  - บังคับล็อกอินผ่าน Google OAuth (`NEXT_PUBLIC_GOOGLE_CLIENT_ID`) ก่อนเข้าดูทริป และยืนยันตัวตนฝั่ง Server ด้วย HMAC-SHA256 Signed `HttpOnly` Cookie (`puffytrip_auth_sig`) พร้อมตรวจ `x-forwarded-proto` ให้รองรับ HTTPS หลัง Proxy/Tunnel
+  - ป้องกัน Login/Logout Race Condition ด้วย `loginEpochRef`, `isSigningOut` และ `isDeepLinkNext` เพื่อให้ Admin (`kingofgun0058@gmail.com`) เลือกไปหน้า Trip หรือ Admin ได้โดยไม่เด้งวน
+  - ระบบ Forensics (`user_access_traces` และ `activity_logs` พร้อมคอลัมน์ `ip_address`, `request_url`, `http_method`, `status_code`, `user_agent`) บันทึกการเข้าถึงแบบจำกัดสูงสุด `1,000` รายการต่อ User และติดตาม Request ที่ถูกปฏิเสธ (`401`/`403`) ในหน้า `/admin`
+  - หน้า `/admin` แสดง **Total Storage** รวมทุก D1 Database ในบัญชี Cloudflare Free (`puffytrip-db`, `thida-wedding-db`, `stock`) เทียบโควตา **`5.00 GB`** (`500 MB` ต่อ 1 DB) ด้วยหน่วยฐาน `1000` (kB/MB/GB) ให้ตรงกับ Cloudflare Dashboard และแสดงพื้นที่ว่างดิสก์เมื่อรันบน Windows Local Host / Docker
+- **Trip Plan, Place & UX Standards:**
+  - แถบนำทางหลัก 6 แท็บใช้ Custom Animated GIF Icons (`แพลน`, `รอลงแพลน`, `รูปภาพ`, `งบ & หารบิล` รูปปึกเงินมีปีก, `กระเป๋า`, `รายละเอียด`) และหัวข้อวันใช้ `day-sun.gif`
+  - แสดงวันที่ปฏิทินไทยจริงกำกับคู่กับ `Day N` เสมอผ่าน `formatTripDayDate` (เช่น `พฤ. 31 ธ.ค. 2569`)
+  - ข้อมูลเพิ่มเติมของสถานที่ใช้หัวข้อแบบติ๊กเลือกชื่อเดียว (`PLACE_EXTRA_TOPICS`) หรือเพิ่มหัวข้อเองได้ รองรับหลายรายการต่อหัวข้อ แยก **ช่อง 1 (ข้อความ/ราคา)** และ **ช่อง 2 (ลิงก์)** พร้อม Floating Speech-Bubble Tooltip แนะนำอัตโนมัติ (รองรับทั้ง Desktop/Mobile) และแสดงผลในทริปแบบเรียบสะอาดไร้กรอบ/ไร้ไอคอนในรูปแบบ `หัวข้อ : เนื้อหาของเรา`
 - **Trip Selection & Lifecycle ([trip-dates.ts](src/lib/utils/trip-dates.ts), [TopNavbar.tsx](src/components/trip/TopNavbar.tsx)):**
   - หน้าหลักแสดงทริปที่ยังไม่จบหรือเลยกำหนดไม่เกิน 7 วัน + Dropdown พร้อมวัน Count Down
   - ทริปเก่ากว่า 7 วันดูย้อนหลังได้ในหน้า Profile (`/profile`)
@@ -116,20 +121,24 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ---
 
-## 5. Dual Deployment Setup (Cloudflare Workers + Docker)
+## 5. Dual Hosting & Failover Setup (Cloudflare Workers + Windows Local Host + Docker)
 1. **Cloudflare Production (`https://trip.saithanp.online`)**
-   - Worker entry: [cloudflare/worker.js](cloudflare/worker.js) + Schema: [cloudflare/schema.sql](cloudflare/schema.sql) + Config: [wrangler.jsonc](wrangler.jsonc)
+   - Worker entry: [cloudflare/worker.js](cloudflare/worker.js) + Schema: [cloudflare/schema.sql](cloudflare/schema.sql) + Config: [wrangler.jsonc](wrangler.jsonc) พร้อม Cloudflare WAF ป้องกันการยิงรัว
    - Static Export build: `npm run cf:build` ([scripts/cf-build.mjs](scripts/cf-build.mjs) ย้าย `src/app/api` และ `src/app/auth` ชั่วคราวระหว่าง build `CF_EXPORT=1` เพื่อสร้าง `./out`) แล้วอัปโหลดไฟล์จาก `./out` เข้าตาราง `static_assets` ใน D1 (`puffytrip-db`) ผ่าน `/api/seed-static` (ใช้ `DEPLOY_TOKEN` ชั่วคราวตอน seed แล้วถอดออกทันทีหลังเสร็จ + Purge Zone Cache)
    - **Worker Bindings ที่ต้องคงไว้เสมอ (ห้ามทำหายเวลาอัปเดต Worker):**
      - D1: `DB` (`puffytrip-db`), `DB_WEDDING` (`thida-wedding-db`), `DB_STOCK` (`stock`)
      - Vars/Secrets: `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`
    - HTML เสิร์ฟด้วย `Cache-Control: public, max-age=0, must-revalidate` และใช้ `caches.default` เฉพาะ `/_next/static/*` และ `/maps/*` เพื่อไม่ให้ผู้ใช้ติดแคช HTML เก่าหลัง Deploy
-2. **Local Docker (`http://localhost:3200`)**
+2. **Windows Local Host + Cloudflare Tunnel (`PUFFYTRIP_STORAGE_MODE=local`)**
+   - ใช้เป็นโหมดสำรองเมื่อ Cloudflare/D1 ติด Rate Limit โดยรัน `scripts/host-windows.ps1` (ผูก Windows Scheduled Tasks + NTFS Junctions) ผ่าน Cloudflare Tunnel `puffytrip-failover`
+   - ซิงค์ข้อมูลระหว่าง D1 และ SQLite (`.data/`) ด้วย `scripts/db-sync.mjs` (`npm run db:backup`, `npm run db:export-sql`, `import-sql`)
+   - **ข้อควรระวัง:** ต้องรัน `npm run host:stop` (`scripts/stop-windows.ps1`) ก่อนรัน `npm run build` เสมอเพื่อไม่ให้เกิดไฟล์ล็อก `EBUSY`
+3. **Local Docker (`http://localhost:3200`)**
    - รันด้วย `docker compose up -d --build` ([docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile))
    - Container ชื่อ `puffytrip-web` พอร์ต `3200:3000`, `restart: unless-stopped`, Volume `puffytrip_data:/app/.data`
    - Route `/api/health` ([src/app/api/health/route.ts](src/app/api/health/route.ts)) ใช้ `await connection()` เพื่อบังคับ Dynamic calculation ใน Next.js `cacheComponents: true`
-3. **Verification Checklist Before Finishing Changes:**
-   - รัน `npm run lint` (0 errors) และ `npm run cf:build`
-   - Deploy Cloudflare (ถ้าแก้ UI/Static ให้ seed `./out` + ถอด `DEPLOY_TOKEN` + Purge Cache)
-   - Push ขึ้น GitHub `main` และ `docker compose up -d --build`
-   - ตรวจเช็ค HTTP `200` ทั้ง `https://trip.saithanp.online` และ `http://localhost:3200`
+4. **Verification Checklist Before Finishing Changes:**
+   - รัน `npm run lint` (0 errors) และ `npm run cf:build` (หรือ `npm run build` ในโหมด Local)
+   - Deploy Cloudflare (ถ้าแก้ UI/Static ให้ seed `./out` + ถอด `DEPLOY_TOKEN` + Purge Cache) หรืออัปเดต Windows Local Host
+   - Push ขึ้น GitHub `main` และ `docker compose up -d --build` (ถ้าใช้ Docker)
+   - ตรวจเช็ค HTTP `200` ที่ `/`, `/login`, `/api/health` และ `401` ที่ `/api/state` (เมื่อยังไม่ล็อกอิน)
