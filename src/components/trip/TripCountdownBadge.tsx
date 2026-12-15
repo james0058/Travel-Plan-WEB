@@ -254,6 +254,52 @@ function DarkCountdownIcon({ kind }: { kind: TripTimelineKind }) {
   );
 }
 
+function LightTrailingAccent() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="w-4 h-4 shrink-0 overflow-visible"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M4.5 15.5L7.8 8.2L12.5 12.9L4.5 15.5Z"
+        fill="#FFD166"
+        stroke="#4A3B52"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14.5 3.5L15.1 5L16.6 5.6L15.1 6.2L14.5 7.7L13.9 6.2L12.4 5.6L13.9 5Z"
+        fill="#FF8FAB"
+        className="animate-countdown-twinkle"
+        style={{ transformOrigin: "14.5px 5.6px" }}
+      />
+      <circle cx="16.8" cy="10.2" r="1.1" fill="#7CC6FE" />
+      <circle cx="10.5" cy="4.2" r="1" fill="#34D399" />
+    </svg>
+  );
+}
+
+function DarkTrailingAccent() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="w-3.5 h-3.5 shrink-0"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M8 2L9.3 6.7L14 8L9.3 9.3L8 14L6.7 9.3L2 8L6.7 6.7Z"
+        fill="#34D399"
+        stroke="#E5E7EB"
+        strokeWidth="0.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function TripCountdownBadge({ kind, label }: TripCountdownBadgeProps) {
   const { isDark } = useTheme();
 
@@ -262,6 +308,7 @@ export default function TripCountdownBadge({ kind, label }: TripCountdownBadgePr
       <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#E5E7EB] cursor-default select-none whitespace-nowrap shrink-0">
         <DarkCountdownIcon kind={kind} />
         <span>{label}</span>
+        {kind === "ongoing" && <DarkTrailingAccent />}
       </span>
     );
   }
@@ -272,6 +319,7 @@ export default function TripCountdownBadge({ kind, label }: TripCountdownBadgePr
     >
       <LightCountdownIcon kind={kind} />
       <span>{label}</span>
+      {kind === "ongoing" && <LightTrailingAccent />}
     </span>
   );
 }

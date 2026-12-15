@@ -45,10 +45,10 @@ export function getTripTimelineStatus(
     return { kind: "upcoming", label: `อีก ${daysUntil} วัน` };
   }
   if (!Number.isNaN(startMs) && todayUtcMs === startMs && daysAfterEnd <= 0) {
-    return { kind: "ongoing", label: "เริ่มวันนี้! 🎉" };
+    return { kind: "ongoing", label: "เริ่มวันนี้!" };
   }
   if (daysAfterEnd <= 0) {
-    return { kind: "ongoing", label: "กำลังเดินทาง ✨" };
+    return { kind: "ongoing", label: "กำลังเดินทาง" };
   }
   if (daysAfterEnd <= 7) {
     return { kind: "recent", label: `จบแล้ว ${daysAfterEnd} วัน` };
