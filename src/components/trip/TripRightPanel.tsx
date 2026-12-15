@@ -341,7 +341,7 @@ export default function TripRightPanel({
             <div className="relative w-11 h-11 shrink-0">
               <div
                 style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
-                className="w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-xl overflow-hidden"
+                className="dark-cat-avatar w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-xl overflow-hidden"
               >
                 {!failedThumbIds[place.id] && getPlacePhotoSrc(place) ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -393,7 +393,7 @@ export default function TripRightPanel({
                 )}
                 <span
                   style={{ backgroundColor: cat.bgHex, color: cat.textHex }}
-                  className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                  className="dark-cat-pill text-[11px] font-bold px-2 py-0.5 rounded-full"
                 >
                   {cat.labelTh}
                 </span>

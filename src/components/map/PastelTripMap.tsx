@@ -142,8 +142,8 @@ function getDistrictInfo(
   };
 }
 
-const DARK_ACTIVE_REGION_FILLS = ["#7A0C18", "#162A45", "#3B2E12", "#541222", "#1F2937"];
-const DARK_INACTIVE_REGION_FILLS = ["#1A1B1D", "#222326"];
+const DARK_ACTIVE_REGION_FILLS = ["#7A0C18", "#162A45", "#2B303A", "#5C121D", "#1E2D40"];
+const DARK_INACTIVE_REGION_FILLS = ["#181A1F", "#1D2026"];
 
 export default memo(function PastelTripMap({
   places,
@@ -512,7 +512,11 @@ export default memo(function PastelTripMap({
           centroid,
           boxWidth,
           boxHeight,
-          fill: getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
+          fill: isDark
+            ? hasPlaces
+              ? DARK_ACTIVE_REGION_FILLS[idx % DARK_ACTIVE_REGION_FILLS.length]
+              : DARK_INACTIVE_REGION_FILLS[idx % DARK_INACTIVE_REGION_FILLS.length]
+            : getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
           hasPlaces,
           matchedPlaces: matched,
         };
@@ -803,47 +807,22 @@ export default memo(function PastelTripMap({
 
       {/* Interactive SVG Canvas */}
       <div
-        className={`relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 overflow-hidden shadow-inner select-none ${
+        className={`relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border overflow-hidden shadow-inner select-none ${
           isDark
-            ? "border-[#3E4145] bg-gradient-to-br from-[#0F1C2E] via-[#111213] to-[#1A1B1D]"
-            : "border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB]"
+            ? "border-white/10 bg-gradient-to-br from-[#0D1624] via-[#111213] to-[#141619]"
+            : "border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB]"
         }`}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Subtle frame inside the map */}
-        <div
-          className={`pointer-events-none absolute inset-1.5 rounded-[14px] border z-[1] ${
-            isDark
-              ? "border-[#D4AF37]/25"
-              : "border-dashed border-white/85"
-          }`}
-        />
+        {!isDark && (
+          <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-dashed border-white/85 z-[1]" />
+        )}
 
         {isDark ? (
-          <>
-            {/* Tactical Luxury Gold Grid & Compass Rose */}
-            <div
-              className="pointer-events-none absolute inset-0 opacity-20"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(212,175,55,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,175,55,0.22) 1px, transparent 1px)",
-                backgroundSize: "36px 36px",
-              }}
-            />
-            <svg
-              viewBox="0 0 64 64"
-              className="pointer-events-none absolute bottom-14 left-3 w-11 h-11 opacity-80"
-              fill="none"
-              aria-hidden="true"
-            >
-              <circle cx="32" cy="32" r="24" stroke="#D4AF37" strokeWidth="1.4" strokeDasharray="3 3" />
-              <polygon points="32,8 37,28 32,24 27,28" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1.2" />
-              <polygon points="32,56 37,36 32,40 27,36" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
-              <polygon points="8,32 28,27 24,32 28,37" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
-              <polygon points="56,32 36,27 40,32 36,37" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
-              <circle cx="32" cy="32" r="3" fill="#D4AF37" />
-            </svg>
-          </>
+          <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col items-center gap-0.5 text-[10px] font-bold tracking-widest text-[#9CA3AF] opacity-75">
+            <span className="text-[#D4AF37] text-xs leading-none">▲</span>
+            <span>N</span>
+          </div>
         ) : (
           <>
             {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat, Compass) */}
@@ -884,7 +863,7 @@ export default memo(function PastelTripMap({
                 : "inset-x-3 sm:inset-x-auto sm:right-3"
             } sm:w-64 p-3 ${
               isDark
-                ? "rounded-xl border border-[#D4AF37]/80 bg-[#1A1B1D]/96 shadow-[0_14px_30px_rgba(0,0,0,0.75)]"
+                ? "rounded-xl border border-white/10 bg-[#161719]/96 shadow-[0_14px_30px_rgba(0,0,0,0.65)]"
                 : "rounded-3xl border-2 border-[#FF8FAB] bg-gradient-to-br from-[#FFFDF9] via-[#FFF3F8] to-[#FFF9E4] shadow-[0_8px_0_#FFB5CC,0_14px_26px_rgba(157,43,84,0.22)]"
             }`}
           >
@@ -1236,7 +1215,7 @@ export default memo(function PastelTripMap({
                         pointerEvents="none"
                       />
                     )}
-                    {showLandDecor && (
+                    {showLandDecor && !isDark && (
                       <SvgMiniLandDecor
                         kind={decorKind}
                         x={region.centroid[0]}
@@ -1299,7 +1278,7 @@ export default memo(function PastelTripMap({
                       strokeWidth={2.2}
                     />
                     <path d={region.dPath} fill="url(#map-pastel-dots)" />
-                    <SvgMiniLandDecor kind={decorKind} x={cx - 19} y={cy + 8} />
+                    {!isDark && <SvgMiniLandDecor kind={decorKind} x={cx - 19} y={cy + 8} />}
                     <text
                       x={cx}
                       y={cy + 20}
@@ -1402,7 +1381,7 @@ export default memo(function PastelTripMap({
                     <path
                       d={seg.d}
                       fill="none"
-                      stroke={recapMode ? "#F59E0B" : "#FF5D8F"}
+                      stroke={isDark ? "#D4AF37" : recapMode ? "#F59E0B" : "#FF5D8F"}
                       strokeWidth={recapMode ? 3 : 2.2}
                       strokeDasharray={recapMode ? "7 5" : "6 5"}
                       strokeLinecap="round"
@@ -1412,8 +1391,8 @@ export default memo(function PastelTripMap({
                       cx={seg.mid[0]}
                       cy={seg.mid[1]}
                       r={recapMode ? 4.4 : 3.2}
-                      fill={recapMode ? "#FF5D8F" : "#FFD166"}
-                      stroke="#FFFFFF"
+                      fill={isDark ? "#C9182B" : recapMode ? "#FF5D8F" : "#FFD166"}
+                      stroke={isDark ? "#111213" : "#FFFFFF"}
                       strokeWidth={1.4}
                     />
                   </g>
@@ -1659,8 +1638,8 @@ export default memo(function PastelTripMap({
                         <circle
                           r={23}
                           fill="none"
-                          stroke="#FF5D8F"
-                          strokeWidth={3}
+                          stroke={isDark ? "#D4AF37" : "#FF5D8F"}
+                          strokeWidth={isDark ? 2 : 3}
                           strokeDasharray="4 3"
                         />
                       )}

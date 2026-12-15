@@ -2,7 +2,6 @@
 
 import React from "react";
 import { useTheme } from "@/lib/theme/theme-provider";
-import { playThemeSwitchSound } from "@/lib/utils/map-sound";
 
 export default function ThemeSwitchButton({
   className = "",
@@ -14,7 +13,7 @@ export default function ThemeSwitchButton({
   const { isDark, toggleTheme } = useTheme();
 
   const handleToggle = () => {
-    playThemeSwitchSound(!isDark);
+    import("@/lib/utils/map-sound").then((m) => m.playThemeSwitchSound(!isDark));
     toggleTheme();
   };
 
@@ -25,32 +24,20 @@ export default function ThemeSwitchButton({
       onClick={handleToggle}
       title={isDark ? "สลับเป็นโหมดพาสเทล (Light)" : "สลับเป็นโหมดมืดหรู (Obsidian Dark)"}
       aria-label={isDark ? "สลับเป็นโหมดพาสเทล" : "สลับเป็นโหมดมืดหรู"}
-      className={`cartoon-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer transition-all select-none ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-all select-none ${
         isDark
-          ? "bg-[#1A1B1D] text-[#D4AF37] border-[#D4AF37]/70 hover:border-[#D4AF37] shadow-[0_2px_0_#000000]"
-          : "bg-[#111213] text-[#E5C76B] border-[#3E4145] hover:border-[#D4AF37] shadow-[0_2px_0_#222326]"
+          ? "bg-[#1E2023] hover:bg-[#27292E] text-[#E4E4E7] border-white/10"
+          : "bg-[#161719] hover:bg-[#222326] text-[#F4F4F5] border-[#3E4145] shadow-[0_2px_0_#111213]"
       } ${className}`}
     >
       {isDark ? (
-        <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="5" fill="#FFD166" stroke="#D4AF37" strokeWidth="1.5" />
-          <path
-            d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
-            stroke="#E5C76B"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="#E4E4E7" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
         </svg>
       ) : (
-        <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
-          <path
-            d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"
-            fill="#D4AF37"
-            stroke="#E5C76B"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <path d="M17.5 4.5 18.4 6.6 20.5 7.5 18.4 8.4 17.5 10.5 16.6 8.4 14.5 7.5 16.6 6.6Z" fill="#7A0C18" stroke="#D4AF37" strokeWidth="0.9" />
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="#D4AF37" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" />
         </svg>
       )}
       {!compact && (
