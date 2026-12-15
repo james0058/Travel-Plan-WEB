@@ -363,21 +363,21 @@ function HomePageContent() {
               : "cartoon-card p-3.5 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden flex flex-col gap-2.5 sm:gap-3"
           }
         >
-          {/* Row 1: Cover + Full-width Title & Description */}
-          <div className="flex items-center gap-3 sm:gap-4 w-full min-w-0">
+          {/* Row 1: Cover on left; Title (top half) & Delete (bottom half) on right */}
+          <div className="flex items-stretch gap-3 sm:gap-4 w-full min-w-0">
             {canEditTrip ? (
               <button
                 type="button"
                 onClick={() => setShowEditCover(true)}
                 title="แก้ไขรูปปกทริป"
-                className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
+                className="relative group shrink-0 self-center cursor-pointer rounded-2xl focus:outline-none"
               >
                 {activeTrip.coverGifUrl ? (
                   <div
                     className={
                       isDark
-                        ? "w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 overflow-hidden bg-[#161920]"
-                        : "w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden bg-[#FFF3B0]"
+                        ? "w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border border-white/15 overflow-hidden bg-[#161920]"
+                        : "w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden bg-[#FFF3B0]"
                     }
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -388,12 +388,12 @@ function HomePageContent() {
                     />
                   </div>
                 ) : isDark ? (
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase">
+                  <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase">
                     {activeTrip.title.trim().slice(0, 2) || "PT"}
                   </div>
                 ) : (
-                  <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md bg-[#FFF3B0]/70 flex items-center justify-center">
-                    <TravelBearMascot className="w-12 h-12 sm:w-16 sm:h-16" />
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md bg-[#FFF3B0]/70 flex items-center justify-center">
+                    <TravelBearMascot className="w-14 h-14 sm:w-16 sm:h-16" />
                   </div>
                 )}
                 <span
@@ -410,8 +410,8 @@ function HomePageContent() {
               <div
                 className={
                   isDark
-                    ? "w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 overflow-hidden shrink-0 bg-[#161920]"
-                    : "w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden shrink-0 bg-[#FFF3B0]"
+                    ? "w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border border-white/15 overflow-hidden shrink-0 self-center bg-[#161920]"
+                    : "w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden shrink-0 self-center bg-[#FFF3B0]"
                 }
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -422,115 +422,118 @@ function HomePageContent() {
                 />
               </div>
             ) : isDark ? (
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase shrink-0">
+              <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase shrink-0 self-center">
                 {activeTrip.title.trim().slice(0, 2) || "PT"}
               </div>
             ) : (
-              <TravelBearMascot className="w-14 h-14 sm:w-16 sm:h-16 shrink-0" />
+              <TravelBearMascot className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 self-center" />
             )}
 
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1
-                  className={
-                    isDark
-                      ? "text-lg sm:text-2xl font-semibold tracking-tight text-white"
-                      : "text-lg sm:text-2xl font-extrabold text-[#4A3B52]"
-                  }
-                >
-                  {activeTrip.title}
-                </h1>
-                {!isDark && <SparkleDecor className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />}
+            <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5 gap-1.5">
+              <div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <h1
+                    className={
+                      isDark
+                        ? "text-lg sm:text-2xl font-semibold tracking-tight text-white truncate"
+                        : "text-lg sm:text-2xl font-extrabold text-[#4A3B52] truncate"
+                    }
+                  >
+                    {activeTrip.title}
+                  </h1>
+                  {!isDark && <SparkleDecor className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />}
+                </div>
+                {activeTrip.description ? (
+                  <p className="text-xs sm:text-sm text-[#5C4B66] mt-0.5 max-w-2xl truncate">
+                    {activeTrip.description}
+                  </p>
+                ) : null}
               </div>
-              {activeTrip.description ? (
-                <p className="text-xs sm:text-sm text-[#5C4B66] mt-0.5 max-w-2xl">
-                  {activeTrip.description}
-                </p>
-              ) : null}
+
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteTrip(true)}
+                  className="cartoon-btn self-start px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>ลบทริป</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Row 2: Metadata (Left) + Delete Trip (Right) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-            {isDark ? (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-[#9CA3AF] flex-1 min-w-0">
-                {canEditTrip ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditDates(true)}
-                    title="แก้ไขช่วงเวลาทริป"
-                    className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer whitespace-nowrap"
-                  >
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
-                    </span>
-                    <Edit3 className="w-3 h-3 opacity-70 shrink-0" />
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+          {/* Row 2: Below cover image — All metadata in ONE single horizontal line */}
+          {isDark ? (
+            <div className="flex flex-nowrap items-center gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[11px] sm:text-xs text-[#9CA3AF]">
+              {canEditTrip ? (
+                <button
+                  type="button"
+                  onClick={() => setShowEditDates(true)}
+                  title="แก้ไขช่วงเวลาทริป"
+                  className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span>
                     {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
                   </span>
-                )}
-                <span className="text-white/25">·</span>
-                <span className="whitespace-nowrap">{tripPlaces.length} สถานที่</span>
-                <span className="text-white/25">·</span>
-                <span className="text-[#D1D5DB] font-medium whitespace-nowrap">{tripTimeline.label}</span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold flex-1 min-w-0">
-                {canEditTrip ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowEditDates(true)}
-                    title="แก้ไขช่วงเวลาทริป"
-                    className="cartoon-btn inline-flex items-center gap-1 bg-white hover:bg-[#FFF5FA] px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer whitespace-nowrap"
-                  >
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
-                    </span>
-                    <Edit3 className="w-3 h-3 opacity-80 shrink-0" />
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] whitespace-nowrap">
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <Edit3 className="w-3 h-3 opacity-70 shrink-0" />
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
+                </span>
+              )}
+              <span className="text-white/25 shrink-0">·</span>
+              <span className="whitespace-nowrap shrink-0">{tripPlaces.length} สถานที่</span>
+              <span className="text-white/25 shrink-0">·</span>
+              <span className="text-[#D1D5DB] font-medium whitespace-nowrap shrink-0">{tripTimeline.label}</span>
+            </div>
+          ) : (
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[10.5px] sm:text-xs font-bold">
+              {canEditTrip ? (
+                <button
+                  type="button"
+                  onClick={() => setShowEditDates(true)}
+                  title="แก้ไขช่วงเวลาทริป"
+                  className="cartoon-btn inline-flex items-center gap-1 bg-white hover:bg-[#FFF5FA] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <span>
                     {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
                   </span>
-                )}
-                <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#BCE0FD] text-[#075985] whitespace-nowrap">
-                  <Sparkles className="w-3.5 h-3.5 text-[#7CC6FE] shrink-0" />
-                  ปักหมุดแล้ว {tripPlaces.length} สถานที่
+                  <Edit3 className="w-3 h-3 opacity-80 shrink-0" />
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 bg-white/90 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] whitespace-nowrap shrink-0">
+                  <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-extrabold whitespace-nowrap ${
-                    tripTimeline.kind === "upcoming"
-                      ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
-                      : tripTimeline.kind === "ongoing"
-                      ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
-                      : tripTimeline.kind === "recent"
-                      ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
-                      : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  {tripTimeline.label}
+              )}
+              <span className="inline-flex items-center gap-1 bg-white/90 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#BCE0FD] text-[#075985] whitespace-nowrap shrink-0">
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#7CC6FE] shrink-0" />
+                <span>
+                  <span className="hidden sm:inline">ปักหมุดแล้ว </span>
+                  {tripPlaces.length} สถานที่
                 </span>
-              </div>
-            )}
-
-            {isOwner && (
-              <button
-                type="button"
-                onClick={() => setShowDeleteTrip(true)}
-                className="cartoon-btn ml-auto px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border font-extrabold whitespace-nowrap shrink-0 ${
+                  tripTimeline.kind === "upcoming"
+                    ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
+                    : tripTimeline.kind === "ongoing"
+                    ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
+                    : tripTimeline.kind === "recent"
+                    ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
+                    : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
+                }`}
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>ลบทริป</span>
-              </button>
-            )}
-          </div>
+                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                {tripTimeline.label}
+              </span>
+            </div>
+          )}
         </section>
 
         {myUnpaidExpenses.length > 0 && (
