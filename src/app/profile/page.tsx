@@ -20,6 +20,8 @@ import {
   TravelBearMascot,
 } from "@/components/cartoon/Mascots";
 import TravelAtlasSection from "@/components/profile/TravelAtlasSection";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
 import { isUserTripMember, useTripAppStore } from "@/lib/store/trip-store";
 import {
   getTripTimelineStatus,
@@ -115,11 +117,11 @@ export default function ProfilePage() {
                 href="/admin"
                 className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/nav-admin.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+                <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
                 <span>Admin</span>
               </Link>
             )}
+            <ThemeSwitchButton />
           </div>
 
           <div className="flex items-center gap-1.5">

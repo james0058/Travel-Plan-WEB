@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
 import { triggerFloralPortalNavigation } from "@/components/auth/FloralPortalTransition";
 import {
   CloudMascot,
@@ -118,6 +120,9 @@ export default function LoginView() {
             </h1>
             <SparkleDecor className="w-5 h-5" />
           </div>
+          <div className="absolute top-4 right-4">
+            <ThemeSwitchButton />
+          </div>
         </div>
 
         {authError && (
@@ -159,8 +164,7 @@ export default function LoginView() {
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#FFF0F6] to-[#D6EEFF] border-2 border-[#7CC6FE] shadow-[0_4px_0_#7CC6FE] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BCE0FD] flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/nav-trip.gif" alt="" className="w-8 h-8 object-contain" />
+                  <ThemedIcon name="nav-trip" className="w-8 h-8 object-contain" />
                 </div>
                 <span className="text-sm font-extrabold text-[#4A3B52]">
                   ไปหน้า Trip
@@ -174,8 +178,7 @@ export default function LoginView() {
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#EDE2FF] to-[#FFF3B0] border-2 border-[#B185DB] shadow-[0_4px_0_#B185DB] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#D8B4FE] flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/nav-admin.gif" alt="" className="w-8 h-8 object-contain" />
+                  <ThemedIcon name="nav-admin" className="w-8 h-8 object-contain" />
                 </div>
                 <span className="text-sm font-extrabold text-[#4A3B52]">
                   เข้าหน้า Admin

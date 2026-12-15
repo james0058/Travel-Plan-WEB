@@ -144,3 +144,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
    - Deploy Cloudflare (ถ้าแก้ UI/Static ให้ seed `./out` + ถอด `DEPLOY_TOKEN` + Purge Cache) หรืออัปเดต Windows Local Host
    - Push ขึ้น GitHub `main` และ `docker compose up -d --build` (ถ้าใช้ Docker)
    - ตรวจเช็ค HTTP `200` ที่ `/`, `/login`, `/api/health` และ `401` ที่ `/api/state` (เมื่อยังไม่ล็อกอิน)
+
+
+---
+
+## 6. Versioning Standard (SemVer) & Dual Theme Standard (`v1.0.0`)
+
+- **Semantic Versioning (`X.Y.Z`) — ต้องอัปเดตใน `package.json`, Footer (`layout.tsx`), และหน้า `/admin` ทุกครั้งที่ออกเวอร์ชัน:**
+  - **`X.0.0` (Major Change):** เปลี่ยนสถาปัตยกรรมหลัก, เพิ่มโหมด/ธีมหลักใหม่ทั้งระบบ, หรือเปลี่ยนโครงสร้างใหญ่ (เช่น `v1.0.0` เปิดตัว Obsidian Luxury Dark Theme)
+  - **`0.X.0` (Minor Change):** เพิ่มฟีเจอร์ใหม่หรือปรับปรุงความสามารถโดยไม่กระทบโครงสร้างหลัก
+  - **`0.0.X` (Patch / Bug Fix):** แก้บัค, ปรับ Performance, หรือแก้ไขรายละเอียดเล็กน้อย
+- **Dual Theme Standard (Pastel Light vs Obsidian Luxury Dark):**
+  - สลับธีมผ่าน `ThemeProvider` ([theme-provider.tsx](src/lib/theme/theme-provider.tsx)) + `ThemeSwitchButton` ([ThemeSwitchButton.tsx](src/components/ui/ThemeSwitchButton.tsx)) บน Navbar ทุกหน้า (จำค่าใน `localStorage` key `puffytrip_theme`)
+  - **Obsidian Luxury Dark Palette:** 45% Matte Obsidian (`#111213` / `#1A1B1D`), 20% Smoked Basalt (`#222326` / `#3E4145`), 18% Crimson (`#7A0C18`), 10% Midnight (`#0F1C2E`), 7% Gold (`#D4AF37`) พร้อมฟอนต์ `Prompt` + `Cinzel`
+  - **Icons:** ใช้ `<ThemedIcon name="..." />` ([ThemedIcon.tsx](src/components/ui/ThemedIcon.tsx)) แทนการวาง `<img src="/icons/*.gif">` ตรงๆ เพื่อให้สลับระหว่าง GIF พาสเทล (Light) และ Metallic Gold & Crimson SVG (Dark) ได้อัตโนมัติ

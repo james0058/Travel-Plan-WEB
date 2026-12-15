@@ -7,6 +7,7 @@ import type { Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { ArrowLeft, Minus, Plus, Sparkles } from "lucide-react";
 import { CloudMascot } from "@/components/cartoon/Mascots";
+import { useTheme } from "@/lib/theme/theme-provider";
 import {
   CartoonBalloon,
   CartoonBird,
@@ -141,6 +142,9 @@ function getDistrictInfo(
   };
 }
 
+const DARK_ACTIVE_REGION_FILLS = ["#7A0C18", "#162A45", "#3B2E12", "#541222", "#1F2937"];
+const DARK_INACTIVE_REGION_FILLS = ["#1A1B1D", "#222326"];
+
 export default memo(function PastelTripMap({
   places,
   tripCountries,
@@ -154,6 +158,7 @@ export default memo(function PastelTripMap({
   recapMode = false,
   recapPhotoCountByPlace,
 }: PastelTripMapProps) {
+  const { isDark } = useTheme();
   const availableTabs = useMemo(() => {
     const set = new Set<string>(
       alwaysShowSystemCountries ? ["TH", "JP", "OTHER"] : tripCountries
@@ -474,7 +479,11 @@ export default memo(function PastelTripMap({
             centroid,
             boxWidth,
             boxHeight,
-            fill: getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
+            fill: isDark
+              ? hasPlaces
+                ? DARK_ACTIVE_REGION_FILLS[idx % DARK_ACTIVE_REGION_FILLS.length]
+                : DARK_INACTIVE_REGION_FILLS[idx % DARK_INACTIVE_REGION_FILLS.length]
+              : getDistinctRegionColor(code || rawLabel, idx, hasPlaces),
             hasPlaces,
             matchedPlaces: matched,
           };
@@ -512,6 +521,7 @@ export default memo(function PastelTripMap({
   }, [
     activeCountry,
     computedFeatures,
+    isDark,
     placesByProvince,
     provincePlaces,
     selectedProvince,
@@ -793,62 +803,125 @@ export default memo(function PastelTripMap({
 
       {/* Interactive SVG Canvas */}
       <div
-        className="relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB] overflow-hidden shadow-inner select-none"
+        className={`relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border-2 overflow-hidden shadow-inner select-none ${
+          isDark
+            ? "border-[#3E4145] bg-gradient-to-br from-[#0F1C2E] via-[#111213] to-[#1A1B1D]"
+            : "border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB]"
+        }`}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Subtle dashed storybook frame inside the map */}
-        <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-dashed border-white/85 z-[1]" />
+        {/* Subtle frame inside the map */}
+        <div
+          className={`pointer-events-none absolute inset-1.5 rounded-[14px] border z-[1] ${
+            isDark
+              ? "border-[#D4AF37]/25"
+              : "border-dashed border-white/85"
+          }`}
+        />
 
-        {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat, Compass) */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
-          <CloudMascot className="w-12 h-8" />
-          <CartoonBird className="w-7 h-6 animate-fly-plane -mt-3" color="#FFD166" />
-        </div>
-        <div className="pointer-events-none absolute top-2.5 right-3 flex items-center gap-1.5 opacity-95">
-          <CartoonBird className="w-6 h-5 animate-bounce-soft mt-2" color="#FFB5CC" />
-          <CartoonSun className="w-10 h-10 animate-wiggle-cute" />
-        </div>
-        <div className="pointer-events-none absolute top-20 left-3 opacity-80 animate-bounce-soft">
-          <CartoonBalloon className="w-8 h-10" />
-        </div>
-        <div className="pointer-events-none absolute top-24 right-2.5 opacity-80 animate-float-cloud">
-          <CloudMascot className="w-10 h-7" />
-        </div>
-        <div className="pointer-events-none absolute bottom-24 left-3 opacity-90 animate-wiggle-cute">
-          <CartoonCompass className="w-10 h-10" />
-        </div>
-        <div className="pointer-events-none absolute bottom-12 left-2.5 flex items-end gap-0.5 opacity-90">
-          <CartoonMountain className="w-14 h-11" />
-          <CartoonTree className="w-6 h-8 -ml-2 animate-wiggle-cute" />
-        </div>
-        <div className="pointer-events-none absolute bottom-12 right-14 flex items-end gap-1 opacity-90">
-          <CartoonBird className="w-6 h-5 animate-fly-plane mb-4" color="#A8DCFF" />
-          <CartoonSailboat className="w-11 h-10 animate-float-cloud" />
-        </div>
+        {isDark ? (
+          <>
+            {/* Tactical Luxury Gold Grid & Compass Rose */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-20"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(212,175,55,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(212,175,55,0.22) 1px, transparent 1px)",
+                backgroundSize: "36px 36px",
+              }}
+            />
+            <svg
+              viewBox="0 0 64 64"
+              className="pointer-events-none absolute bottom-14 left-3 w-11 h-11 opacity-80"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="32" cy="32" r="24" stroke="#D4AF37" strokeWidth="1.4" strokeDasharray="3 3" />
+              <polygon points="32,8 37,28 32,24 27,28" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1.2" />
+              <polygon points="32,56 37,36 32,40 27,36" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
+              <polygon points="8,32 28,27 24,32 28,37" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
+              <polygon points="56,32 36,27 40,32 36,37" fill="#222326" stroke="#D4AF37" strokeWidth="1.2" />
+              <circle cx="32" cy="32" r="3" fill="#D4AF37" />
+            </svg>
+          </>
+        ) : (
+          <>
+            {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat, Compass) */}
+            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
+              <CloudMascot className="w-12 h-8" />
+              <CartoonBird className="w-7 h-6 animate-fly-plane -mt-3" color="#FFD166" />
+            </div>
+            <div className="pointer-events-none absolute top-2.5 right-3 flex items-center gap-1.5 opacity-95">
+              <CartoonBird className="w-6 h-5 animate-bounce-soft mt-2" color="#FFB5CC" />
+              <CartoonSun className="w-10 h-10 animate-wiggle-cute" />
+            </div>
+            <div className="pointer-events-none absolute top-20 left-3 opacity-80 animate-bounce-soft">
+              <CartoonBalloon className="w-8 h-10" />
+            </div>
+            <div className="pointer-events-none absolute top-24 right-2.5 opacity-80 animate-float-cloud">
+              <CloudMascot className="w-10 h-7" />
+            </div>
+            <div className="pointer-events-none absolute bottom-24 left-3 opacity-90 animate-wiggle-cute">
+              <CartoonCompass className="w-10 h-10" />
+            </div>
+            <div className="pointer-events-none absolute bottom-12 left-2.5 flex items-end gap-0.5 opacity-90">
+              <CartoonMountain className="w-14 h-11" />
+              <CartoonTree className="w-6 h-8 -ml-2 animate-wiggle-cute" />
+            </div>
+            <div className="pointer-events-none absolute bottom-12 right-14 flex items-end gap-1 opacity-90">
+              <CartoonBird className="w-6 h-5 animate-fly-plane mb-4" color="#A8DCFF" />
+              <CartoonSailboat className="w-11 h-10 animate-float-cloud" />
+            </div>
+          </>
+        )}
 
-        {/* Sweet-Treats Rectangular Hover / Hold Province Card (Country Layer only) */}
+        {/* Hover / Hold Province Card (Country Layer only) */}
         {sweetPreviewRegion && (
           <div
             className={`pointer-events-none absolute z-30 top-12 animate-pop-in ${
               sweetPreviewRegion.centroid[0] > 300
                 ? "inset-x-3 sm:inset-x-auto sm:left-3"
                 : "inset-x-3 sm:inset-x-auto sm:right-3"
-            } sm:w-64 rounded-3xl border-2 border-[#FF8FAB] bg-gradient-to-br from-[#FFFDF9] via-[#FFF3F8] to-[#FFF9E4] shadow-[0_8px_0_#FFB5CC,0_14px_26px_rgba(157,43,84,0.22)] p-3`}
+            } sm:w-64 p-3 ${
+              isDark
+                ? "rounded-xl border border-[#D4AF37]/80 bg-[#1A1B1D]/96 shadow-[0_14px_30px_rgba(0,0,0,0.75)]"
+                : "rounded-3xl border-2 border-[#FF8FAB] bg-gradient-to-br from-[#FFFDF9] via-[#FFF3F8] to-[#FFF9E4] shadow-[0_8px_0_#FFB5CC,0_14px_26px_rgba(157,43,84,0.22)]"
+            }`}
           >
-            {/* Candy & Sweets corner decorations */}
-            <div className="flex items-center justify-between gap-1 pb-2 border-b border-dashed border-[#FFD0E1]">
+            {/* Header */}
+            <div
+              className={`flex items-center justify-between gap-1 pb-2 border-b ${
+                isDark ? "border-[#3E4145]" : "border-dashed border-[#FFD0E1]"
+              }`}
+            >
               <div className="flex items-center gap-1.5 min-w-0">
-                <CartoonIceCream className="w-7 h-8 shrink-0 animate-bounce-soft" />
+                {!isDark && (
+                  <CartoonIceCream className="w-7 h-8 shrink-0 animate-bounce-soft" />
+                )}
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-extrabold text-[#9D2B54] truncate">
+                  <p
+                    className={`text-xs sm:text-sm font-extrabold truncate ${
+                      isDark ? "text-[#D4AF37]" : "text-[#9D2B54]"
+                    }`}
+                  >
                     {sweetPreviewRegion.label}
                   </p>
-                  <p className="text-[10px] font-bold text-[#8A5A36]">
+                  <p
+                    className={`text-[10px] font-bold ${
+                      isDark ? "text-[#9CA3AF]" : "text-[#8A5A36]"
+                    }`}
+                  >
                     ปักหมุดไว้ {sweetPreviewRegion.matchedPlaces.length} สถานที่
                   </p>
                 </div>
               </div>
-              <CartoonDonut className="w-7 h-7 shrink-0 animate-wiggle-cute" />
+              {isDark ? (
+                <span className="px-2 py-0.5 rounded bg-[#7A0C18] border border-[#D4AF37]/60 text-[10px] font-extrabold text-[#F3F4F6] shrink-0">
+                  {sweetPreviewRegion.matchedPlaces.length}
+                </span>
+              ) : (
+                <CartoonDonut className="w-7 h-7 shrink-0 animate-wiggle-cute" />
+              )}
             </div>
 
             <div className="mt-2 space-y-1.5 max-h-44 overflow-hidden">

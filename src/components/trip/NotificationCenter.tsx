@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, CheckCheck, Sparkles, X } from "lucide-react";
 import { PlaneMascot, SparkleDecor } from "@/components/cartoon/Mascots";
+import ThemedIcon from "@/components/ui/ThemedIcon";
 import type {
   TripNotificationItem,
   TripNotificationKind,
@@ -78,10 +79,8 @@ export function NotificationBell({
             : "bg-white text-[#6E5A78] border-[#E8D5E5] hover:border-[#FFB5CC]"
         }`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/icons/nav-bell.gif"
-          alt=""
+        <ThemedIcon
+          name="nav-bell"
           className={`w-5 h-5 object-contain ${unreadCount > 0 ? "animate-bounce" : ""}`}
         />
         {unreadCount > 0 && (
@@ -96,8 +95,7 @@ export function NotificationBell({
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E6F0]">
             <div>
               <p className="text-sm font-extrabold text-[#4A3B52] flex items-center gap-1.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/nav-bell.gif" alt="" className="w-5 h-5 object-contain shrink-0" />
+                <ThemedIcon name="nav-bell" className="w-5 h-5 object-contain shrink-0" />
                 <span>การแจ้งเตือน</span>
                 {unreadCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#D6336C] text-[10px] font-extrabold">

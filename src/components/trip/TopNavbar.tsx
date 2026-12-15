@@ -6,6 +6,8 @@ import { Check, ChevronDown, Clock } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
 import type { TripNotificationItem } from "@/lib/hooks/useTripNotifications";
 import {
   getTripTimelineStatus,
@@ -207,14 +209,14 @@ export default function TopNavbar({
             onClick={onOpenCreateTrip}
             className="cartoon-btn px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1.5 cursor-pointer"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/nav-create.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+            <ThemedIcon name="nav-create" className="w-4 h-4 object-contain shrink-0" />
             <span>สร้างแพลน</span>
           </button>
         </div>
 
         {/* Profile, Notifications, Admin & Logout */}
         <div className="flex items-center gap-2">
+          <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
 
           {isAdmin && (
@@ -222,8 +224,7 @@ export default function TopNavbar({
               href="/admin"
               className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/nav-admin.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+              <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
               <span>Admin</span>
             </Link>
           )}
@@ -232,8 +233,7 @@ export default function TopNavbar({
             href="/profile"
             className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/nav-profile.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+            <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />
             <span>Profile</span>
           </Link>
 

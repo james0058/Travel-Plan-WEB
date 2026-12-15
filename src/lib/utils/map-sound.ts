@@ -295,18 +295,20 @@ export function playUiPressSound(): void {
     try {
       const t = ctx.currentTime;
 
-      // 1. Soft wooden latch tap (same warm family as the brown door)
+      // 1. Soft wooden latch tap (or deep mechanical click in Obsidian Dark)
+      const isDark = isDarkThemeActive();
       const tapOsc = ctx.createOscillator();
       const tapGain = ctx.createGain();
       tapOsc.type = "triangle";
-      tapOsc.frequency.setValueAtTime(320, t);
-      tapOsc.frequency.exponentialRampToValueAtTime(135, t + 0.045);
-      tapGain.gain.setValueAtTime(0.11, t);
-      tapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      tapOsc.frequency.setValueAtTime(isDark ? 190 : 320, t);
+      tapOsc.frequency.exponentialRampToValueAtTime(isDark ? 95 : 135, t + 0.045);
+      tapGain.gain.setValueAtTime(isDark ? 0.14 : 0.11, t);
+      tapGain.gain.exponentialRampToValueAtTime(0.001, t + (isDark ? 0.055 : 0.05));
       tapOsc.connect(tapGain);
       tapGain.connect(ctx.destination);
       tapOsc.start(t);
       tapOsc.stop(t + 0.055);
+      if (isDark) return;
 
       // 2. Cute pastel sparkle note
       const bellOsc = ctx.createOscillator();
@@ -573,4 +575,51 @@ export function playAddPlusSound(): void {
       // Ignore audio errors
     }
   });
+}
+
+function isDarkThemeActive(): boolean {
+  return typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+}
+
+/**
+ * Weighted mechanical lock click when switching to Obsidian Dark,
+ * or bright pastel chime when switching back to Pastel Light.
+ */
+export function playThemeSwitchSound(toDark: boolean): void {
+  const ctx = getAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+  try {
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    if (toDark) {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(220, t);
+      osc.frequency.exponentialRampToValueAtTime(75, t + 0.09);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    } else {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, t);
+      osc.frequency.exponentialRampToValueAtTime(780, t + 0.11);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    }
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+export function isDarkSoundMode(): boolean {
+  return isDarkThemeActive();
 }

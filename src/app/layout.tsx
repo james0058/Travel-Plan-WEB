@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Fredoka, Mali } from "next/font/google";
+import { Cinzel, Fredoka, Mali, Prompt } from "next/font/google";
 import FloralPortalTransition from "@/components/auth/FloralPortalTransition";
 import { BrownBearIcon } from "@/components/cartoon/Mascots";
 import GlobalUiSoundEffects from "@/components/ui/GlobalUiSoundEffects";
+import { ThemeProvider } from "@/lib/theme/theme-provider";
 import "./globals.css";
 
 const fredoka = Fredoka({
@@ -16,6 +17,18 @@ const mali = Mali({
   variable: "--font-mali",
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+const prompt = Prompt({
+  variable: "--font-prompt",
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -45,19 +58,35 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={`${fredoka.variable} ${mali.variable} h-full antialiased`}>
+    <html
+      lang="th"
+      suppressHydrationWarning
+      className={`${fredoka.variable} ${mali.variable} ${prompt.variable} ${cinzel.variable} h-full antialiased`}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{if(localStorage.getItem('puffytrip_theme')==='dark'){document.documentElement.dataset.theme='dark';document.documentElement.classList.add('theme-dark');}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#FFF9F0] text-[#4A3B52] selection:bg-[#FFD6E8] selection:text-[#6B2150]">
-        <GlobalUiSoundEffects />
-        <FloralPortalTransition />
-        <div id="puffytrip-stage" className="flex-1">
-          {children}
-        </div>
-        <footer className="py-3 px-4 flex items-center justify-center">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/85 border border-[#F0D9E8] text-xs font-bold text-[#6E5A78]">
-            <span>By James</span>
-            <BrownBearIcon className="w-5 h-5" />
-          </span>
-        </footer>
+        <ThemeProvider>
+          <GlobalUiSoundEffects />
+          <FloralPortalTransition />
+          <div id="puffytrip-stage" className="flex-1">
+            {children}
+          </div>
+          <footer className="py-3 px-4 flex items-center justify-center">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/85 border border-[#F0D9E8] text-xs font-bold text-[#6E5A78]">
+              <span>By James</span>
+              <BrownBearIcon className="w-5 h-5" />
+              <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[10px] font-extrabold tracking-wide">
+                v1.0.0
+              </span>
+            </span>
+          </footer>
+        </ThemeProvider>
         <Script
           src="https://accounts.google.com/gsi/client"
           strategy="afterInteractive"

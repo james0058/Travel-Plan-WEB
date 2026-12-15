@@ -49,7 +49,66 @@ const STREAK_COLORS = [
   "rgba(255, 255, 255, 0.7)",
 ];
 
+const DARK_STREAK_COLORS = [
+  "rgba(212, 175, 55, 0.58)",
+  "rgba(122, 12, 24, 0.62)",
+  "rgba(201, 24, 43, 0.48)",
+  "rgba(229, 199, 107, 0.45)",
+  "rgba(15, 28, 46, 0.55)",
+];
+
+function createDarkEmberSprites(): HTMLCanvasElement[] {
+  const palettes = [
+    { outer: "#D4AF37", inner: "#F5D77F", core: "#7A0C18" },
+    { outer: "#7A0C18", inner: "#C9182B", core: "#D4AF37" },
+    { outer: "#E5C76B", inner: "#FFF3B0", core: "#111213" },
+  ];
+  return palettes.map((pal) => {
+    const c = document.createElement("canvas");
+    c.width = 56;
+    c.height = 56;
+    const ctx = c.getContext("2d");
+    if (!ctx) return c;
+    ctx.translate(28, 28);
+    // Sharp 4-point luxury diamond shard
+    ctx.fillStyle = pal.outer;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(7, -7);
+    ctx.lineTo(22, 0);
+    ctx.lineTo(7, 7);
+    ctx.lineTo(0, 22);
+    ctx.lineTo(-7, 7);
+    ctx.lineTo(-22, 0);
+    ctx.lineTo(-7, -7);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = pal.inner;
+    ctx.beginPath();
+    ctx.moveTo(0, -12);
+    ctx.lineTo(4, -4);
+    ctx.lineTo(12, 0);
+    ctx.lineTo(4, 4);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-4, 4);
+    ctx.lineTo(-12, 0);
+    ctx.lineTo(-4, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = pal.core;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    return c;
+  });
+}
+
 function createFlowerSprites(): HTMLCanvasElement[] {
+  if (typeof document !== "undefined" && document.documentElement.dataset.theme === "dark") {
+    return createDarkEmberSprites();
+  }
   return FLOWER_COLORS.map((pal) => {
     const c = document.createElement("canvas");
     c.width = 56;
@@ -255,12 +314,14 @@ export default function FloralPortalTransition() {
       spriteIdx: i % sprites.length,
     }));
 
+    const isDarkPortal = document.documentElement.dataset.theme === "dark";
+    const activeStreaks = isDarkPortal ? DARK_STREAK_COLORS : STREAK_COLORS;
     const streaks: WarpStreak[] = Array.from({ length: 20 }, (_, i) => ({
       angle: (i / 20) * Math.PI * 2 + Math.random() * 0.14,
       z: 0.28 + Math.random() * 1.85,
       speed: 1.95 + Math.random() * 1.15,
       len: 0.18 + Math.random() * 0.24,
-      color: STREAK_COLORS[i % STREAK_COLORS.length],
+      color: activeStreaks[i % activeStreaks.length],
       width: 1.8 + Math.random() * 2.0,
     }));
 

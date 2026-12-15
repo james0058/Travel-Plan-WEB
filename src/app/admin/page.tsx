@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import UserActivityModal from "@/components/admin/UserActivityModal";
+import ThemedIcon from "@/components/ui/ThemedIcon";
+import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
 import { CloudMascot, PlaneMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
 import {
   ACTIVITY_FILTER_OPTIONS,
@@ -395,22 +397,24 @@ export default function AdminPage() {
               href="/profile"
               className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] text-xs font-bold flex items-center gap-1"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/nav-profile.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+              <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />
               Profile
             </Link>
           </div>
 
           <div className="flex items-center gap-1.5">
             <PlaneMascot className="w-9 h-9" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/nav-admin.gif" alt="" className="w-6 h-6 object-contain shrink-0" />
+            <ThemedIcon name="nav-admin" className="w-6 h-6 object-contain shrink-0" />
             <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#B185DB]">Admin</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border border-[#FF8FAB]/50 text-[10px] font-extrabold">
+              v1.0.0
             </span>
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeSwitchButton />
             <button
               type="button"
               onClick={handleRefreshAll}

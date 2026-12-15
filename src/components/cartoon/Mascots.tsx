@@ -1,8 +1,23 @@
 "use client";
 
 import React from "react";
+import { useTheme } from "@/lib/theme/theme-provider";
 
 export function CloudMascot({ className = "w-14 h-10" }: { className?: string }) {
+  const { isDark } = useTheme();
+  if (isDark) {
+    return (
+      <svg viewBox="0 0 120 80" className={className} fill="none" aria-hidden="true">
+        <path
+          d="M24 58h72c10 0 18-7.5 18-17s-7.5-16.5-17-17.5C93.5 12 83 5 70 5c-12 0-22 8-24.5 19C31 24 20 33 20 44c0 8 3 14 4 14Z"
+          fill="#1A1B1D"
+          stroke="#D4AF37"
+          strokeWidth="2.5"
+        />
+        <path d="M36 46h48" stroke="#7A0C18" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 120 80" className={`${className} animate-float-cloud`} fill="none">
       <path
@@ -26,6 +41,26 @@ export function CloudMascot({ className = "w-14 h-10" }: { className?: string })
 }
 
 export function PlaneMascot({ className = "w-12 h-12" }: { className?: string }) {
+  const { isDark } = useTheme();
+  if (isDark) {
+    return (
+      <svg viewBox="0 0 96 96" className={`${className} animate-fly-plane`} fill="none">
+        <path d="M8 54 L26 50" stroke="#D4AF37" strokeWidth="2.2" strokeLinecap="round" opacity="0.65" />
+        <path d="M12 60 L22 57" stroke="#7A0C18" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+        <path d="M40 36 L26 14 L38 14 L58 32 Z" fill="#222326" stroke="#D4AF37" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M22 44 L14 24 L23 24 L35 38 Z" fill="#7A0C18" stroke="#D4AF37" strokeWidth="2.5" strokeLinejoin="round" />
+        <path
+          d="M18 48 L36 33 L74 37 L90 48 L74 59 L36 62 Z"
+          fill="#1A1B1D"
+          stroke="#D4AF37"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+        <path d="M62 39 L78 44 L78 52 L62 57 Z" fill="#0F1C2E" stroke="#E5C76B" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M42 54 L28 82 L40 82 L62 56 Z" fill="#7A0C18" stroke="#D4AF37" strokeWidth="2.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 96 96" className={`${className} animate-fly-plane`} fill="none">
       {/* Trail bubbles */}
@@ -91,6 +126,22 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
 }
 
 export function TravelBearMascot({ className = "w-20 h-20" }: { className?: string }) {
+  const { isDark } = useTheme();
+  if (isDark) {
+    return (
+      <svg viewBox="0 0 120 120" className={className} fill="none">
+        <polygon points="60,10 104,34 104,86 60,110 16,86 16,34" fill="#1A1B1D" stroke="#D4AF37" strokeWidth="3" />
+        <circle cx="38" cy="40" r="10" fill="#222326" stroke="#D4AF37" strokeWidth="2.5" />
+        <circle cx="82" cy="40" r="10" fill="#222326" stroke="#D4AF37" strokeWidth="2.5" />
+        <ellipse cx="60" cy="62" rx="28" ry="25" fill="#222326" stroke="#D4AF37" strokeWidth="2.8" />
+        <polygon points="50,55 44,58 50,60" fill="#D4AF37" />
+        <polygon points="70,55 76,58 70,60" fill="#D4AF37" />
+        <polygon points="60,64 54,71 66,71" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1.5" />
+        <path d="M51 77h18" stroke="#E5C76B" strokeWidth="2.2" strokeLinecap="round" />
+        <polygon points="48,26 60,16 72,26" fill="#7A0C18" stroke="#D4AF37" strokeWidth="2" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 120 120" className={`${className} animate-bounce-soft`} fill="none">
       {/* Ears */}
@@ -123,12 +174,13 @@ export function TravelBearMascot({ className = "w-20 h-20" }: { className?: stri
 }
 
 export function SparkleDecor({ className = "w-6 h-6" }: { className?: string }) {
+  const { isDark } = useTheme();
   return (
     <svg viewBox="0 0 32 32" className={`${className} animate-sparkle`} fill="none">
       <path
         d="M16 2 L19.5 12.5 L30 16 L19.5 19.5 L16 30 L12.5 19.5 L2 16 L12.5 12.5 Z"
-        fill="#FFD166"
-        stroke="#F59E0B"
+        fill={isDark ? "#D4AF37" : "#FFD166"}
+        stroke={isDark ? "#7A0C18" : "#F59E0B"}
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
@@ -137,6 +189,19 @@ export function SparkleDecor({ className = "w-6 h-6" }: { className?: string }) 
 }
 
 export function BrownBearIcon({ className = "w-5 h-5" }: { className?: string }) {
+  const { isDark } = useTheme();
+  if (isDark) {
+    return (
+      <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
+        <circle cx="17" cy="19" r="8" fill="#1A1B1D" stroke="#D4AF37" strokeWidth="2.8" />
+        <circle cx="47" cy="19" r="8" fill="#1A1B1D" stroke="#D4AF37" strokeWidth="2.8" />
+        <ellipse cx="32" cy="36" rx="21" ry="19" fill="#222326" stroke="#D4AF37" strokeWidth="2.8" />
+        <polygon points="32,35 28,40 36,40" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1.2" />
+        <circle cx="23" cy="32" r="2.2" fill="#E5C76B" />
+        <circle cx="41" cy="32" r="2.2" fill="#E5C76B" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
       {/* Ears */}

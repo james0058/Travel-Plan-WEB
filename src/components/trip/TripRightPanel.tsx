@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
 import {
   Check,
   CheckSquare,
@@ -618,19 +619,19 @@ export default function TripRightPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, gifIcon: "/icons/tab-plan.gif" },
-            { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, gifIcon: "/icons/pin-pending.gif" },
-            { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, gifIcon: "/icons/tab-photos.gif" },
+            { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, iconName: "tab-plan" as ThemedIconName },
+            { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, iconName: "pin-pending" as ThemedIconName },
+            { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, iconName: "tab-photos" as ThemedIconName },
             {
               id: "budget" as SubTab,
-              gifIcon: "/icons/tab-budget.gif?v=2",
+              iconName: "tab-budget" as ThemedIconName,
               label:
                 myUnpaidCount > 0
                   ? `งบ & หารบิล (ค้าง ${myUnpaidCount})`
                   : `งบ & หารบิล (${expenses.length})`,
             },
-            { id: "packing" as SubTab, label: `กระเป๋า (${packingDoneCount}/${packingItems.length})`, gifIcon: "/icons/tab-packing.gif" },
-            { id: "info" as SubTab, label: "รายละเอียด", gifIcon: "/icons/tab-info.gif" },
+            { id: "packing" as SubTab, label: `กระเป๋า (${packingDoneCount}/${packingItems.length})`, iconName: "tab-packing" as ThemedIconName },
+            { id: "info" as SubTab, label: "รายละเอียด", iconName: "tab-info" as ThemedIconName },
           ].map((item) => (
             <button
               key={item.id}
@@ -651,14 +652,7 @@ export default function TripRightPanel({
                   : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
               }`}
             >
-              {"gifIcon" in item && item.gifIcon && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.gifIcon}
-                  alt=""
-                  className="w-4 h-4 object-contain inline-block shrink-0"
-                />
-              )}
+              <ThemedIcon name={item.iconName} className="w-4 h-4 object-contain inline-block shrink-0" />
               <span>{item.label}</span>
             </button>
           ))}
@@ -728,8 +722,7 @@ export default function TripRightPanel({
                   <div key={day} className="space-y-2">
                     <div className="flex items-center justify-between bg-[#FFF3B0]/65 px-3 py-1.5 rounded-xl border border-[#FFD166]">
                       <span className="text-xs font-bold text-[#7A4E00] flex items-center gap-1.5 flex-wrap">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src="/icons/day-sun.gif" alt="" className="w-5 h-5 object-contain shrink-0" />
+                        <ThemedIcon name="day-sun" className="w-5 h-5 object-contain shrink-0" />
                         <span>Day {day}</span>
                         {fullDate && (
                           <span className="px-2 py-0.5 rounded-full bg-white/85 border border-[#FFD166]/80 text-[11px] font-extrabold text-[#92400E]">
@@ -761,12 +754,7 @@ export default function TripRightPanel({
         <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
           {wishlistPlaces.length === 0 ? (
             <div className="text-center py-10 text-xs text-[#8C7A96]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/icons/pin-pending.gif"
-                alt=""
-                className="w-10 h-10 mx-auto mb-2 object-contain"
-              />
+              <ThemedIcon name="pin-pending" className="w-10 h-10 mx-auto mb-2 object-contain" />
               ยังไม่มีสถานที่รอลงแพลน
             </div>
           ) : (
