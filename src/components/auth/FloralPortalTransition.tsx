@@ -231,10 +231,9 @@ export default function FloralPortalTransition() {
         const sArrival = getStage();
         if (sArrival) {
           sArrival.style.transition = "none";
-          sArrival.style.transform = "scale3d(0.86, 0.86, 1)";
+          sArrival.style.transform = "scale3d(0.94, 0.94, 1)";
           sArrival.style.opacity = "0";
         }
-        delete document.documentElement.dataset.arrivalPending;
 
         let minElapsed = false;
         let revealed = false;
@@ -243,6 +242,7 @@ export default function FloralPortalTransition() {
           if (revealed) return;
           revealed = true;
           window.removeEventListener(APP_READY_EVENT_NAME, onAppReady);
+          delete document.documentElement.dataset.arrivalPending;
           stagePhaseRef.current = "revealing";
           setPhase("revealing");
 
@@ -252,7 +252,7 @@ export default function FloralPortalTransition() {
               if (sReveal) {
                 sReveal.style.willChange = "transform, opacity";
                 sReveal.style.transition =
-                  "transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 480ms ease-out";
+                  "transform 850ms cubic-bezier(0.22, 1, 0.36, 1), opacity 850ms cubic-bezier(0.4, 0, 0.2, 1)";
                 sReveal.style.transform = "scale3d(1, 1, 1)";
                 sReveal.style.opacity = "1";
               }
@@ -263,7 +263,7 @@ export default function FloralPortalTransition() {
             resetStage();
             setPhase("idle");
             activePortalRunning = false;
-          }, 640);
+          }, 880);
           timersRef.current.push(doneTimer);
         };
 
@@ -301,15 +301,16 @@ export default function FloralPortalTransition() {
         const sJump = getStage();
         if (sJump) {
           sJump.style.transition = "none";
-          sJump.style.transform = "scale3d(0.86, 0.86, 1)";
+          sJump.style.transform = "scale3d(0.94, 0.94, 1)";
           sJump.style.opacity = "0";
         }
 
         try {
           await detail.onNavigate?.();
         } finally {
-          // 3. After destination mounts & settles, warp-zoom smoothly into view while outer floral ring fades (620ms)
+          // 3. After destination mounts & settles, cross-dissolve warp out & page in (850ms)
           const revealTimer = window.setTimeout(() => {
+            delete document.documentElement.dataset.arrivalPending;
             stagePhaseRef.current = "revealing";
             setPhase("revealing");
 
@@ -319,7 +320,7 @@ export default function FloralPortalTransition() {
                 if (sReveal) {
                   sReveal.style.willChange = "transform, opacity";
                   sReveal.style.transition =
-                    "transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 480ms ease-out";
+                    "transform 850ms cubic-bezier(0.22, 1, 0.36, 1), opacity 850ms cubic-bezier(0.4, 0, 0.2, 1)";
                   sReveal.style.transform = "scale3d(1, 1, 1)";
                   sReveal.style.opacity = "1";
                 }
@@ -330,7 +331,7 @@ export default function FloralPortalTransition() {
               resetStage();
               setPhase("idle");
               activePortalRunning = false;
-            }, 640);
+            }, 880);
             timersRef.current.push(doneTimer);
           }, 360);
           timersRef.current.push(revealTimer);
@@ -531,14 +532,14 @@ export default function FloralPortalTransition() {
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] overflow-hidden pointer-events-none transition-opacity duration-[600ms] ease-out ${
+      className={`fixed inset-0 z-[9999] overflow-hidden pointer-events-none transition-opacity duration-[850ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
         isRevealing ? "opacity-0" : "opacity-100"
       }`}
       aria-hidden="true"
     >
       {/* Pure GPU CSS hollow-center radial gradient ring (transparent center, themed outer edges) */}
       <div
-        className={`absolute inset-0 transition-transform duration-[620ms] ease-out ${
+        className={`absolute inset-0 transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isRevealing ? "scale-125" : "scale-100"
         }`}
         style={{

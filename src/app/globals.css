@@ -627,7 +627,11 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 
 html[data-arrival-pending="1"] #puffytrip-stage {
   opacity: 0 !important;
-  transform: scale3d(0.86, 0.86, 1);
+  transform: scale3d(0.94, 0.94, 1);
+}
+
+footer {
+  transition: opacity 850ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 html[data-arrival-pending="1"] footer {
