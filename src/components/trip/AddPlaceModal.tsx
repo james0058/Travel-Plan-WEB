@@ -3,7 +3,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
-import { PLACE_EXTRA_TOPICS } from "@/lib/constants/place-extra-topics";
+import {
+  PLACE_EXTRA_TOPICS,
+  getCanonicalTopicLabel,
+  getPlaceExtraEntries,
+  isValidHttpUrl,
+  looksLikeUrl,
+} from "@/lib/constants/place-extra-topics";
 import {
   JP_DISTRICTS,
   JP_PREFECTURES,
@@ -91,9 +97,20 @@ export default function AddPlaceModal({
   const [startTime, setStartTime] = useState(initialPlace?.startTime || "10:00");
   const [endTime, setEndTime] = useState(initialPlace?.endTime || "12:00");
   const [description, setDescription] = useState(initialPlace?.description || "");
+  const [extraInfoError, setExtraInfoError] = useState("");
   const [extraInfo, setExtraInfo] = useState<PlaceExtraInfoItem[]>(() => {
     if (initialPlace?.extraInfo && initialPlace.extraInfo.length > 0) {
-      return initialPlace.extraInfo;
+      return initialPlace.extraInfo.map((item) => {
+        const entries = getPlaceExtraEntries(item);
+        return {
+          ...item,
+          label: getCanonicalTopicLabel(item.topicKey, item.label),
+          entries:
+            entries.length > 0
+              ? entries
+              : [{ id: `en_${Date.now()}`, text: "", url: "" }],
+        };
+      });
     }
     if (initialPlace?.attachmentUrls?.[0]) {
       return [
@@ -103,6 +120,13 @@ export default function AddPlaceModal({
           label: "ตั๋วออนไลน์",
           value: "",
           url: initialPlace.attachmentUrls[0],
+          entries: [
+            {
+              id: `en_${Date.now()}`,
+              text: "",
+              url: initialPlace.attachmentUrls[0],
+            },
+          ],
         },
       ];
     }
@@ -368,6 +392,45 @@ export default function AddPlaceModal({
     const parsedLat = parseFloat(lat) || 18.7883;
     const parsedLng = parseFloat(lng) || 98.9853;
 
+    setExtraInfoError("");
+    for (const item of extraInfo) {
+      const entries = item.entries || [];
+      for (const entry of entries) {
+        if (looksLikeUrl(entry.text)) {
+          setExtraInfoError(
+            `หัวข้อ "${getCanonicalTopicLabel(item.topicKey, item.label)}" มีลิงก์อยู่ในช่องข้อความ กรุณากดย้ายไปช่องลิงก์ด้านขวา`
+          );
+          return;
+        }
+        if (entry.url && !isValidHttpUrl(entry.url)) {
+          setExtraInfoError(
+            `หัวข้อ "${getCanonicalTopicLabel(item.topicKey, item.label)}" ช่องลิงก์ต้องขึ้นต้นด้วย https:// หรือ http://`
+          );
+          return;
+        }
+      }
+    }
+
+    const cleanedExtraInfo: PlaceExtraInfoItem[] = extraInfo
+      .map((item) => {
+        const cleanedEntries = (item.entries || [])
+          .map((e) => ({
+            id: e.id,
+            text: e.text.trim(),
+            url: e.url?.trim() || undefined,
+          }))
+          .filter((e) => e.text.length > 0 || Boolean(e.url));
+        const first = cleanedEntries[0];
+        return {
+          ...item,
+          label: getCanonicalTopicLabel(item.topicKey, item.label),
+          value: first?.text || "",
+          url: first?.url,
+          entries: cleanedEntries,
+        };
+      })
+      .filter((item) => (item.entries?.length || 0) > 0);
+
     onSave({
       tripId: trip.id,
       name: name.trim(),
@@ -396,14 +459,7 @@ export default function AddPlaceModal({
       startTime: dayNumber === "wishlist" ? undefined : startTime,
       endTime: dayNumber === "wishlist" ? undefined : endTime,
       description: description.trim(),
-      extraInfo: extraInfo
-        .map((item) => ({
-          ...item,
-          label: item.label.trim() || "รายละเอียดเพิ่มเติม",
-          value: item.value.trim(),
-          url: item.url?.trim() || undefined,
-        }))
-        .filter((item) => item.value.length > 0 || Boolean(item.url)),
+      extraInfo: cleanedExtraInfo,
       attachmentUrls: [],
       iconUrl: iconUrl || undefined,
       customEmoji: customEmoji || undefined,
@@ -1018,6 +1074,13 @@ export default function AddPlaceModal({
                       label: "",
                       value: "",
                       url: "",
+                      entries: [
+                        {
+                          id: `en_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                          text: "",
+                          url: "",
+                        },
+                      ],
                     },
                   ])
                 }
@@ -1049,6 +1112,13 @@ export default function AddPlaceModal({
                             label: topic.label,
                             value: "",
                             url: "",
+                            entries: [
+                              {
+                                id: `en_${Date.now()}`,
+                                text: "",
+                                url: "",
+                              },
+                            ],
                           },
                         ];
                       });
@@ -1066,16 +1136,25 @@ export default function AddPlaceModal({
               })}
             </div>
 
+            {extraInfoError && (
+              <div className="px-3 py-2 rounded-xl bg-[#FFE3EC] border border-[#FF8FAB] text-[11px] font-bold text-[#9D2B54]">
+                ⚠️ {extraInfoError}
+              </div>
+            )}
+
             {extraInfo.length > 0 && (
               <div className="space-y-2 pt-1">
                 {extraInfo.map((item) => {
                   const preset = PLACE_EXTRA_TOPICS.find(
                     (t) => t.key === item.topicKey
                   );
+                  const entries = item.entries || [
+                    { id: `${item.id}_0`, text: item.value || "", url: item.url || "" },
+                  ];
                   return (
                     <div
                       key={item.id}
-                      className="p-2.5 rounded-xl bg-white border border-[#EADCF2] space-y-1.5"
+                      className="p-2.5 rounded-xl bg-white border border-[#EADCF2] space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         {item.topicKey === "custom" ? (
@@ -1094,48 +1173,231 @@ export default function AddPlaceModal({
                           />
                         ) : (
                           <span className="text-xs font-extrabold text-[#5B328A]">
-                            {item.label}
+                            {getCanonicalTopicLabel(item.topicKey, item.label)}
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExtraInfo((prev) => prev.filter((x) => x.id !== item.id))
-                          }
-                          className="w-6 h-6 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-xs font-extrabold flex items-center justify-center cursor-pointer shrink-0"
-                          title="ลบหัวข้อนี้"
-                        >
-                          ×
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExtraInfo((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id
+                                    ? {
+                                        ...x,
+                                        entries: [
+                                          ...(x.entries || entries),
+                                          {
+                                            id: `en_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                                            text: "",
+                                            url: "",
+                                          },
+                                        ],
+                                      }
+                                    : x
+                                )
+                              )
+                            }
+                            className="px-2 py-0.5 rounded-full bg-[#EFF7FF] border border-[#BCE0FD] text-[#075985] text-[10px] font-bold hover:brightness-95 cursor-pointer"
+                          >
+                            + เพิ่มรายการ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExtraInfo((prev) => prev.filter((x) => x.id !== item.id))
+                            }
+                            className="w-6 h-6 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-xs font-extrabold flex items-center justify-center cursor-pointer shrink-0"
+                            title="ลบหัวข้อนี้"
+                          >
+                            ×
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <input
-                          type="text"
-                          value={item.value}
-                          onChange={(e) =>
-                            setExtraInfo((prev) =>
-                              prev.map((x) =>
-                                x.id === item.id ? { ...x, value: e.target.value } : x
-                              )
-                            )
-                          }
-                          placeholder={preset?.placeholder || "พิมพ์เนื้อหา / ราคา / รายละเอียด..."}
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#F0D9E8] bg-white text-xs focus:outline-none focus:border-[#FF8FAB]"
-                        />
-                        <input
-                          type="url"
-                          value={item.url || ""}
-                          onChange={(e) =>
-                            setExtraInfo((prev) =>
-                              prev.map((x) =>
-                                x.id === item.id ? { ...x, url: e.target.value } : x
-                              )
-                            )
-                          }
-                          placeholder="ลิงก์แนบ (ไม่บังคับ) https://..."
-                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7DCF0] bg-[#FAF7FD] text-xs focus:outline-none focus:border-[#B185DB]"
-                        />
+                      <div className="space-y-2">
+                        {entries.map((entry, idx) => {
+                          const textIsUrl = looksLikeUrl(entry.text);
+                          const urlInvalid =
+                            Boolean(entry.url?.trim()) && !isValidHttpUrl(entry.url || "");
+                          return (
+                            <div key={entry.id} className="space-y-1">
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                  <div>
+                                    {idx === 0 && (
+                                      <span className="block text-[10px] font-bold text-[#7D6B88] mb-0.5">
+                                        ช่อง 1: ข้อความ / ราคา
+                                      </span>
+                                    )}
+                                    <input
+                                      type="text"
+                                      value={entry.text}
+                                      onChange={(e) => {
+                                        setExtraInfoError("");
+                                        const val = e.target.value;
+                                        setExtraInfo((prev) =>
+                                          prev.map((x) =>
+                                            x.id === item.id
+                                              ? {
+                                                  ...x,
+                                                  entries: (x.entries || entries).map((en) =>
+                                                    en.id === entry.id
+                                                      ? { ...en, text: val }
+                                                      : en
+                                                  ),
+                                                }
+                                              : x
+                                          )
+                                        );
+                                      }}
+                                      placeholder={
+                                        preset?.placeholder ||
+                                        "พิมพ์ข้อความ / ราคา / รายละเอียด..."
+                                      }
+                                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none ${
+                                        textIsUrl
+                                          ? "border-[#F59E0B] bg-[#FFFBEB] focus:border-[#D97706]"
+                                          : "border-[#F0D9E8] bg-white focus:border-[#FF8FAB]"
+                                      }`}
+                                    />
+                                  </div>
+                                  <div>
+                                    {idx === 0 && (
+                                      <span className="block text-[10px] font-bold text-[#7D6B88] mb-0.5">
+                                        ช่อง 2: ลิงก์ (https://...)
+                                      </span>
+                                    )}
+                                    <input
+                                      type="url"
+                                      value={entry.url || ""}
+                                      onChange={(e) => {
+                                        setExtraInfoError("");
+                                        const val = e.target.value;
+                                        setExtraInfo((prev) =>
+                                          prev.map((x) =>
+                                            x.id === item.id
+                                              ? {
+                                                  ...x,
+                                                  entries: (x.entries || entries).map((en) =>
+                                                    en.id === entry.id
+                                                      ? { ...en, url: val }
+                                                      : en
+                                                  ),
+                                                }
+                                              : x
+                                          )
+                                        );
+                                      }}
+                                      placeholder="https://... (ไม่บังคับ)"
+                                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs focus:outline-none ${
+                                        urlInvalid
+                                          ? "border-[#F59E0B] bg-[#FFFBEB] focus:border-[#D97706]"
+                                          : "border-[#E7DCF0] bg-[#FAF7FD] focus:border-[#B185DB]"
+                                      }`}
+                                    />
+                                  </div>
+                                </div>
+                                {entries.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExtraInfo((prev) =>
+                                        prev.map((x) =>
+                                          x.id === item.id
+                                            ? {
+                                                ...x,
+                                                entries: (x.entries || entries).filter(
+                                                  (en) => en.id !== entry.id
+                                                ),
+                                              }
+                                            : x
+                                        )
+                                      )
+                                    }
+                                    className="w-6 h-6 rounded-full bg-[#F3E8FF] text-[#6B21A8] text-xs font-bold flex items-center justify-center cursor-pointer shrink-0 self-end mb-1"
+                                    title="ลบรายการนี้"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+
+                              {textIsUrl && (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-[11px] text-[#92400E] flex flex-wrap items-center justify-between gap-2">
+                                  <span>
+                                    💡 เหมือนจะเป็นลิงก์นะ! ให้ไปใส่ที่ <strong>ช่อง 2 (ลิงก์)</strong> ด้านขวา 👉
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setExtraInfoError("");
+                                      const raw = entry.text.trim();
+                                      const fixedUrl = /^https?:\/\//i.test(raw)
+                                        ? raw
+                                        : `https://${raw}`;
+                                      setExtraInfo((prev) =>
+                                        prev.map((x) =>
+                                          x.id === item.id
+                                            ? {
+                                                ...x,
+                                                entries: (x.entries || entries).map((en) =>
+                                                  en.id === entry.id
+                                                    ? { ...en, text: "", url: fixedUrl }
+                                                    : en
+                                                ),
+                                              }
+                                            : x
+                                        )
+                                      );
+                                    }}
+                                    className="px-2 py-0.5 rounded-full bg-[#F59E0B] text-white text-[10px] font-extrabold cursor-pointer"
+                                  >
+                                    ย้ายไปช่องลิงก์
+                                  </button>
+                                </div>
+                              )}
+
+                              {urlInvalid && (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-[11px] text-[#92400E] flex flex-wrap items-center justify-between gap-2">
+                                  <span>
+                                    💡 ช่อง 2 สำหรับลิงก์ (ขึ้นต้นด้วย https://) ถ้าเป็นข้อความให้ใส่ <strong>ช่อง 1</strong> 👈
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setExtraInfoError("");
+                                      const raw = (entry.url || "").trim();
+                                      setExtraInfo((prev) =>
+                                        prev.map((x) =>
+                                          x.id === item.id
+                                            ? {
+                                                ...x,
+                                                entries: (x.entries || entries).map((en) =>
+                                                  en.id === entry.id
+                                                    ? {
+                                                        ...en,
+                                                        text: en.text
+                                                          ? `${en.text} ${raw}`
+                                                          : raw,
+                                                        url: "",
+                                                      }
+                                                    : en
+                                                ),
+                                              }
+                                            : x
+                                        )
+                                      );
+                                    }}
+                                    className="px-2 py-0.5 rounded-full bg-[#B185DB] text-white text-[10px] font-extrabold cursor-pointer"
+                                  >
+                                    ย้ายไปช่องข้อความ
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );

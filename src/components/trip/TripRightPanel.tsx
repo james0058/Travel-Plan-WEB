@@ -17,6 +17,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
+import {
+  getCanonicalTopicLabel,
+  getPlaceExtraEntries,
+} from "@/lib/constants/place-extra-topics";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import TripPhotosTab from "@/components/photos/TripPhotosTab";
 import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
@@ -460,42 +464,70 @@ export default function TripRightPanel({
             onClick={(e) => e.stopPropagation()}
           >
             {place.extraInfo.map((item) => {
-              const valIsUrl = /^https?:\/\//i.test(item.value || "");
+              const label = getCanonicalTopicLabel(item.topicKey, item.label);
+              const entries = getPlaceExtraEntries(item);
+              if (entries.length === 0) return null;
+              if (entries.length === 1) {
+                const entry = entries[0];
+                return (
+                  <div
+                    key={item.id}
+                    className="text-[11px] leading-relaxed text-[#4A3B52] flex flex-wrap items-baseline gap-1"
+                  >
+                    <span className="font-extrabold text-[#5B328A]">
+                      {label} :
+                    </span>
+                    {entry.text ? (
+                      <span className="font-semibold text-[#4A3B52] break-words">
+                        {entry.text}
+                      </span>
+                    ) : null}
+                    {entry.url && (
+                      <a
+                        href={entry.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
+                      >
+                        เปิดลิงก์
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    )}
+                  </div>
+                );
+              }
               return (
                 <div
                   key={item.id}
-                  className="text-[11px] leading-relaxed text-[#4A3B52] flex flex-wrap items-baseline gap-1"
+                  className="text-[11px] leading-relaxed text-[#4A3B52] space-y-0.5"
                 >
-                  <span className="font-extrabold text-[#5B328A]">
-                    {item.label} :
-                  </span>
-                  {item.value ? (
-                    valIsUrl ? (
-                      <a
-                        href={item.value}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[#7E3AF2] font-bold underline break-all"
+                  <div className="font-extrabold text-[#5B328A]">{label} :</div>
+                  <div className="pl-2.5 space-y-0.5">
+                    {entries.map((entry, idx) => (
+                      <div
+                        key={entry.id}
+                        className="flex flex-wrap items-baseline gap-1"
                       >
-                        {item.value}
-                      </a>
-                    ) : (
-                      <span className="font-semibold text-[#4A3B52] break-words">
-                        {item.value}
-                      </span>
-                    )
-                  ) : null}
-                  {item.url && item.url !== item.value && (
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
-                    >
-                      เปิดลิงก์
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
+                        <span className="text-[#9A85A8]">•</span>
+                        {entry.text ? (
+                          <span className="font-semibold text-[#4A3B52] break-words">
+                            {entry.text}
+                          </span>
+                        ) : null}
+                        {entry.url && (
+                          <a
+                            href={entry.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
+                          >
+                            {entry.text ? "เปิดลิงก์" : `เปิดลิงก์ ${idx + 1}`}
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               );
             })}

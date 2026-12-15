@@ -146,12 +146,19 @@ export type PlaceExtraTopicKey =
   | "contact_info"
   | "custom";
 
+export interface PlaceExtraEntry {
+  id: string;
+  text: string;
+  url?: string;
+}
+
 export interface PlaceExtraInfoItem {
   id: string;
   topicKey: PlaceExtraTopicKey;
   label: string;
   value: string;
   url?: string;
+  entries?: PlaceExtraEntry[];
 }
 
 export interface Place {

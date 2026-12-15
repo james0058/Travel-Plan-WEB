@@ -1,4 +1,8 @@
-import type { PlaceExtraTopicKey } from "@/types/trip";
+import type {
+  PlaceExtraEntry,
+  PlaceExtraInfoItem,
+  PlaceExtraTopicKey,
+} from "@/types/trip";
 
 export interface PlaceExtraTopicMeta {
   key: Exclude<PlaceExtraTopicKey, "custom">;
@@ -45,12 +49,12 @@ export const PLACE_EXTRA_TOPICS: PlaceExtraTopicMeta[] = [
   {
     key: "eticket_link",
     label: "ตั๋วออนไลน์",
-    placeholder: "เช่น วางลิงก์ตั๋วหรือหมายเหตุแสดงหน้างาน",
+    placeholder: "เช่น หมายเหตุแสดงหน้างานหรือชื่อผู้จอง",
   },
   {
     key: "review_ref",
     label: "รีวิว",
-    placeholder: "เช่น คลิปรีวิว TikTok / IG / มุมถ่ายรูป",
+    placeholder: "เช่น คลิปรีวิว / มุมถ่ายรูปแนะนำ",
   },
   {
     key: "open_hours",
@@ -63,3 +67,45 @@ export const PLACE_EXTRA_TOPICS: PlaceExtraTopicMeta[] = [
     placeholder: "เช่น 081-234-5678 / FB: ร้าน...",
   },
 ];
+
+export function getCanonicalTopicLabel(
+  topicKey: PlaceExtraTopicKey,
+  fallbackLabel?: string
+): string {
+  if (topicKey !== "custom") {
+    const preset = PLACE_EXTRA_TOPICS.find((t) => t.key === topicKey);
+    if (preset) return preset.label;
+  }
+  return fallbackLabel?.trim() || "รายละเอียดเพิ่มเติม";
+}
+
+export function getPlaceExtraEntries(item: PlaceExtraInfoItem): PlaceExtraEntry[] {
+  if (Array.isArray(item.entries) && item.entries.length > 0) {
+    return item.entries
+      .map((e) => ({
+        id: e.id,
+        text: String(e.text || "").trim(),
+        url: e.url ? String(e.url).trim() : undefined,
+      }))
+      .filter((e) => e.text.length > 0 || Boolean(e.url));
+  }
+  const text = String(item.value || "").trim();
+  const url = item.url ? String(item.url).trim() : undefined;
+  if (!text && !url) return [];
+  return [{ id: `${item.id}_0`, text, url }];
+}
+
+export function looksLikeUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return false;
+  if (/^https?:\/\//i.test(s) || /^www\./i.test(s)) return true;
+  return /^(?:maps\.app\.goo\.gl|goo\.gl|vt\.tiktok\.com|tiktok\.com|youtu\.be|youtube\.com|bit\.ly|facebook\.com|fb\.com|instagram\.com|line\.me|klook\.com|agoda\.com|booking\.com)\//i.test(
+    s
+  );
+}
+
+export function isValidHttpUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return true;
+  return /^https?:\/\/\S+/i.test(s);
+}
