@@ -1224,7 +1224,42 @@ export default function AddPlaceModal({
                             <div key={entry.id} className="space-y-1">
                               <div className="flex items-center gap-1.5">
                                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                  <div>
+                                  <div className="relative">
+                                    {textIsUrl && (
+                                      <div className="absolute bottom-full left-0 mb-2 z-30 w-max max-w-[260px] px-3 py-2 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] shadow-lg text-[11px] text-[#92400E] animate-pop-in space-y-1.5">
+                                        <p className="font-bold leading-snug">
+                                          💡 เหมือนจะเป็นลิงก์นะ! ให้ไปใส่ที่ <strong>ช่อง 2 (ลิงก์)</strong> ด้านขวา 👉
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExtraInfoError("");
+                                            const raw = entry.text.trim();
+                                            const fixedUrl = /^https?:\/\//i.test(raw)
+                                              ? raw
+                                              : `https://${raw}`;
+                                            setExtraInfo((prev) =>
+                                              prev.map((x) =>
+                                                x.id === item.id
+                                                  ? {
+                                                      ...x,
+                                                      entries: (x.entries || entries).map((en) =>
+                                                        en.id === entry.id
+                                                          ? { ...en, text: "", url: fixedUrl }
+                                                          : en
+                                                      ),
+                                                    }
+                                                  : x
+                                              )
+                                            );
+                                          }}
+                                          className="px-2.5 py-0.5 rounded-full bg-[#F59E0B] text-white text-[10px] font-extrabold cursor-pointer shadow-[0_2px_0_#D97706]"
+                                        >
+                                          ย้ายไปช่องลิงก์ 👉
+                                        </button>
+                                        <span className="absolute -bottom-1.5 left-5 w-3 h-3 rotate-45 bg-[#FFFBEB] border-r-2 border-b-2 border-[#F59E0B]" />
+                                      </div>
+                                    )}
                                     {idx === 0 && (
                                       <span className="block text-[10px] font-bold text-[#7D6B88] mb-0.5">
                                         ช่อง 1: ข้อความ / ราคา
@@ -1262,7 +1297,45 @@ export default function AddPlaceModal({
                                       }`}
                                     />
                                   </div>
-                                  <div>
+                                  <div className="relative">
+                                    {urlInvalid && (
+                                      <div className="absolute bottom-full right-0 sm:left-0 mb-2 z-30 w-max max-w-[260px] px-3 py-2 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] shadow-lg text-[11px] text-[#92400E] animate-pop-in space-y-1.5">
+                                        <p className="font-bold leading-snug">
+                                          💡 ช่อง 2 สำหรับลิงก์ (https://) ถ้าเป็นข้อความให้ใส่ <strong>ช่อง 1</strong> 👈
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExtraInfoError("");
+                                            const raw = (entry.url || "").trim();
+                                            setExtraInfo((prev) =>
+                                              prev.map((x) =>
+                                                x.id === item.id
+                                                  ? {
+                                                      ...x,
+                                                      entries: (x.entries || entries).map((en) =>
+                                                        en.id === entry.id
+                                                          ? {
+                                                              ...en,
+                                                              text: en.text
+                                                                ? `${en.text} ${raw}`
+                                                                : raw,
+                                                              url: "",
+                                                            }
+                                                          : en
+                                                      ),
+                                                    }
+                                                  : x
+                                              )
+                                            );
+                                          }}
+                                          className="px-2.5 py-0.5 rounded-full bg-[#B185DB] text-white text-[10px] font-extrabold cursor-pointer shadow-[0_2px_0_#8A56C2]"
+                                        >
+                                          👈 ย้ายไปช่องข้อความ
+                                        </button>
+                                        <span className="absolute -bottom-1.5 right-5 sm:left-5 w-3 h-3 rotate-45 bg-[#FFFBEB] border-r-2 border-b-2 border-[#F59E0B]" />
+                                      </div>
+                                    )}
                                     {idx === 0 && (
                                       <span className="block text-[10px] font-bold text-[#7D6B88] mb-0.5">
                                         ช่อง 2: ลิงก์ (https://...)
@@ -1322,79 +1395,6 @@ export default function AddPlaceModal({
                                   </button>
                                 )}
                               </div>
-
-                              {textIsUrl && (
-                                <div className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-[11px] text-[#92400E] flex flex-wrap items-center justify-between gap-2">
-                                  <span>
-                                    💡 เหมือนจะเป็นลิงก์นะ! ให้ไปใส่ที่ <strong>ช่อง 2 (ลิงก์)</strong> ด้านขวา 👉
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setExtraInfoError("");
-                                      const raw = entry.text.trim();
-                                      const fixedUrl = /^https?:\/\//i.test(raw)
-                                        ? raw
-                                        : `https://${raw}`;
-                                      setExtraInfo((prev) =>
-                                        prev.map((x) =>
-                                          x.id === item.id
-                                            ? {
-                                                ...x,
-                                                entries: (x.entries || entries).map((en) =>
-                                                  en.id === entry.id
-                                                    ? { ...en, text: "", url: fixedUrl }
-                                                    : en
-                                                ),
-                                              }
-                                            : x
-                                        )
-                                      );
-                                    }}
-                                    className="px-2 py-0.5 rounded-full bg-[#F59E0B] text-white text-[10px] font-extrabold cursor-pointer"
-                                  >
-                                    ย้ายไปช่องลิงก์
-                                  </button>
-                                </div>
-                              )}
-
-                              {urlInvalid && (
-                                <div className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] border border-[#FCD34D] text-[11px] text-[#92400E] flex flex-wrap items-center justify-between gap-2">
-                                  <span>
-                                    💡 ช่อง 2 สำหรับลิงก์ (ขึ้นต้นด้วย https://) ถ้าเป็นข้อความให้ใส่ <strong>ช่อง 1</strong> 👈
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setExtraInfoError("");
-                                      const raw = (entry.url || "").trim();
-                                      setExtraInfo((prev) =>
-                                        prev.map((x) =>
-                                          x.id === item.id
-                                            ? {
-                                                ...x,
-                                                entries: (x.entries || entries).map((en) =>
-                                                  en.id === entry.id
-                                                    ? {
-                                                        ...en,
-                                                        text: en.text
-                                                          ? `${en.text} ${raw}`
-                                                          : raw,
-                                                        url: "",
-                                                      }
-                                                    : en
-                                                ),
-                                              }
-                                            : x
-                                        )
-                                      );
-                                    }}
-                                    className="px-2 py-0.5 rounded-full bg-[#B185DB] text-white text-[10px] font-extrabold cursor-pointer"
-                                  >
-                                    ย้ายไปช่องข้อความ
-                                  </button>
-                                </div>
-                              )}
                             </div>
                           );
                         })}
