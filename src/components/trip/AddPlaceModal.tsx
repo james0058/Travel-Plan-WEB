@@ -555,8 +555,9 @@ export default function AddPlaceModal({
                               {item.name}
                             </p>
                             <p className="text-[11px] text-[#7D6B88] truncate">
-                              {item.address ||
-                                `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`}
+                              {item.address
+                                ? `${item.address} (${item.lat.toFixed(3)}, ${item.lng.toFixed(3)})`
+                                : `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`}
                             </p>
                           </div>
                           <span

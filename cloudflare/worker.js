@@ -552,8 +552,16 @@ function cleanPlaceNameChars(raw) {
     .trim();
 }
 
+function stripLeadingPlusCode(raw) {
+  return String(raw || "")
+    .replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,4}\s+/i, "")
+    .trim();
+}
+
 function splitPlaceTitleAndAddress(rawTitle) {
-  const full = cleanPlaceNameChars(safeDecodeText(decodeJsonEscapes(rawTitle)));
+  const full = stripLeadingPlusCode(
+    cleanPlaceNameChars(safeDecodeText(decodeJsonEscapes(rawTitle)))
+  );
   if (!full) return { name: "", address: "" };
   const sepRegex =
     /\s+(?:\d+\/\d+(?:-\d+)?\s*(?=หมู่|ซ\.|ซอย|ถ\.|ถนน|ตรอก|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด|$)|\d+\s+(?=หมู่|ซ\.|ซอย|ถ\.|ถนน|ตรอก|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด)|(?:หมู่บ้าน|หมู่ที่|หมู่\s+\d|ซอย|ซ\.|ถนน|ถ\.|ตรอก|ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\.))|,\s*\d+|,\s*(?:Thailand|ประเทศไทย|Japan|日本)/i;
@@ -579,7 +587,7 @@ function mapRawCategoryToPlaceCategory(rawCat) {
   if (/restaurant|food|noodle|bar|izakaya|ramen|sushi|ร้านอาหาร|อาหาร|ราเมง/.test(s)) {
     return "food";
   }
-  if (/waterfall|park|mountain|beach|national_park|camp|nature|น้ำตก|อุทยาน|ภูเขา|ทะเล/.test(s)) {
+  if (/waterfall|park|mountain|beach|national_park|camp|campground|garden|nature|น้ำตก|อุทยาน|ภูเขา|ทะเล|สวน/.test(s)) {
     return "nature";
   }
   if (/temple|shrine|buddhist|museum|historic|วัด|ศาลเจ้า|พิพิธภัณฑ์/.test(s)) {
@@ -591,7 +599,7 @@ function mapRawCategoryToPlaceCategory(rawCat) {
   if (/station|airport|ferry|bus|train|สถานี|สนามบิน/.test(s)) {
     return "transport";
   }
-  if (/viewpoint|scenic|observation|photo|จุดชมวิว|ถ่ายรูป/.test(s)) {
+  if (/viewpoint|scenic|observation|photo|tourist_attraction|จุดชมวิว|ถ่ายรูป/.test(s)) {
     return "photo";
   }
   if (/theme_park|zoo|aquarium|spa|onsen|amusement|สวนสนุก|กิจกรรม/.test(s)) {
@@ -600,7 +608,30 @@ function mapRawCategoryToPlaceCategory(rawCat) {
   return undefined;
 }
 
-function parseEmbedPlaceDetails(html, fallbackCid) {
+function buildOfficialMapsUrl({ name, lat, lng, placeId, cid }) {
+  if (placeId) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${encodeURIComponent(placeId)}`;
+  }
+  if (cid) {
+    return `https://maps.google.com/?cid=${encodeURIComponent(cid)}`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+}
+
+function buildBingThumbFallback(name, address) {
+  const cleanName = stripLeadingPlusCode(cleanPlaceNameChars(name))
+    .replace(/\s+\d+$/, "")
+    .trim();
+  const provHint =
+    String(address || "").match(
+      /(จังหวัด[^\s,]+|นครราชสีมา|เชียงใหม่|กรุงเทพ[^\s,]*|Tokyo|Kyoto|Osaka)/
+    )?.[1] || "";
+  const q = [cleanName, provHint].filter(Boolean).join(" ").trim();
+  if (!q) return "";
+  return `https://tse2.mm.bing.net/th?q=${encodeURIComponent(q)}&w=240&h=240&c=7&rs=1&p=0`;
+}
+
+function parseEmbedPlaceDetails(html, fallbackCid, fallbackNameHint) {
   const camMatch = html.match(
     /\[\[\[\d+(?:\.\d+)?,(-?\d{1,3}\.\d{4,}),(-?\d{1,2}\.\d{4,})\],\[0,0,0\]/
   );
@@ -619,25 +650,45 @@ function parseEmbedPlaceDetails(html, fallbackCid) {
     return null;
   }
   const titleMatch = html.match(/\["0x[0-9a-f]+:0x[0-9a-f]+","([^"]+)"/i);
+  const chijMatch = html.match(/"(ChIJ[A-Za-z0-9_-]{15,})"/);
   const gcidMatch = html.match(/"gcid:([^"]+)"/i);
   const cidMatch = html.match(/\[\["\d+","(\d+)"\]/);
   const cid = cidMatch?.[1] || fallbackCid || "";
+  const placeId = chijMatch?.[1] || undefined;
   const rawTitle = titleMatch?.[1] || "";
   if (!rawTitle) return null;
-  const { name, address } = splitPlaceTitleAndAddress(rawTitle);
+  const parsed = splitPlaceTitleAndAddress(rawTitle);
+  let cleanName = parsed.name || rawTitle;
+  let cleanAddress = parsed.address;
+  if (/^(?:ญี่ปุ่น|Japan|ไทย|Thailand)\s*[〒\d]/i.test(cleanName) && fallbackNameHint) {
+    cleanAddress = cleanName;
+    cleanName = fallbackNameHint;
+  }
   const gcid = gcidMatch?.[1] || "";
+  const provHintMatch = html.match(
+    /\["0x[0-9a-f]+:0x[0-9a-f]+","[^"]+",\[[-\d.,]+\],"\d+"\],"[^"]+",\["([^"]+)"\]/i
+  );
+  const extraAddr =
+    !cleanAddress && provHintMatch?.[1] ? decodeJsonEscapes(provHintMatch[1]) : "";
   return {
-    id: cid || `${lat.toFixed(5)},${lng.toFixed(5)}`,
-    name: name || rawTitle,
-    address,
+    id: placeId || cid || `${lat.toFixed(5)},${lng.toFixed(5)}`,
+    name: cleanName,
+    address: cleanAddress || extraAddr,
     lat,
     lng,
+    cid: cid || undefined,
+    placeId,
     category: mapRawCategoryToPlaceCategory(gcid),
-    mapsUrl: cid
-      ? `https://maps.google.com/?cid=${cid}`
-      : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+    mapsUrl: buildOfficialMapsUrl({ name: cleanName, lat, lng, placeId, cid }),
     source: "google",
   };
+}
+
+function extractEmbedCidList(html) {
+  const cids = Array.from(
+    html.matchAll(/\[\["\d+","(\d+)"\],"[^"]+",null,\[\d+,\d+\][^\]]*"gcid:[^"]+"/g)
+  ).map((m) => m[1]);
+  return Array.from(new Set(cids));
 }
 
 async function fetchGooglePlacePhotoUrl(mapsUrl) {
@@ -729,130 +780,62 @@ async function handleSearchPlaces(request) {
     results.push({ ...item, name: cleanName });
   };
 
+  // Layer 1: Google Maps Embed query (returns 1 spotlit place OR up to 20 real CIDs)
   try {
-    const tbmUrl = `https://www.google.com/search?tbm=map&hl=th&gl=th&q=${encodeURIComponent(query)}`;
-    const tbmRes = await fetch(tbmUrl, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Accept-Language": "th,en;q=0.9",
-        Cookie: "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+cb",
-      },
-    });
-    if (tbmRes.ok) {
-      const respBody = await tbmRes.text();
-      const inlineRe =
-        /\[null,null,(-?\d{1,2}\.\d{4,}),(-?\d{1,3}\.\d{4,})\],"(0x[0-9a-f]+:0x[0-9a-f]+)","([^"]+)"(?:,null,\[([^\]]*)\])?/gi;
-      let m;
-      while ((m = inlineRe.exec(respBody)) !== null && results.length < 6) {
-        const lat = parseFloat(m[1]);
-        const lng = parseFloat(m[2]);
-        const hex = m[3].split(":")[1];
-        const cid = hex ? BigInt(hex).toString() : "";
-        const { name, address } = splitPlaceTitleAndAddress(m[4]);
-        pushCandidate({
-          id: cid || `${lat},${lng}`,
-          name,
-          address,
-          lat,
-          lng,
-          category: mapRawCategoryToPlaceCategory(decodeJsonEscapes(m[5] || "")),
-          mapsUrl: cid
-            ? `https://maps.google.com/?cid=${cid}`
-            : `https://www.google.com/maps/@${lat},${lng},16z`,
-          source: "google",
-        });
+    const embRes = await fetch(
+      `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed&hl=th`,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "th,en;q=0.9",
+        },
       }
+    );
+    if (embRes.ok) {
+      const embHtml = await embRes.text();
+      const single = parseEmbedPlaceDetails(embHtml, undefined, query);
+      if (single) pushCandidate(single);
 
-      const pairRe =
-        /"(0x[0-9a-f]+:0x[0-9a-f]+)",\[null,null,(-?\d{1,2}\.\d{4,}),(-?\d{1,3}\.\d{4,})\],"([^"]+)"/gi;
-      while ((m = pairRe.exec(respBody)) !== null && results.length < 6) {
-        const hex = m[1].split(":")[1];
-        const cid = hex ? BigInt(hex).toString() : "";
-        const lat = parseFloat(m[2]);
-        const lng = parseFloat(m[3]);
-        const { name, address } = splitPlaceTitleAndAddress(m[4]);
-        pushCandidate({
-          id: cid || `${lat},${lng}`,
-          name,
-          address,
-          lat,
-          lng,
-          mapsUrl: cid
-            ? `https://maps.google.com/?cid=${cid}`
-            : `https://www.google.com/maps/@${lat},${lng},16z`,
-          source: "google",
-        });
-      }
-
-      if (results.length < 4) {
-        const cidHexMatches = Array.from(
-          respBody.matchAll(/\[null,null,"0x[0-9a-f]+:(0x[0-9a-f]+)"\]/gi)
-        ).map((x) => x[1]);
-        const uniqueCids = Array.from(
-          new Set(
-            cidHexMatches
-              .map((h) => {
-                try {
-                  return BigInt(h).toString();
-                } catch {
-                  return "";
+      const multiCids = extractEmbedCidList(embHtml).slice(0, 6);
+      if (multiCids.length > 0 && results.length < 5) {
+        const resolvedMulti = await Promise.all(
+          multiCids.map(async (cidDec) => {
+            try {
+              const er = await fetch(
+                `https://maps.google.com/maps?cid=${cidDec}&output=embed&hl=th`,
+                {
+                  headers: {
+                    "User-Agent":
+                      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    "Accept-Language": "th,en;q=0.9",
+                  },
                 }
-              })
-              .filter(Boolean)
-          )
-        ).slice(0, 6);
-
-        if (uniqueCids.length > 0) {
-          const resolved = await Promise.all(
-            uniqueCids.map(async (cidDec) => {
-              try {
-                const er = await fetch(
-                  `https://maps.google.com/maps?cid=${cidDec}&output=embed&hl=th`,
-                  {
-                    headers: {
-                      "User-Agent":
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                      "Accept-Language": "th,en;q=0.9",
-                    },
-                  }
-                );
-                if (!er.ok) return null;
-                return parseEmbedPlaceDetails(await er.text(), cidDec);
-              } catch {
-                return null;
-              }
-            })
-          );
-          for (const item of resolved) pushCandidate(item);
-        }
+              );
+              if (!er.ok) return null;
+              return parseEmbedPlaceDetails(await er.text(), cidDec);
+            } catch {
+              return null;
+            }
+          })
+        );
+        for (const item of resolvedMulti) pushCandidate(item);
       }
     }
   } catch {
-    // Fall through to Photon/Nominatim
+    // Fall through to Wikipedia / OSM
   }
 
   if (results.length < 3) {
-    const [embedHit, wikiLandmarks, photonList, nomList] = await Promise.all([
-      fetch(
-        `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed&hl=th`,
-        {
-          headers: {
-            "User-Agent":
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Accept-Language": "th,en;q=0.9",
-          },
-        }
-      )
-        .then(async (r) => (r.ok ? parseEmbedPlaceDetails(await r.text()) : null))
-        .catch(() => null),
+    const hasThaiChars = /[\u0E00-\u0E7F]/.test(query);
+    const [wikiLandmarks, photonList, nomList] = await Promise.all([
       fetch(
         `https://th.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=coordinates|pageimages|description&piprop=thumbnail&pithumbsize=240`,
         { headers: { "User-Agent": "PuffyTripPlanner/1.0" } }
       )
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
-      fetch(`https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(query)}`)
+      fetch(`https://photon.komoot.io/api/?limit=5&q=${encodeURIComponent(query)}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetch(
@@ -863,13 +846,14 @@ async function handleSearchPlaces(request) {
         .catch(() => null),
     ]);
 
-    pushCandidate(embedHit);
-
     const wikiPages = Object.values(wikiLandmarks?.query?.pages || {});
     for (const wp of wikiPages) {
       if (results.length >= 6) break;
       const coord = wp.coordinates?.[0];
       if (!wp.title || !coord) continue;
+      const inSea =
+        coord.lat >= 5 && coord.lat <= 22 && coord.lon >= 96 && coord.lon <= 107;
+      if (hasThaiChars && !inSea) continue;
       pushCandidate({
         id: `wiki_${wp.pageid || wp.title}`,
         name: wp.title,
@@ -878,14 +862,14 @@ async function handleSearchPlaces(request) {
         lng: coord.lon,
         category: mapRawCategoryToPlaceCategory(`${wp.title} ${wp.description || ""}`),
         photoUrl: wp.thumbnail?.source,
-        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${coord.lat},${coord.lon}`,
+        mapsUrl: buildOfficialMapsUrl({ name: wp.title, lat: coord.lat, lng: coord.lon }),
         source: "osm",
       });
     }
 
     if (photonList?.features && Array.isArray(photonList.features)) {
       for (const f of photonList.features) {
-        if (results.length >= 8) break;
+        if (results.length >= 7) break;
         const p = f.properties || {};
         const coords = f.geometry?.coordinates;
         if (!p.name || !Array.isArray(coords) || coords.length < 2) continue;
@@ -899,7 +883,7 @@ async function handleSearchPlaces(request) {
           lat,
           lng,
           category: mapRawCategoryToPlaceCategory(String(p.osm_value || p.osm_key || "")),
-          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+          mapsUrl: buildOfficialMapsUrl({ name: String(p.name), lat, lng }),
           source: "osm",
         });
       }
@@ -907,7 +891,7 @@ async function handleSearchPlaces(request) {
 
     if (Array.isArray(nomList)) {
       for (const n of nomList) {
-        if (results.length >= 8) break;
+        if (results.length >= 7) break;
         const lat = parseFloat(n.lat);
         const lng = parseFloat(n.lon);
         const name = String(n.name || String(n.display_name || "").split(",")[0] || "").trim();
@@ -924,14 +908,14 @@ async function handleSearchPlaces(request) {
           lng,
           category: mapRawCategoryToPlaceCategory(String(n.type || n.category || "")),
           wikiTag: n.extratags?.wikipedia ? String(n.extratags.wikipedia) : undefined,
-          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+          mapsUrl: buildOfficialMapsUrl({ name, lat, lng }),
           source: "osm",
         });
       }
     }
   }
 
-  const sliced = results.slice(0, 7);
+  const sliced = results.slice(0, 6);
 
   const wikiByLang = new Map();
   for (const item of sliced) {
@@ -954,10 +938,10 @@ async function handleSearchPlaces(request) {
   });
 
   const googlePhotoPromises = sliced
-    .filter((item) => item.source === "google" && !item.photoUrl)
-    .slice(0, 5)
+    .filter((item) => item.source === "google" && item.cid && !item.photoUrl)
+    .slice(0, 4)
     .map(async (item) => {
-      const url = await fetchGooglePlacePhotoUrl(item.mapsUrl);
+      const url = await fetchGooglePlacePhotoUrl(`https://maps.google.com/?cid=${item.cid}`);
       if (url) item.photoUrl = url;
     });
 
@@ -982,9 +966,14 @@ async function handleSearchPlaces(request) {
 
   return jsonResponse({
     results: sliced.map((item) => {
-      const { wikiTag, ...clean } = item;
+      const { wikiTag, cid, placeId, ...clean } = item;
       void wikiTag;
-      return clean;
+      void cid;
+      void placeId;
+      return {
+        ...clean,
+        photoUrl: clean.photoUrl || buildBingThumbFallback(clean.name, clean.address) || undefined,
+      };
     }),
   });
 }
