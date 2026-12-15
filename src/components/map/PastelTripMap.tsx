@@ -142,8 +142,8 @@ function getDistrictInfo(
   };
 }
 
-const DARK_ACTIVE_REGION_FILLS = ["#323949", "#2A3140", "#3B4354", "#252B38", "#353D4D"];
-const DARK_INACTIVE_REGION_FILLS = ["#171A21", "#1B1F27"];
+const DARK_ACTIVE_REGION_FILLS = ["#3B82C4", "#4A94D6", "#357AB8", "#55A0E0", "#4289CB"];
+const DARK_INACTIVE_REGION_FILLS = ["#12151B", "#161A22"];
 
 export default memo(function PastelTripMap({
   places,
@@ -1106,15 +1106,17 @@ export default memo(function PastelTripMap({
             </defs>
 
             {/* Subtle ocean waves & sea sparkles inside SVG (zooms with map) */}
-            <g className="pointer-events-none" opacity={0.55}>
-              <path d="M85 170 Q98 164 111 170 T137 170" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-              <path d="M465 185 Q478 179 491 185 T517 185" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-              <path d="M120 430 Q135 424 150 430 T180 430" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-              <path d="M430 460 Q445 454 460 460 T490 460" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-              <circle cx="150" cy="245" r="2.5" fill="#FFE699" />
-              <circle cx="485" cy="320" r="2.8" fill="#FFB5CC" />
-              <circle cx="165" cy="510" r="2.2" fill="#FFFFFF" />
-            </g>
+            {!isDark && (
+              <g className="pointer-events-none" opacity={0.55}>
+                <path d="M85 170 Q98 164 111 170 T137 170" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                <path d="M465 185 Q478 179 491 185 T517 185" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                <path d="M120 430 Q135 424 150 430 T180 430" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                <path d="M430 460 Q445 454 460 460 T490 460" stroke="#85C7F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+                <circle cx="150" cy="245" r="2.5" fill="#FFE699" />
+                <circle cx="485" cy="320" r="2.8" fill="#FFB5CC" />
+                <circle cx="165" cy="510" r="2.2" fill="#FFFFFF" />
+              </g>
+            )}
 
             {/* WHOLE MAP 3D EXTRUDED PLATEAU BASE (Raises entire Trip & Profile map off sea canvas!) */}
             <g className="pointer-events-none">
@@ -1123,8 +1125,8 @@ export default memo(function PastelTripMap({
                   <path
                     key={`wall-deep-${region.key}`}
                     d={region.dPath}
-                    fill="#261F38"
-                    stroke="#261F38"
+                    fill={isDark ? "#07090D" : "#261F38"}
+                    stroke={isDark ? "#07090D" : "#261F38"}
                     strokeWidth={1.2}
                   />
                 ))}
@@ -1134,8 +1136,8 @@ export default memo(function PastelTripMap({
                   <path
                     key={`wall-mid-${region.key}`}
                     d={region.dPath}
-                    fill="#3B3252"
-                    stroke="#3B3252"
+                    fill={isDark ? "#0D1017" : "#3B3252"}
+                    stroke={isDark ? "#0D1017" : "#3B3252"}
                     strokeWidth={0.9}
                   />
                 ))}
@@ -1202,13 +1204,19 @@ export default memo(function PastelTripMap({
                     <path
                       d={region.dPath}
                       fill={region.fill}
-                      fillOpacity={region.hasPlaces ? 0.96 : 0.9}
+                      fillOpacity={region.hasPlaces ? 0.98 : isDark ? 0.96 : 0.9}
                       stroke={
-                        region.hasPlaces ? "#FFFFFF" : "rgba(255,255,255,0.52)"
+                        isDark
+                          ? region.hasPlaces
+                            ? "#BAE6FD"
+                            : "rgba(255,255,255,0.12)"
+                          : region.hasPlaces
+                          ? "#FFFFFF"
+                          : "rgba(255,255,255,0.52)"
                       }
-                      strokeWidth={region.hasPlaces ? 1.6 : 0.9}
+                      strokeWidth={region.hasPlaces ? 1.8 : isDark ? 0.75 : 0.9}
                     />
-                    {region.hasPlaces && (
+                    {region.hasPlaces && !isDark && (
                       <path
                         d={region.dPath}
                         fill="url(#map-pastel-dots)"
@@ -1230,9 +1238,21 @@ export default memo(function PastelTripMap({
                         dominantBaseline="central"
                         fontSize={selectedProvince ? 7.5 : 6.8}
                         fontWeight="700"
-                        fill={region.hasPlaces ? "#4A3B52" : "#F8FAFC"}
+                        fill={
+                          isDark
+                            ? region.hasPlaces
+                              ? "#FFFFFF"
+                              : "#64748B"
+                            : region.hasPlaces
+                            ? "#4A3B52"
+                            : "#F8FAFC"
+                        }
                         stroke={
-                          region.hasPlaces
+                          isDark
+                            ? region.hasPlaces
+                              ? "rgba(10,16,28,0.92)"
+                              : "rgba(10,12,17,0.9)"
+                            : region.hasPlaces
                             ? "rgba(255,255,255,0.92)"
                             : "rgba(35,38,58,0.85)"
                         }
@@ -1261,9 +1281,9 @@ export default memo(function PastelTripMap({
                   >
                     <path
                       d={region.dPath}
-                      fill="#3B2B4B"
+                      fill={isDark ? "#05070B" : "#3B2B4B"}
                       fillOpacity={0.48}
-                      stroke="#3B2B4B"
+                      stroke={isDark ? "#05070B" : "#3B2B4B"}
                       strokeWidth={1.9}
                     />
                   </g>
@@ -1274,10 +1294,10 @@ export default memo(function PastelTripMap({
                       d={region.dPath}
                       fill={region.fill}
                       fillOpacity={1}
-                      stroke="#FFFFFF"
+                      stroke={isDark ? "#E0F2FE" : "#FFFFFF"}
                       strokeWidth={2.2}
                     />
-                    <path d={region.dPath} fill="url(#map-pastel-dots)" />
+                    {!isDark && <path d={region.dPath} fill="url(#map-pastel-dots)" />}
                     {!isDark && <SvgMiniLandDecor kind={decorKind} x={cx - 19} y={cy + 8} />}
                     <text
                       x={cx}
@@ -1286,8 +1306,8 @@ export default memo(function PastelTripMap({
                       dominantBaseline="central"
                       fontSize={7.2}
                       fontWeight="800"
-                      fill="#4A3B52"
-                      stroke="rgba(255,255,255,0.96)"
+                      fill={isDark ? "#FFFFFF" : "#4A3B52"}
+                      stroke={isDark ? "rgba(10,16,28,0.94)" : "rgba(255,255,255,0.96)"}
                       strokeWidth={2.6}
                       style={{ paintOrder: "stroke" }}
                     >
@@ -1316,9 +1336,9 @@ export default memo(function PastelTripMap({
                     >
                       <path
                         d={activeElevatedRegion.dPath}
-                        fill="#2A2036"
+                        fill={isDark ? "#05070B" : "#2A2036"}
                         fillOpacity={0.6}
-                        stroke="#2A2036"
+                        stroke={isDark ? "#05070B" : "#2A2036"}
                         strokeWidth={2.6}
                       />
                     </g>
@@ -1334,7 +1354,15 @@ export default memo(function PastelTripMap({
                         d={activeElevatedRegion.dPath}
                         fill={activeElevatedRegion.fill}
                         fillOpacity={1}
-                        stroke={isPinnedHighlight ? "#FFD166" : "#FFFFFF"}
+                        stroke={
+                          isPinnedHighlight
+                            ? isDark
+                              ? "#7DD3FC"
+                              : "#FFD166"
+                            : isDark
+                            ? "#E0F2FE"
+                            : "#FFFFFF"
+                        }
                         strokeWidth={isPinnedHighlight ? 3.2 : 2.6}
                       />
                       <text
@@ -1349,9 +1377,17 @@ export default memo(function PastelTripMap({
                         dominantBaseline="central"
                         fontSize={9}
                         fontWeight="800"
-                        fill={activeElevatedRegion.hasPlaces ? "#4A3B52" : "#FFFFFF"}
+                        fill={
+                          isDark
+                            ? "#FFFFFF"
+                            : activeElevatedRegion.hasPlaces
+                            ? "#4A3B52"
+                            : "#FFFFFF"
+                        }
                         stroke={
-                          activeElevatedRegion.hasPlaces
+                          isDark
+                            ? "rgba(10,16,28,0.94)"
+                            : activeElevatedRegion.hasPlaces
                             ? "rgba(255,255,255,0.96)"
                             : "rgba(32,34,54,0.94)"
                         }
@@ -1638,7 +1674,7 @@ export default memo(function PastelTripMap({
                         <circle
                           r={23}
                           fill="none"
-                          stroke={isDark ? "#D4AF37" : "#FF5D8F"}
+                          stroke={isDark ? "#7DD3FC" : "#FF5D8F"}
                           strokeWidth={isDark ? 2 : 3}
                           strokeDasharray="4 3"
                         />
@@ -1744,11 +1780,23 @@ export default memo(function PastelTripMap({
         <div className="absolute bottom-2.5 left-2.5 right-2.5 z-[2] flex items-end justify-between gap-2 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-2.5 bg-white/95 px-3 py-1.5 rounded-full border border-[#F0D9E8] text-[11px] font-semibold shadow-sm">
             <span className="flex items-center gap-1">
-              <span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#FFB5CC] via-[#FFE699] to-[#A8DCFF] inline-block border border-white" />
+              <span
+                className={
+                  isDark
+                    ? "w-3 h-3 rounded-full bg-gradient-to-r from-[#357AB8] via-[#4A94D6] to-[#7DD3FC] inline-block border border-[#E0F2FE]"
+                    : "w-3 h-3 rounded-full bg-gradient-to-r from-[#FFB5CC] via-[#FFE699] to-[#A8DCFF] inline-block border border-white"
+                }
+              />
               พื้นที่ในทริป
             </span>
             <span className="flex items-center gap-1">
-              <span className="w-3 h-3 rounded-full bg-gradient-to-r from-[#4A4E69] to-[#635F7E] inline-block border border-[#2D3047]" />
+              <span
+                className={
+                  isDark
+                    ? "w-3 h-3 rounded-full bg-[#12151B] inline-block border border-white/25"
+                    : "w-3 h-3 rounded-full bg-gradient-to-r from-[#4A4E69] to-[#635F7E] inline-block border border-[#2D3047]"
+                }
+              />
               ยังไม่ไป
             </span>
           </div>
