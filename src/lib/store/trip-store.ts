@@ -275,9 +275,25 @@ export function useTripAppStore() {
     []
   );
 
+  const clearClientSession = useCallback(() => {
+    setCurrentUser(null);
+    setDb(createEmptyTripDb());
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(AUTH_USER_KEY);
+      document.cookie = "puffytrip_session=; path=/; max-age=0";
+    }
+  }, []);
+
   const refreshRemoteState = useCallback(async () => {
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
+      const res = await fetch("/api/state", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (res.status === 401) {
+        clearClientSession();
+        return;
+      }
       if (!res.ok) return;
       const data = (await res.json()) as {
         revision?: number;
@@ -292,7 +308,7 @@ export function useTripAppStore() {
     } catch {
       // Ignore transient error
     }
-  }, []);
+  }, [clearClientSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -326,9 +342,16 @@ export function useTripAppStore() {
 
       let currentDb = loadLocalDb();
       if (savedUser) {
+        let sessionExpired = false;
         try {
-          const res = await fetch("/api/state", { cache: "no-store" });
-          if (res.ok && !cancelled) {
+          const res = await fetch("/api/state", {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
+          if (res.status === 401 && !cancelled) {
+            sessionExpired = true;
+            clearClientSession();
+          } else if (res.ok && !cancelled) {
             const data = (await res.json()) as {
               revision?: number;
               state?: Partial<SharedTripDatabase> | null;
@@ -342,21 +365,23 @@ export function useTripAppStore() {
           // Stay on local cache if offline
         }
 
-        const beforeUsersLen = currentDb.users.length;
-        const ensuredUsers = upsertUserRecord(currentDb.users, savedUser, false);
-        let mutated = ensuredUsers.length !== beforeUsersLen;
-        currentDb = { ...currentDb, users: ensuredUsers };
+        if (!sessionExpired) {
+          const beforeUsersLen = currentDb.users.length;
+          const ensuredUsers = upsertUserRecord(currentDb.users, savedUser, false);
+          let mutated = ensuredUsers.length !== beforeUsersLen;
+          currentDb = { ...currentDb, users: ensuredUsers };
 
-        const acceptedDb = acceptPendingEmailInvites(savedUser, currentDb);
-        if (acceptedDb !== currentDb) {
-          currentDb = acceptedDb;
-          mutated = true;
+          const acceptedDb = acceptPendingEmailInvites(savedUser, currentDb);
+          if (acceptedDb !== currentDb) {
+            currentDb = acceptedDb;
+            mutated = true;
+          }
+          if (mutated) {
+            void pushSharedState(currentDb);
+          }
+          saveLocalDb(currentDb);
+          if (!cancelled) setDb(currentDb);
         }
-        if (mutated) {
-          void pushSharedState(currentDb);
-        }
-        saveLocalDb(currentDb);
-        if (!cancelled) setDb(currentDb);
       }
 
       if (!cancelled) setReady(true);
@@ -367,7 +392,14 @@ export function useTripAppStore() {
       const activeUser = loadSavedAuthUser();
       if (!activeUser) return;
       try {
-        const res = await fetch("/api/state", { cache: "no-store" });
+        const res = await fetch("/api/state", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (res.status === 401) {
+          clearClientSession();
+          return;
+        }
         if (!res.ok) return;
         const data = (await res.json()) as {
           revision?: number;
@@ -392,7 +424,7 @@ export function useTripAppStore() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [acceptPendingEmailInvites, pushSharedState]);
+  }, [acceptPendingEmailInvites, clearClientSession, pushSharedState]);
 
   const updateDb = useCallback(
     (updater: (prev: SharedTripDatabase) => SharedTripDatabase) => {
@@ -440,32 +472,23 @@ export function useTripAppStore() {
             }
             if (tokenResponse.access_token) {
               try {
-                const res = await fetch(
-                  "https://www.googleapis.com/oauth2/v3/userinfo",
-                  {
-                    headers: {
-                      Authorization: `Bearer ${tokenResponse.access_token}`,
-                    },
-                  }
-                );
-                if (!res.ok) {
-                  throw new Error("ไม่สามารถดึงข้อมูลโปรไฟล์จาก Google ได้");
+                const sessionRes = await fetch("/api/auth/session", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  credentials: "same-origin",
+                  body: JSON.stringify({ accessToken: tokenResponse.access_token }),
+                });
+                const sessionData = (await sessionRes.json().catch(() => ({}))) as {
+                  ok?: boolean;
+                  error?: string;
+                  user?: UserProfile;
+                };
+                if (!sessionRes.ok || !sessionData.user) {
+                  throw new Error(
+                    sessionData.error || "ไม่สามารถยืนยันตัวตนกับ Google ได้"
+                  );
                 }
-                const profile = (await res.json()) as {
-                  sub?: string;
-                  email?: string;
-                  name?: string;
-                  picture?: string;
-                };
-                const email = profile.email || "";
-                const userProfile: UserProfile = {
-                  id: profile.sub ? `google_${profile.sub}` : `google_${Date.now()}`,
-                  email,
-                  displayName: profile.name || email.split("@")[0] || "Traveler",
-                  avatarUrl:
-                    profile.picture ||
-                    `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(email)}`,
-                };
+                const userProfile = sessionData.user;
 
                 setCurrentUser(userProfile);
                 window.localStorage.setItem(
@@ -476,7 +499,10 @@ export function useTripAppStore() {
 
                 let loadedDb = loadLocalDb();
                 try {
-                  const stateRes = await fetch("/api/state", { cache: "no-store" });
+                  const stateRes = await fetch("/api/state", {
+                    cache: "no-store",
+                    credentials: "same-origin",
+                  });
                   if (stateRes.ok) {
                     const stateData = (await stateRes.json()) as {
                       revision?: number;
@@ -520,13 +546,12 @@ export function useTripAppStore() {
   }, [acceptPendingEmailInvites, googleClientId, pushSharedState]);
 
   const signOut = useCallback(async () => {
-    setCurrentUser(null);
-    setDb(createEmptyTripDb());
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(AUTH_USER_KEY);
-      document.cookie = "puffytrip_session=; path=/; max-age=0";
-    }
-  }, []);
+    await fetch("/api/auth/session", {
+      method: "DELETE",
+      credentials: "same-origin",
+    }).catch(() => {});
+    clearClientSession();
+  }, [clearClientSession]);
 
   const createTrip = useCallback(
     (input: {

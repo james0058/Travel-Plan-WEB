@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import {
+  ADMIN_EMAILS,
+  getVerifiedSessionFromRequest,
+} from "@/lib/auth/session";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const STATE_FILE = path.join(DATA_DIR, "state.json");
 const LOGS_FILE = path.join(DATA_DIR, "activity-logs.json");
 const MAX_LOGS_PER_USER = 1000;
-const ADMIN_EMAILS = ["kingofgun0058@gmail.com"];
 
 interface StoredLog {
   id: string;
@@ -104,6 +107,13 @@ function computeCounts(logs: StoredLog[]) {
 }
 
 export async function GET(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!ADMIN_EMAILS.includes(session.email)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const url = new URL(request.url);
   const emailFilter = (url.searchParams.get("email") || "").trim().toLowerCase();
   const countsOnly = url.searchParams.get("countsOnly") === "1";
@@ -137,6 +147,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json().catch(() => null)) as {
       log?: unknown;
@@ -148,7 +162,15 @@ export async function POST(request: Request) {
       ? [body.log]
       : [];
     const incoming = incomingRaw
-      .map(normalizeLog)
+      .map((raw) =>
+        raw && typeof raw === "object"
+          ? normalizeLog({
+              ...(raw as Record<string, unknown>),
+              actorEmail: session.email,
+              actorName: session.name,
+            })
+          : null
+      )
       .filter((x): x is StoredLog => x !== null);
     if (incoming.length === 0) {
       return NextResponse.json({ error: "No valid logs provided" }, { status: 400 });
@@ -167,20 +189,19 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!ADMIN_EMAILS.includes(session.email)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const url = new URL(request.url);
   const body = (await request.json().catch(() => null)) as {
-    adminEmail?: string;
     mode?: string;
     email?: string;
     olderThanDays?: number;
   } | null;
-
-  const adminEmail = String(body?.adminEmail || url.searchParams.get("adminEmail") || "")
-    .trim()
-    .toLowerCase();
-  if (!ADMIN_EMAILS.includes(adminEmail)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
 
   const mode = String(body?.mode || url.searchParams.get("mode") || "").trim();
   const targetEmail = String(body?.email || url.searchParams.get("email") || "")

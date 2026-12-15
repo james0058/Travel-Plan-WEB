@@ -1,12 +1,45 @@
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://trip.saithanp.online",
+  "http://localhost:3200",
+  "http://127.0.0.1:3200",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+]);
+
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get("Origin") || "";
+  const headers = {
+    "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    Vary: "Origin",
+  };
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Credentials"] = "true";
+  }
+  return headers;
+}
+
+function withCorsHeaders(response, request) {
+  const headers = new Headers(response.headers);
+  const cors = getCorsHeaders(request);
+  headers.delete("Access-Control-Allow-Origin");
+  for (const [k, v] of Object.entries(cors)) {
+    headers.set(k, v);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 const CHUNK_CHAR_LIMIT = 700000;
 const MAX_LOGS_PER_USER = 1000;
 const ADMIN_EMAILS = ["kingofgun0058@gmail.com"];
+const SESSION_COOKIE_NAME = "puffytrip_auth_sig";
+const SESSION_MAX_AGE_SEC = 60 * 60 * 24 * 30;
+const MAX_MEDIA_BASE64_CHARS = 2800000;
 
 let cachedThCatalog = null;
 let cachedJpCatalog = null;
@@ -14,15 +47,195 @@ let legacyLogsMigrated = false;
 let cachedStaticStats = null;
 let cachedStaticStatsAt = 0;
 
-function jsonResponse(data, status = 200) {
+function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
-      ...CORS_HEADERS,
+      ...extraHeaders,
     },
   });
+}
+
+function toBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(b64u) {
+  const padded = String(b64u || "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(String(b64u || "").length / 4) * 4, "=");
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function getSessionHmacKey(env) {
+  const secret = String(
+    env.TOKEN_ENCRYPTION_KEY || env.GOOGLE_CLIENT_SECRET || ""
+  ).trim();
+  if (!secret) return null;
+  return crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"]
+  );
+}
+
+async function signSessionToken(payload, env) {
+  const key = await getSessionHmacKey(env);
+  if (!key) throw new Error("Missing session signing secret");
+  const bodyB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const sigBuf = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(bodyB64)
+  );
+  return `${bodyB64}.${toBase64Url(new Uint8Array(sigBuf))}`;
+}
+
+async function verifySessionToken(token, env) {
+  try {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 2) return null;
+    const [bodyB64, sigB64] = parts;
+    if (!bodyB64 || !sigB64) return null;
+    const key = await getSessionHmacKey(env);
+    if (!key) return null;
+    const sigBytes = fromBase64Url(sigB64);
+    const ok = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      sigBytes,
+      new TextEncoder().encode(bodyB64)
+    );
+    if (!ok) return null;
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(bodyB64)));
+    if (!payload?.uid || !payload?.email || !payload?.exp) return null;
+    if (Date.now() > Number(payload.exp)) return null;
+    return {
+      uid: String(payload.uid),
+      email: String(payload.email).trim().toLowerCase(),
+      name: String(payload.name || payload.email),
+      exp: Number(payload.exp),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseCookies(request) {
+  const raw = request.headers.get("Cookie") || "";
+  const map = {};
+  for (const part of raw.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k) map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+async function getVerifiedSession(request, env) {
+  const cookies = parseCookies(request);
+  const token = cookies[SESSION_COOKIE_NAME];
+  if (!token) return null;
+  return verifySessionToken(token, env);
+}
+
+function appendSessionCookies(headers, token, request, clear = false) {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const secureFlag = isHttps ? "Secure; " : "";
+  const maxAge = clear ? 0 : SESSION_MAX_AGE_SEC;
+  headers.append(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(clear ? "" : token)}; Path=/; HttpOnly; SameSite=Lax; ${secureFlag}Max-Age=${maxAge}`
+  );
+  headers.append(
+    "Set-Cookie",
+    `puffytrip_session=${clear ? "" : "true"}; Path=/; SameSite=Lax; ${secureFlag}Max-Age=${maxAge}`
+  );
+}
+
+function isPrivateOrBlockedHost(hostname) {
+  const h = String(hostname || "").trim().toLowerCase();
+  if (!h) return true;
+  if (
+    h === "localhost" ||
+    h.endsWith(".localhost") ||
+    h.endsWith(".local") ||
+    h.endsWith(".internal") ||
+    h === "::1" ||
+    h.startsWith("[::1]") ||
+    h.startsWith("fc") ||
+    h.startsWith("fd") ||
+    h.startsWith("fe80")
+  ) {
+    return true;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+    const parts = h.split(".").map(Number);
+    if (
+      parts[0] === 10 ||
+      parts[0] === 127 ||
+      parts[0] === 0 ||
+      (parts[0] === 169 && parts[1] === 254) ||
+      (parts[0] === 192 && parts[1] === 168) ||
+      (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isAllowedExternalUrl(rawUrl, kind) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== "https:") return false;
+    const h = u.hostname.toLowerCase();
+    if (isPrivateOrBlockedHost(h)) return false;
+    if (kind === "map") {
+      return (
+        h === "google.com" ||
+        h.endsWith(".google.com") ||
+        h.endsWith(".google.co.th") ||
+        h.endsWith(".google.co.jp") ||
+        h === "goo.gl" ||
+        h === "maps.app.goo.gl" ||
+        h === "g.page" ||
+        h === "openstreetmap.org" ||
+        h.endsWith(".openstreetmap.org")
+      );
+    }
+    if (kind === "image") {
+      return (
+        h.endsWith(".googleusercontent.com") ||
+        h.endsWith(".gstatic.com") ||
+        h.endsWith(".ggpht.com") ||
+        h === "maps.googleapis.com" ||
+        h === "www.google.com" ||
+        h === "upload.wikimedia.org" ||
+        h.endsWith(".mm.bing.net") ||
+        h.endsWith(".bing.com")
+      );
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 function detectMimeFromPath(pathname) {
@@ -454,6 +667,7 @@ function extractOgImageUrl(html) {
 }
 
 async function fetchMicrolinkImageUrl(targetUrl) {
+  if (!isAllowedExternalUrl(targetUrl, "map")) return "";
   try {
     const res = await fetch(
       `https://api.microlink.io/?url=${encodeURIComponent(targetUrl)}`,
@@ -461,14 +675,15 @@ async function fetchMicrolinkImageUrl(targetUrl) {
     );
     if (!res.ok) return "";
     const json = await res.json();
-    return normalizePhotoUrl(json?.data?.image?.url || "");
+    const candidate = normalizePhotoUrl(json?.data?.image?.url || "");
+    return isAllowedExternalUrl(candidate, "image") ? candidate : "";
   } catch {
     return "";
   }
 }
 
 async function fetchImageAsDataUrl(imageUrl) {
-  if (!imageUrl) return undefined;
+  if (!imageUrl || !isAllowedExternalUrl(imageUrl, "image")) return undefined;
   try {
     const res = await fetch(imageUrl, {
       headers: {
@@ -488,6 +703,9 @@ async function fetchImageAsDataUrl(imageUrl) {
 }
 
 async function fetchWithBotRedirects(startUrl, userAgent) {
+  if (!isAllowedExternalUrl(startUrl, "map")) {
+    throw new Error("URL ไม่อยู่ในรายการโดเมนแผนที่ที่อนุญาต");
+  }
   let current = startUrl;
   const headers = {
     "User-Agent": userAgent,
@@ -495,11 +713,16 @@ async function fetchWithBotRedirects(startUrl, userAgent) {
     Cookie: "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg; CONSENT=YES+cb",
   };
   for (let hop = 0; hop < 6; hop++) {
+    if (!isAllowedExternalUrl(current, "map")) {
+      return { finalUrl: current, html: "" };
+    }
     const res = await fetch(current, { method: "GET", redirect: "manual", headers });
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get("location");
       if (!loc) break;
-      current = new URL(loc, current).toString();
+      const nextUrl = new URL(loc, current).toString();
+      if (!isAllowedExternalUrl(nextUrl, "map")) break;
+      current = nextUrl;
       continue;
     }
     const html = await res.text();
@@ -1769,7 +1992,7 @@ function mapD1PhotoRow(r) {
   };
 }
 
-async function handlePushSubscribe(request, env) {
+async function handlePushSubscribe(request, env, session) {
   const body = await request.json().catch(() => ({}));
   const endpoint = String(body.endpoint || "").trim();
   const p256dh = String(body.keys?.p256dh || "").trim();
@@ -1784,8 +2007,8 @@ async function handlePushSubscribe(request, env) {
       endpoint,
       p256dh,
       auth,
-      String(body.userId || ""),
-      String(body.userEmail || "").toLowerCase(),
+      session ? session.uid : String(body.userId || ""),
+      session ? session.email : String(body.userEmail || "").toLowerCase(),
       String(body.platform || "web"),
       new Date().toISOString()
     )
@@ -2061,15 +2284,13 @@ async function dispatchPushForStateDiffInD1(db, prevState, nextState, env) {
   }
 }
 
-const worker = {
-  async fetch(request, env, ctx) {
-    try {
-      const url = new URL(request.url);
-      const pathname = url.pathname;
+async function handleWorkerRequest(request, env, ctx) {
+  const url = new URL(request.url);
+  const pathname = url.pathname;
 
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204 });
+  }
 
     if (pathname === "/health") {
       return new Response("ok\n", {
@@ -2182,11 +2403,85 @@ const worker = {
       });
     }
 
+    if (pathname === "/api/auth/session") {
+      if (request.method === "GET") {
+        const session = await getVerifiedSession(request, env);
+        return jsonResponse({
+          authenticated: Boolean(session),
+          user: session
+            ? { id: session.uid, email: session.email, displayName: session.name }
+            : null,
+        });
+      }
+
+      if (request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const accessToken = String(body.accessToken || "").trim();
+        if (!accessToken) {
+          return jsonResponse({ error: "Missing Google access token" }, 400);
+        }
+        const gRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (!gRes.ok) {
+          return jsonResponse({ error: "Google token verification failed" }, 401);
+        }
+        const profile = await gRes.json();
+        const email = String(profile?.email || "").trim().toLowerCase();
+        const sub = String(profile?.sub || "").trim();
+        if (!email || !sub) {
+          return jsonResponse({ error: "Invalid Google profile payload" }, 401);
+        }
+        const userProfile = {
+          id: `google_${sub}`,
+          email,
+          displayName: String(profile.name || email.split("@")[0] || "Traveler"),
+          avatarUrl:
+            String(profile.picture || "") ||
+            `https://api.dicebear.com/9.x/adventurer/svg?seed=${encodeURIComponent(email)}`,
+        };
+        const token = await signSessionToken(
+          {
+            uid: userProfile.id,
+            email: userProfile.email,
+            name: userProfile.displayName,
+            exp: Date.now() + SESSION_MAX_AGE_SEC * 1000,
+          },
+          env
+        );
+        const headers = new Headers({
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        appendSessionCookies(headers, token, request, false);
+        return new Response(JSON.stringify({ ok: true, user: userProfile }), {
+          status: 200,
+          headers,
+        });
+      }
+
+      if (request.method === "DELETE") {
+        const headers = new Headers({
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        appendSessionCookies(headers, "", request, true);
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers,
+        });
+      }
+    }
+
     if (request.method === "POST" && pathname === "/api/resolve-map-link") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       return handleResolveMapLink(request, env);
     }
 
     if (request.method === "POST" && pathname === "/api/search-places") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       return handleSearchPlaces(request);
     }
 
@@ -2196,39 +2491,47 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/push/subscribe") {
-      return handlePushSubscribe(request, env);
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+      return handlePushSubscribe(request, env, session);
     }
 
     if (request.method === "DELETE" && pathname === "/api/push/subscribe") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
       const ep = String(body.endpoint || "").trim();
       if (ep) {
-        await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(ep).run();
+        await env.DB.prepare(
+          "DELETE FROM push_subscriptions WHERE endpoint = ? AND (user_id = ? OR LOWER(user_email) = ?)"
+        )
+          .bind(ep, session.uid, session.email)
+          .run();
       }
       return jsonResponse({ ok: true });
     }
 
     if (request.method === "POST" && pathname === "/api/push/test") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_JWK) {
         return jsonResponse({ ok: false, sent: 0 });
       }
       const body = await request.json().catch(() => ({}));
       const ep = String(body.endpoint || "").trim();
-      const uid = String(body.userId || "").trim();
-      const email = String(body.userEmail || "").trim().toLowerCase();
       let rows = [];
       if (ep) {
         const res = await env.DB.prepare(
-          "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ?"
+          "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND (user_id = ? OR LOWER(user_email) = ?)"
         )
-          .bind(ep)
+          .bind(ep, session.uid, session.email)
           .all();
         rows = res?.results || [];
-      } else if (uid || email) {
+      } else {
         const res = await env.DB.prepare(
           "SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? OR LOWER(user_email) = ?"
         )
-          .bind(uid, email)
+          .bind(session.uid, session.email)
           .all();
         rows = res?.results || [];
       }
@@ -2290,6 +2593,8 @@ const worker = {
     }
 
     if (request.method === "GET" && pathname === "/api/state") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const row = await env.DB.prepare(
         "SELECT revision, updated_at, state_json FROM app_state WHERE id = ?"
       )
@@ -2306,6 +2611,10 @@ const worker = {
     }
 
     if (request.method === "PUT" && pathname === "/api/state") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+      const isAdmin = ADMIN_EMAILS.includes(session.email);
+
       const body = await request.json().catch(() => null);
       if (!body || !body.state || typeof body.state !== "object") {
         return jsonResponse({ error: "Missing state payload" }, 400);
@@ -2316,6 +2625,49 @@ const worker = {
         .bind("main")
         .first();
       const prevState = existing?.state_json ? JSON.parse(existing.state_json) : null;
+
+      if (!isAdmin && prevState) {
+        const prevUsers = Array.isArray(prevState.users) ? prevState.users : [];
+        const actorRec = prevUsers.find(
+          (u) =>
+            u?.id === session.uid ||
+            String(u?.email || "").trim().toLowerCase() === session.email
+        );
+        if (actorRec?.status === "suspended") {
+          return jsonResponse({ error: "บัญชีถูกระงับการใช้งานชั่วคราว" }, 403);
+        }
+
+        const prevTrips = Array.isArray(prevState.trips) ? prevState.trips : [];
+        const nextTrips = Array.isArray(body.state.trips) ? body.state.trips : [];
+        const nextTripIds = new Set(nextTrips.map((t) => t?.id).filter(Boolean));
+        for (const pt of prevTrips) {
+          if (pt?.id && !nextTripIds.has(pt.id) && pt.ownerId !== session.uid) {
+            return jsonResponse(
+              { error: "เฉพาะหัวหน้าทริปหรือ Admin เท่านั้นที่ลบทริปนี้ได้" },
+              403
+            );
+          }
+        }
+
+        if (Array.isArray(body.state.users)) {
+          const prevUserByKey = new Map();
+          for (const pu of prevUsers) {
+            if (pu?.id) prevUserByKey.set(`id:${pu.id}`, pu);
+            if (pu?.email) prevUserByKey.set(`em:${String(pu.email).toLowerCase()}`, pu);
+          }
+          body.state.users = body.state.users.map((u) => {
+            const emLower = String(u?.email || "").trim().toLowerCase();
+            const prevU =
+              prevUserByKey.get(`id:${u?.id}`) || prevUserByKey.get(`em:${emLower}`);
+            return {
+              ...u,
+              role: ADMIN_EMAILS.includes(emLower) ? "admin" : prevU?.role || "user",
+              status: prevU?.status || "active",
+            };
+          });
+        }
+      }
+
       const nextRevision = (existing ? Number(existing.revision) : 0) + 1;
       const updatedAt = new Date().toISOString();
 
@@ -2349,9 +2701,14 @@ const worker = {
     }
 
     if (pathname === "/api/activity-logs") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       await migrateLegacyStateLogsIfNeeded(env.DB);
 
       if (request.method === "GET") {
+        if (!ADMIN_EMAILS.includes(session.email)) {
+          return jsonResponse({ error: "Forbidden" }, 403);
+        }
         const emailFilter = (url.searchParams.get("email") || "")
           .trim()
           .toLowerCase();
@@ -2405,11 +2762,16 @@ const worker = {
 
       if (request.method === "POST") {
         const body = await request.json().catch(() => null);
-        const items = Array.isArray(body?.logs)
+        const rawItems = Array.isArray(body?.logs)
           ? body.logs
           : body?.log
           ? [body.log]
           : [];
+        const items = rawItems.map((it) => ({
+          ...it,
+          actorEmail: session.email,
+          actorName: session.name,
+        }));
         if (items.length === 0) {
           return jsonResponse({ error: "No logs provided" }, 400);
         }
@@ -2418,15 +2780,10 @@ const worker = {
       }
 
       if (request.method === "DELETE") {
-        const body = await request.json().catch(() => null);
-        const adminEmail = String(
-          body?.adminEmail || url.searchParams.get("adminEmail") || ""
-        )
-          .trim()
-          .toLowerCase();
-        if (!ADMIN_EMAILS.includes(adminEmail)) {
+        if (!ADMIN_EMAILS.includes(session.email)) {
           return jsonResponse({ error: "Forbidden" }, 403);
         }
+        const body = await request.json().catch(() => null);
 
         const mode = String(body?.mode || url.searchParams.get("mode") || "").trim();
         const targetEmail = String(body?.email || url.searchParams.get("email") || "")
@@ -2480,11 +2837,20 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/media") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+
       const body = await request.json().catch(() => ({}));
       const rawB64 = String(body.dataBase64 || "").replace(/^data:[^;]+;base64,/, "");
       if (!rawB64) return jsonResponse({ error: "Missing media data" }, 400);
-      const filename = `${Date.now()}_${String(body.filename || "media.bin").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-      const mimeType = String(body.mimeType || "application/octet-stream");
+      if (rawB64.length > MAX_MEDIA_BASE64_CHARS) {
+        return jsonResponse({ error: "ไฟล์รูปภาพใหญ่เกินกำหนด (สูงสุด ~2 MB)" }, 413);
+      }
+      const mimeType = String(body.mimeType || "image/jpeg").trim().toLowerCase();
+      if (!/^image\/(jpeg|jpg|png|webp|gif)$/.test(mimeType)) {
+        return jsonResponse({ error: "อนุญาตเฉพาะไฟล์รูปภาพเท่านั้น" }, 400);
+      }
+      const filename = `${Date.now()}_${String(body.filename || "media.webp").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
       const createdAt = new Date().toISOString();
 
       const stmts = [
@@ -2525,13 +2891,15 @@ const worker = {
         headers: {
           "Content-Type": meta.mime_type,
           "Cache-Control": "public, max-age=31536000, immutable",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     }
 
     // --- Zero-Storage Google Drive Photo Gallery Routes ---
     if (request.method === "GET" && pathname === "/api/drive/status") {
-      const userId = String(url.searchParams.get("userId") || "").trim();
+      const session = await getVerifiedSession(request, env);
+      const userId = session ? session.uid : "";
       const hasClientSecret = Boolean(String(env.GOOGLE_CLIENT_SECRET || "").trim());
       const configured = Boolean(
         String(env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim() &&
@@ -2559,12 +2927,14 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/drive/connect") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
       const code = String(body.code || "").trim();
-      const userId = String(body.userId || "").trim();
-      const userEmail = String(body.userEmail || "").trim().toLowerCase();
-      if (!code || !userId) {
-        return jsonResponse({ error: "Missing OAuth code or userId" }, 400);
+      const userId = session.uid;
+      const userEmail = session.email;
+      if (!code) {
+        return jsonResponse({ error: "Missing OAuth code" }, 400);
       }
       const clientId = String(env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim();
       const clientSecret = String(env.GOOGLE_CLIENT_SECRET || "").trim();
@@ -2625,21 +2995,23 @@ const worker = {
     }
 
     if (request.method === "DELETE" && pathname === "/api/drive/connect") {
-      const userId = String(url.searchParams.get("userId") || "").trim();
-      if (!userId) return jsonResponse({ error: "Missing userId" }, 400);
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       await env.DB.prepare("DELETE FROM user_drive_tokens WHERE user_id = ?")
-        .bind(userId)
+        .bind(session.uid)
         .run();
       return jsonResponse({ ok: true, connected: false });
     }
 
     if (request.method === "POST" && pathname === "/api/drive/upload-token") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
-      const userId = String(body.userId || "").trim();
+      const userId = session.uid;
       const tripId = String(body.tripId || "").trim();
       const tripTitle = String(body.tripTitle || "PuffyTrip Album").trim();
-      if (!userId || !tripId) {
-        return jsonResponse({ error: "Missing userId or tripId" }, 400);
+      if (!tripId) {
+        return jsonResponse({ error: "Missing tripId" }, 400);
       }
       if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
         return jsonResponse({ error: "Forbidden" }, 403);
@@ -2685,10 +3057,12 @@ const worker = {
     }
 
     if (request.method === "GET" && pathname === "/api/photos") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const tripId = String(url.searchParams.get("tripId") || "").trim();
-      const userId = String(url.searchParams.get("userId") || "").trim();
-      if (!tripId || !userId) {
-        return jsonResponse({ error: "Missing tripId or userId" }, 400);
+      const userId = session.uid;
+      if (!tripId) {
+        return jsonResponse({ error: "Missing tripId" }, 400);
       }
       if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
         return jsonResponse({ error: "Forbidden" }, 403);
@@ -2718,12 +3092,14 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/photos") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
       const tripId = String(body.tripId || "").trim();
-      const userId = String(body.userId || "").trim();
+      const userId = session.uid;
       const items = Array.isArray(body.items) ? body.items : [];
-      if (!tripId || !userId || items.length === 0) {
-        return jsonResponse({ error: "Missing tripId, userId, or items" }, 400);
+      if (!tripId || items.length === 0) {
+        return jsonResponse({ error: "Missing tripId or items" }, 400);
       }
       if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
         return jsonResponse({ error: "Forbidden" }, 403);
@@ -2804,11 +3180,13 @@ const worker = {
     }
 
     if (request.method === "PATCH" && pathname === "/api/photos") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
       const photoId = String(body.photoId || "").trim();
-      const userId = String(body.userId || "").trim();
-      if (!photoId || !userId) {
-        return jsonResponse({ error: "Missing photoId or userId" }, 400);
+      const userId = session.uid;
+      if (!photoId) {
+        return jsonResponse({ error: "Missing photoId" }, 400);
       }
       const row = await env.DB.prepare("SELECT * FROM trip_photos WHERE id = ?")
         .bind(photoId)
@@ -2858,10 +3236,12 @@ const worker = {
     }
 
     if (request.method === "DELETE" && pathname === "/api/photos") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const photoId = String(url.searchParams.get("photoId") || "").trim();
-      const userId = String(url.searchParams.get("userId") || "").trim();
-      if (!photoId || !userId) {
-        return jsonResponse({ error: "Missing photoId or userId" }, 400);
+      const userId = session.uid;
+      if (!photoId) {
+        return jsonResponse({ error: "Missing photoId" }, 400);
       }
       const row = await env.DB.prepare("SELECT * FROM trip_photos WHERE id = ?")
         .bind(photoId)
@@ -2878,11 +3258,13 @@ const worker = {
     }
 
     if (request.method === "POST" && pathname === "/api/photos/share") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
       const body = await request.json().catch(() => ({}));
       const tripId = String(body.tripId || "").trim();
-      const userId = String(body.userId || "").trim();
-      if (!tripId || !userId) {
-        return jsonResponse({ error: "Missing tripId or userId" }, 400);
+      const userId = session.uid;
+      if (!tripId) {
+        return jsonResponse({ error: "Missing tripId" }, 400);
       }
       if (!(await isTripOwnerInD1(env.DB, tripId, userId))) {
         return jsonResponse({ error: "Forbidden" }, 403);
@@ -3003,7 +3385,6 @@ const worker = {
       const photoId = decodeURIComponent(
         pathname.slice("/api/drive-photo/".length)
       ).trim();
-      const userId = String(url.searchParams.get("userId") || "").trim();
       const shareToken = String(url.searchParams.get("shareToken") || "").trim();
       const size = String(url.searchParams.get("size") || "w800").trim();
       const isDownload = url.searchParams.get("download") === "1";
@@ -3014,9 +3395,7 @@ const worker = {
       if (!photo) return jsonResponse({ error: "Photo not found" }, 404);
 
       let authorized = false;
-      if (userId && (await isTripMemberInD1(env.DB, photo.trip_id, userId))) {
-        authorized = true;
-      } else if (shareToken) {
+      if (shareToken) {
         const share = await env.DB.prepare(
           "SELECT is_enabled, allow_download FROM trip_photo_shares WHERE trip_id = ? AND share_token = ?"
         )
@@ -3031,6 +3410,12 @@ const worker = {
           authorized = true;
         }
       }
+      if (!authorized) {
+        const session = await getVerifiedSession(request, env);
+        if (session && (await isTripMemberInD1(env.DB, photo.trip_id, session.uid))) {
+          authorized = true;
+        }
+      }
       if (!authorized) return jsonResponse({ error: "Forbidden" }, 403);
 
       // Edge CDN cache check for preview thumbnails (0 D1 storage used!)
@@ -3042,9 +3427,7 @@ const worker = {
       if (!isDownload) {
         const cachedImg = await edgeCache.match(edgeKey);
         if (cachedImg) {
-          const clone = new Response(cachedImg.body, cachedImg);
-          clone.headers.set("Access-Control-Allow-Origin", "*");
-          return clone;
+          return new Response(cachedImg.body, cachedImg);
         }
       }
 
@@ -3084,7 +3467,6 @@ const worker = {
               "Content-Type": photo.mime_type || "application/octet-stream",
               "Content-Disposition": `attachment; filename*=UTF-8''${safeName}`,
               "Cache-Control": "private, max-age=300",
-              ...CORS_HEADERS,
             },
           });
         }
@@ -3122,7 +3504,6 @@ const worker = {
           headers: {
             "Content-Type": upstream.headers.get("content-type") || "image/jpeg",
             "Cache-Control": "public, max-age=21600",
-            ...CORS_HEADERS,
           },
         });
         ctx.waitUntil(edgeCache.put(edgeKey, proxied.clone()));
@@ -3167,10 +3548,24 @@ const worker = {
     }
 
     return new Response("Not found", { status: 404 });
+}
+
+const worker = {
+  async fetch(request, env, ctx) {
+    try {
+      const resp = await handleWorkerRequest(request, env, ctx);
+      const pathname = new URL(request.url).pathname;
+      if (pathname.startsWith("/api/") || request.method === "OPTIONS") {
+        return withCorsHeaders(resp, request);
+      }
+      return resp;
     } catch (err) {
-      return jsonResponse(
-        { ok: false, error: err instanceof Error ? err.message : String(err) },
-        500
+      return withCorsHeaders(
+        jsonResponse(
+          { ok: false, error: err instanceof Error ? err.message : String(err) },
+          500
+        ),
+        request
       );
     }
   },

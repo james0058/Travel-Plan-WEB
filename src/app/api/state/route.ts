@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { getVerifiedSessionFromRequest } from "@/lib/auth/session";
 import { dispatchPushForStateDiffDocker } from "@/lib/push/docker-push-store";
 import type { SharedTripDatabase } from "@/lib/store/seed-demo";
 
@@ -18,11 +19,19 @@ function readState(): { revision: number; updatedAt: string | null; state: unkno
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json(readState());
 }
 
 export async function PUT(request: Request) {
+  const session = getVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   try {
     const body = (await request.json()) as {
       state?: unknown;
