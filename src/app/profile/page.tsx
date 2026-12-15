@@ -103,40 +103,42 @@ export default function ProfilePage() {
   return (
     <div className="flex flex-col pb-2">
       <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
-        <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/"
-              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
+              className="cartoon-btn px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
             >
-              <ArrowLeft className="w-4 h-4" />
-              กลับหน้าหลัก
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">กลับหน้าหลัก</span>
             </Link>
             {store.isAdmin && (
               <Link
                 href="/admin"
-                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5"
+                className="cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5"
               >
                 <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
-                <span>Admin</span>
+                <span className="hidden sm:inline">Admin</span>
               </Link>
             )}
-            <ThemeSwitchButton />
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="hidden md:flex items-center gap-1.5">
             <PlaneMascot className="w-9 h-9" />
             <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#FF5D8F]">Profile</span>
             </span>
           </div>
 
-          <BrownDoorLogoutButton
-            onSignOut={async () => {
-              await store.signOut();
-              router.replace("/login");
-            }}
-          />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeSwitchButton />
+            <BrownDoorLogoutButton
+              onSignOut={async () => {
+                await store.signOut();
+                router.replace("/login");
+              }}
+            />
+          </div>
         </div>
       </header>
 

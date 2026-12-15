@@ -23,7 +23,7 @@ export default function ThemeSwitchButton({
       onClick={handleToggle}
       title={isDark ? "สลับเป็นโหมดพาสเทล (LIGHT MODE)" : "สลับเป็นโหมดมืด (DARK MODE)"}
       aria-label={isDark ? "สลับเป็นโหมดพาสเทล" : "สลับเป็นโหมดมืด"}
-      className={`theme-switch-pill relative w-[96px] h-[38px] rounded-full p-1 inline-flex items-center cursor-pointer transition-all duration-300 select-none shrink-0 ${
+      className={`theme-switch-pill relative w-[78px] h-[32px] sm:w-[96px] sm:h-[38px] rounded-full p-1 inline-flex items-center cursor-pointer transition-all duration-300 select-none shrink-0 ${
         isDark
           ? "bg-gradient-to-b from-[#0E1116] via-[#1C222B] to-[#29313D] border border-[#101318] shadow-[inset_0_3px_7px_rgba(0,0,0,0.85),0_1px_0_rgba(255,255,255,0.14)]"
           : "bg-gradient-to-b from-[#DFE4EC] via-[#EEF1F6] to-[#F7F9FC] border border-[#D5DCE6] shadow-[inset_0_2px_5px_rgba(15,23,42,0.22),0_1px_0_#FFFFFF]"
@@ -31,7 +31,7 @@ export default function ThemeSwitchButton({
     >
       {/* Track Labels */}
       <span
-        className={`absolute left-3 text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-left transition-opacity duration-200 ${
+        className={`absolute left-2.5 sm:left-3 text-[7.5px] sm:text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-left transition-opacity duration-200 ${
           isDark ? "opacity-0" : "opacity-100 text-[#64748B]"
         }`}
       >
@@ -41,7 +41,7 @@ export default function ThemeSwitchButton({
       </span>
 
       <span
-        className={`absolute right-3 text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-right transition-opacity duration-200 ${
+        className={`absolute right-2.5 sm:right-3 text-[7.5px] sm:text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-right transition-opacity duration-200 ${
           isDark ? "opacity-100 text-[#9CA3AF]" : "opacity-0"
         }`}
       >
@@ -52,8 +52,8 @@ export default function ThemeSwitchButton({
 
       {/* Raised 3D Pearl-White Circular Knob */}
       <span
-        className={`theme-switch-knob relative z-10 w-[30px] h-[30px] rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F6FA] to-[#E2E8F0] border border-white/90 shadow-[0_2px_6px_rgba(0,0,0,0.35),inset_0_1px_1px_#FFFFFF] flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.25,0.64,1)] ${
-          isDark ? "translate-x-0" : "translate-x-[56px]"
+        className={`theme-switch-knob relative z-10 w-[24px] h-[24px] sm:w-[30px] sm:h-[30px] rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F6FA] to-[#E2E8F0] border border-white/90 shadow-[0_2px_6px_rgba(0,0,0,0.35),inset_0_1px_1px_#FFFFFF] flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.25,0.64,1)] ${
+          isDark ? "translate-x-0" : "translate-x-[44px] sm:translate-x-[56px]"
         }`}
       >
         {isDark ? (

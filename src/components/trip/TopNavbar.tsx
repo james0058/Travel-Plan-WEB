@@ -93,9 +93,9 @@ export default function TopNavbar({
           : "sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm"
       }
     >
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
         {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="order-1 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="relative flex items-center">
             <PlaneMascot className={isDark ? "w-7 h-7" : "w-10 h-10"} />
             {!isDark && <CloudMascot className="w-7 h-5 -ml-2.5 mt-4 opacity-90" />}
@@ -111,16 +111,20 @@ export default function TopNavbar({
           )}
         </Link>
 
-        {/* Custom Pastel Trip Switcher + Countdown + Create Trip */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Trip Switcher + Create Trip */}
+        <div
+          className={`order-3 lg:order-2 w-full lg:w-auto flex items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 ${
+            isDark ? "border-white/[0.08]" : "border-[#F5D0E2]/70"
+          }`}
+        >
           {selectedTrip ? (
-            <div ref={dropdownRef} className="relative">
+            <div ref={dropdownRef} className="relative flex-1 lg:flex-none min-w-0">
               <button
                 type="button"
                 onClick={() => setDropdownOpen((v) => !v)}
                 aria-expanded={dropdownOpen}
                 aria-label="เลือกทริป"
-                className="cartoon-btn px-3 py-1.5 rounded-full border-2 border-[#BCE0FD] bg-white hover:bg-[#FFF5FA] shadow-[0_3px_0_#D6EEFF] text-xs sm:text-sm font-bold text-[#4A3B52] flex items-center gap-2 cursor-pointer max-w-[270px] sm:max-w-[360px]"
+                className="cartoon-btn w-full lg:w-auto px-3 py-1.5 rounded-full border-2 border-[#BCE0FD] bg-white hover:bg-[#FFF5FA] shadow-[0_3px_0_#D6EEFF] text-xs sm:text-sm font-bold text-[#4A3B52] flex items-center justify-between lg:justify-start gap-2 cursor-pointer lg:max-w-[340px]"
               >
                 {selectedTrip.coverGifUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -221,7 +225,7 @@ export default function TopNavbar({
             type="button"
             data-ui-sound="add"
             onClick={onOpenCreateTrip}
-            className="cartoon-btn px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1.5 cursor-pointer"
+            className="cartoon-btn shrink-0 whitespace-nowrap px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1.5 cursor-pointer"
           >
             <ThemedIcon name="nav-create" className="w-4 h-4 object-contain shrink-0" />
             <span>สร้างแพลน</span>
@@ -229,7 +233,7 @@ export default function TopNavbar({
         </div>
 
         {/* Profile, Notifications, Admin & Logout */}
-        <div className="flex items-center gap-2">
+        <div className="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
 
@@ -238,12 +242,12 @@ export default function TopNavbar({
               href="/admin"
               className={
                 isDark
-                  ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                  : "cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
+                  ? "px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                  : "cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
               }
             >
               <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
-              <span>Admin</span>
+              <span className="hidden sm:inline">Admin</span>
             </Link>
           )}
 
@@ -251,15 +255,15 @@ export default function TopNavbar({
             href="/profile"
             className={
               isDark
-                ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                : "cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
+                ? "px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                : "cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
             }
           >
             <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />
-            <span>Profile</span>
+            <span className="hidden sm:inline">Profile</span>
           </Link>
 
-          <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-full border-2 border-[#FFD6E8]">
+          <div className="hidden xl:flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-full border-2 border-[#FFD6E8]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={currentUser.avatarUrl}

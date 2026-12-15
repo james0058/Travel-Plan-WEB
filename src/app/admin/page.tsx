@@ -384,11 +384,11 @@ export default function AdminPage() {
   return (
     <div className="flex flex-col pb-2">
       <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <div className="order-3 md:order-1 w-full md:w-auto flex items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-white/[0.08]">
             <Link
               href="/"
-              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
+              className="cartoon-btn px-3 py-1.5 rounded-full bg-white border-2 border-[#BCE0FD] text-xs sm:text-sm font-bold text-[#075985] flex items-center gap-1.5"
             >
               <Compass className="w-4 h-4" />
               หน้า Trip
@@ -402,29 +402,30 @@ export default function AdminPage() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <PlaneMascot className="w-9 h-9" />
-            <ThemedIcon name="nav-admin" className="w-6 h-6 object-contain shrink-0" />
-            <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
+          <div className="order-1 md:order-2 flex items-center gap-1.5 shrink-0">
+            <PlaneMascot className="w-8 h-8 sm:w-9 sm:h-9" />
+            <ThemedIcon name="nav-admin" className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0" />
+            <span className="font-extrabold text-sm sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#B185DB]">Admin</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border border-[#FF8FAB]/50 text-[10px] font-extrabold">
+            <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] border border-[#FF8FAB]/50 text-[10px] font-extrabold">
               v1.0.0
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeSwitchButton />
             <button
               type="button"
               onClick={handleRefreshAll}
               disabled={refreshing}
-              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              title="รีเฟรช"
+              className="cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
               />
-              รีเฟรช
+              <span className="hidden sm:inline">รีเฟรช</span>
             </button>
 
             <BrownDoorLogoutButton

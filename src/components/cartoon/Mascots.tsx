@@ -38,7 +38,7 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
   const { isDark } = useTheme();
   if (isDark) {
     return (
-      <svg viewBox="0 0 96 96" className={className} fill="none" aria-hidden="true">
+      <svg viewBox="0 0 96 96" className={`${className} animate-fly-plane`} fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="jet-body" x1="16" y1="34" x2="88" y2="60" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#F8FAFC" />
@@ -89,6 +89,10 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
         {/* Near swept wing + winglet */}
         <path d="M43 51 L26 81 L35 82 L61 52 Z" fill="url(#jet-wing)" stroke="#334155" strokeWidth="1" strokeLinejoin="round" />
         <path d="M26 81 L22 76 L27 76 L31 81 Z" fill="#64748B" />
+        {/* Aerodynamic wind / slipstream streaks */}
+        <line x1="6" y1="31" x2="24" y2="27" stroke="#CBD5E1" strokeWidth="1.3" strokeLinecap="round" className="animate-jet-wind-1" />
+        <line x1="2" y1="49" x2="18" y2="49" stroke="#E2E8F0" strokeWidth="1.5" strokeLinecap="round" className="animate-jet-wind-2" />
+        <line x1="8" y1="67" x2="25" y2="63" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" className="animate-jet-wind-3" />
       </svg>
     );
   }
