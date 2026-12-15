@@ -36,6 +36,7 @@ import {
   ThaiBankCartoonLogo,
 } from "@/lib/constants/thai-banks";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
 import {
   getExpenseMemberShare,
   getExpenseOwedCount,
@@ -488,9 +489,9 @@ export default function TripRightPanel({
               </select>
             )}
             <a
-              href={place.mapsUrl}
+              href={buildGoogleMapsPinUrl(place)}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#075985] bg-[#D6EEFF] px-2 py-0.5 rounded-lg hover:brightness-95"
             >
               Google Maps

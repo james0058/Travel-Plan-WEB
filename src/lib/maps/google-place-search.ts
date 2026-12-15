@@ -227,7 +227,7 @@ export function parseEmbedPlaceDetails(
     category: mapRawCategoryToPlaceCategory(gcid),
     mapsUrl: cid
       ? `https://maps.google.com/?cid=${cid}`
-      : `https://www.google.com/maps/@${lat},${lng},16z`,
+      : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
     source: "google",
   };
 }
@@ -430,7 +430,7 @@ export async function searchPlacesByName(
         lng: coord.lon,
         category: mapRawCategoryToPlaceCategory(`${wp.title} ${wp.description || ""}`),
         photoUrl: wp.thumbnail?.source,
-        mapsUrl: `https://www.google.com/maps/@${coord.lat},${coord.lon},16z`,
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${coord.lat},${coord.lon}`,
         source: "osm",
       });
     }
@@ -451,7 +451,7 @@ export async function searchPlacesByName(
           lat,
           lng,
           category: mapRawCategoryToPlaceCategory(String(p.osm_value || p.osm_key || "")),
-          mapsUrl: `https://www.google.com/maps/@${lat},${lng},16z`,
+          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
           source: "osm",
         });
       }
@@ -476,7 +476,7 @@ export async function searchPlacesByName(
           lng,
           category: mapRawCategoryToPlaceCategory(String(n.type || n.category || "")),
           wikiTag: n.extratags?.wikipedia ? String(n.extratags.wikipedia) : undefined,
-          mapsUrl: `https://www.google.com/maps/@${lat},${lng},16z`,
+          mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
           source: "osm",
         });
       }

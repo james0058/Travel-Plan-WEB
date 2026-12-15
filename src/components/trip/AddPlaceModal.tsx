@@ -11,6 +11,7 @@ import {
 } from "@/lib/maps/catalog-helpers";
 import { cartoonizeAndUploadIcon } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
 import type {
   Place,
   PlaceCategory,
@@ -351,9 +352,11 @@ export default function AddPlaceModal({
       tripId: trip.id,
       name: name.trim(),
       category,
-      mapsUrl:
-        mapsInput.trim() ||
-        `https://www.google.com/maps/@${parsedLat},${parsedLng},16z`,
+      mapsUrl: buildGoogleMapsPinUrl({
+        mapsUrl: mapsInput,
+        lat: parsedLat,
+        lng: parsedLng,
+      }),
       lat: parsedLat,
       lng: parsedLng,
       countryCode,
