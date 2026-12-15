@@ -545,10 +545,15 @@ function decodeJsonEscapes(raw) {
     .replace(/\\\\/g, "\\");
 }
 
-function splitPlaceTitleAndAddress(rawTitle) {
-  const full = safeDecodeText(decodeJsonEscapes(rawTitle))
+function cleanPlaceNameChars(raw) {
+  return String(raw || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function splitPlaceTitleAndAddress(rawTitle) {
+  const full = cleanPlaceNameChars(safeDecodeText(decodeJsonEscapes(rawTitle)));
   if (!full) return { name: "", address: "" };
   const sepRegex =
     /\s+(?:\d+\/\d+(?:-\d+)?\s*(?=หมู่|ซ\.|ซอย|ถ\.|ถนน|ตรอก|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด|$)|\d+\s+(?=หมู่|ซ\.|ซอย|ถ\.|ถนน|ตรอก|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด)|(?:หมู่บ้าน|หมู่ที่|หมู่\s+\d|ซอย|ซ\.|ถนน|ถ\.|ตรอก|ตำบล|ต\.|แขวง|อำเภอ|อ\.|เขต|จังหวัด|จ\.))|,\s*\d+|,\s*(?:Thailand|ประเทศไทย|Japan|日本)/i;
@@ -635,9 +640,76 @@ function parseEmbedPlaceDetails(html, fallbackCid) {
   };
 }
 
+async function fetchGooglePlacePhotoUrl(mapsUrl) {
+  if (!mapsUrl) return "";
+  try {
+    const res = await fetch(mapsUrl, {
+      redirect: "follow",
+      headers: {
+        "User-Agent": "WhatsApp/2.23.20.0",
+        "Accept-Language": "th,en;q=0.9",
+      },
+    });
+    if (res.ok) {
+      const html = await res.text();
+      const photo = extractOgImageUrl(html);
+      if (photo && !photo.includes("staticmap")) return photo;
+    }
+  } catch {
+    // Fallback to Microlink
+  }
+  const ml = await fetchMicrolinkImageUrl(mapsUrl);
+  return ml && !ml.includes("staticmap") ? ml : "";
+}
+
+async function fetchWikiBatchImages(lang, titles) {
+  const out = new Map();
+  if (!titles || titles.length === 0) return out;
+  try {
+    const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&redirects=1&titles=${encodeURIComponent(titles.join("|"))}&prop=pageimages&piprop=thumbnail&pithumbsize=240`;
+    const res = await fetch(url, { headers: { "User-Agent": "PuffyTripPlanner/1.0" } });
+    if (!res.ok) return out;
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {});
+    const byTitle = new Map();
+    for (const p of pages) {
+      if (p.title && p.thumbnail?.source) byTitle.set(p.title, p.thumbnail.source);
+    }
+    const redirectMap = new Map();
+    for (const r of data?.query?.redirects || []) redirectMap.set(r.from, r.to);
+    const normMap = new Map();
+    for (const n of data?.query?.normalized || []) normMap.set(n.from, n.to);
+    for (const rawTitle of titles) {
+      const normalized = normMap.get(rawTitle) || rawTitle;
+      const finalTitle = redirectMap.get(normalized) || normalized;
+      const thumb = byTitle.get(finalTitle) || byTitle.get(normalized) || byTitle.get(rawTitle);
+      if (thumb) out.set(`${lang}:${rawTitle}`, thumb);
+    }
+  } catch {
+    // Ignore
+  }
+  return out;
+}
+
+async function fetchWikiGeoThumb(lat, lng) {
+  for (const lang of ["th", "en"]) {
+    try {
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&generator=geosearch&ggscoord=${lat}|${lng}&ggsradius=700&ggslimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=240`;
+      const res = await fetch(url, { headers: { "User-Agent": "PuffyTripPlanner/1.0" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const first = Object.values(json?.query?.pages || {})[0];
+      if (first?.thumbnail?.source) return first.thumbnail.source;
+    } catch {
+      // Try next lang
+    }
+  }
+  return "";
+}
+
 async function handleSearchPlaces(request) {
   const body = await request.json().catch(() => ({}));
-  const query = String(body.query || "").trim();
+  const query = cleanPlaceNameChars(body.query || "");
   if (query.length < 2) {
     return jsonResponse(
       { error: "กรุณาพิมพ์ชื่อสถานที่อย่างน้อย 2 ตัวอักษร", results: [] },
@@ -649,10 +721,12 @@ async function handleSearchPlaces(request) {
   const seenKeys = new Set();
   const pushCandidate = (item) => {
     if (!item || !item.name) return;
-    const key = `${item.name.toLowerCase()}@${item.lat.toFixed(3)},${item.lng.toFixed(3)}`;
+    const cleanName = cleanPlaceNameChars(item.name);
+    if (!cleanName) return;
+    const key = `${cleanName.toLowerCase()}@${item.lat.toFixed(2)},${item.lng.toFixed(2)}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
-    results.push(item);
+    results.push({ ...item, name: cleanName });
   };
 
   try {
@@ -759,7 +833,7 @@ async function handleSearchPlaces(request) {
   }
 
   if (results.length < 3) {
-    const [embedHit, photonList, nomList] = await Promise.all([
+    const [embedHit, wikiLandmarks, photonList, nomList] = await Promise.all([
       fetch(
         `https://maps.google.com/maps?q=${encodeURIComponent(query)}&output=embed&hl=th`,
         {
@@ -772,11 +846,17 @@ async function handleSearchPlaces(request) {
       )
         .then(async (r) => (r.ok ? parseEmbedPlaceDetails(await r.text()) : null))
         .catch(() => null),
+      fetch(
+        `https://th.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=4&prop=coordinates|pageimages|description&piprop=thumbnail&pithumbsize=240`,
+        { headers: { "User-Agent": "PuffyTripPlanner/1.0" } }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
       fetch(`https://photon.komoot.io/api/?limit=6&q=${encodeURIComponent(query)}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&accept-language=th,ja,en&q=${encodeURIComponent(query)}`,
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&extratags=1&accept-language=th,ja,en&q=${encodeURIComponent(query)}`,
         { headers: { "User-Agent": "PuffyTripPlanner/1.0" } }
       )
         .then((r) => (r.ok ? r.json() : null))
@@ -784,6 +864,24 @@ async function handleSearchPlaces(request) {
     ]);
 
     pushCandidate(embedHit);
+
+    const wikiPages = Object.values(wikiLandmarks?.query?.pages || {});
+    for (const wp of wikiPages) {
+      if (results.length >= 6) break;
+      const coord = wp.coordinates?.[0];
+      if (!wp.title || !coord) continue;
+      pushCandidate({
+        id: `wiki_${wp.pageid || wp.title}`,
+        name: wp.title,
+        address: wp.description || "สถานที่บน Wikipedia",
+        lat: coord.lat,
+        lng: coord.lon,
+        category: mapRawCategoryToPlaceCategory(`${wp.title} ${wp.description || ""}`),
+        photoUrl: wp.thumbnail?.source,
+        mapsUrl: `https://www.google.com/maps/@${coord.lat},${coord.lon},16z`,
+        source: "osm",
+      });
+    }
 
     if (photonList?.features && Array.isArray(photonList.features)) {
       for (const f of photonList.features) {
@@ -825,6 +923,7 @@ async function handleSearchPlaces(request) {
           lat,
           lng,
           category: mapRawCategoryToPlaceCategory(String(n.type || n.category || "")),
+          wikiTag: n.extratags?.wikipedia ? String(n.extratags.wikipedia) : undefined,
           mapsUrl: `https://www.google.com/maps/@${lat},${lng},16z`,
           source: "osm",
         });
@@ -832,7 +931,62 @@ async function handleSearchPlaces(request) {
     }
   }
 
-  return jsonResponse({ results: results.slice(0, 8) });
+  const sliced = results.slice(0, 7);
+
+  const wikiByLang = new Map();
+  for (const item of sliced) {
+    if (!item.photoUrl && item.wikiTag && item.wikiTag.includes(":")) {
+      const idx = item.wikiTag.indexOf(":");
+      const lang = item.wikiTag.slice(0, idx);
+      const title = item.wikiTag.slice(idx + 1);
+      if (lang && title) {
+        const arr = wikiByLang.get(lang) || [];
+        arr.push(title);
+        wikiByLang.set(lang, arr);
+      }
+    }
+  }
+
+  const wikiImageLookup = new Map();
+  const wikiPromises = Array.from(wikiByLang.entries()).map(async ([lang, titles]) => {
+    const m = await fetchWikiBatchImages(lang, titles);
+    m.forEach((v, k) => wikiImageLookup.set(k, v));
+  });
+
+  const googlePhotoPromises = sliced
+    .filter((item) => item.source === "google" && !item.photoUrl)
+    .slice(0, 5)
+    .map(async (item) => {
+      const url = await fetchGooglePlacePhotoUrl(item.mapsUrl);
+      if (url) item.photoUrl = url;
+    });
+
+  await Promise.all([...wikiPromises, ...googlePhotoPromises]);
+
+  for (const item of sliced) {
+    if (!item.photoUrl && item.wikiTag) {
+      const found = wikiImageLookup.get(item.wikiTag);
+      if (found) item.photoUrl = found;
+    }
+  }
+
+  await Promise.all(
+    sliced
+      .filter((item) => !item.photoUrl)
+      .slice(0, 4)
+      .map(async (item) => {
+        const thumb = await fetchWikiGeoThumb(item.lat, item.lng);
+        if (thumb) item.photoUrl = thumb;
+      })
+  );
+
+  return jsonResponse({
+    results: sliced.map((item) => {
+      const { wikiTag, ...clean } = item;
+      void wikiTag;
+      return clean;
+    }),
+  });
 }
 
 async function handleResolveMapLink(request, env) {
@@ -840,20 +994,21 @@ async function handleResolveMapLink(request, env) {
   const rawInput = String(body.input || "").trim();
   const preferredNameArg = String(body.preferredName || "").trim();
   const previewSourceUrl = String(body.previewSourceUrl || "").trim();
+  const previewPhotoUrl = String(body.previewPhotoUrl || "").trim();
   if (!rawInput) {
     return jsonResponse({ error: "กรุณาวางลิงก์ Google Maps หรือพิกัด Lat, Lng" }, 400);
   }
 
   const { targetInput, pastedNameHint, isMapUrl } = parseUrlInputAndHint(rawInput);
   let resolvedUrl = targetInput;
-  let ogImageUrl = "";
+  let ogImageUrl = previewPhotoUrl;
   let ogTitle = "";
   if (isMapUrl) {
     const expanded = await expandMapUrlWithMeta(targetInput);
     resolvedUrl = expanded.resolvedUrl;
-    ogImageUrl = expanded.ogImageUrl;
+    if (!ogImageUrl) ogImageUrl = expanded.ogImageUrl;
     ogTitle = expanded.ogTitle;
-  } else if (previewSourceUrl) {
+  } else if (previewSourceUrl && !ogImageUrl) {
     const expandedPreview = await expandMapUrlWithMeta(previewSourceUrl);
     ogImageUrl = expandedPreview.ogImageUrl;
     ogTitle = expandedPreview.ogTitle;

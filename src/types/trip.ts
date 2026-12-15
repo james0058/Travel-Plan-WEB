@@ -161,6 +161,7 @@ export interface PlaceSearchCandidate {
   lng: number;
   category?: PlaceCategory;
   categoryLabel?: string;
+  photoUrl?: string;
   mapsUrl: string;
   source: "google" | "osm";
 }

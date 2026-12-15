@@ -239,6 +239,7 @@ export default function AddPlaceModal({
           input: `${item.lat}, ${item.lng}`,
           preferredName: item.name,
           previewSourceUrl: item.mapsUrl,
+          previewPhotoUrl: item.photoUrl,
         }),
       });
       const data = (await res.json()) as ResolvedMapLocation & { error?: string };
@@ -497,7 +498,7 @@ export default function AddPlaceModal({
                 </div>
 
                 {searchResults.length > 0 && (
-                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+                  <div className="max-h-72 overflow-y-auto space-y-1.5 pr-0.5">
                     {searchResults.map((item) => {
                       const catMeta = item.category
                         ? PLACE_CATEGORIES[item.category]
@@ -508,17 +509,44 @@ export default function AddPlaceModal({
                           type="button"
                           data-ui-sound="dropdown-item"
                           onClick={() => void handleSelectSearchCandidate(item)}
-                          className="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFF0F6] border-2 border-[#F4E6F1] hover:border-[#FF8FAB] transition flex items-center gap-2.5 cursor-pointer group"
+                          className="w-full text-left p-2 sm:p-2.5 rounded-xl bg-white hover:bg-[#FFF0F6] border-2 border-[#F4E6F1] hover:border-[#FF8FAB] transition flex items-center gap-2.5 sm:gap-3 cursor-pointer group"
                         >
-                          <span
-                            className="w-10 h-10 rounded-xl flex items-center justify-center text-lg border-2 shrink-0"
+                          <div
+                            className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-xl border-2 shrink-0 overflow-hidden shadow-sm"
                             style={{
                               backgroundColor: catMeta?.bgHex || "#FFF3B0",
                               borderColor: catMeta?.borderHex || "#FFD166",
                             }}
                           >
-                            {catMeta?.emoji || "📍"}
-                          </span>
+                            {item.photoUrl ? (
+                              <>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={item.photoUrl}
+                                  alt={item.name}
+                                  referrerPolicy="no-referrer"
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = "none";
+                                    const sib = e.currentTarget.nextElementSibling as HTMLElement | null;
+                                    if (sib) sib.style.display = "flex";
+                                  }}
+                                  className="w-full h-full object-cover"
+                                />
+                                <span
+                                  style={{ display: "none" }}
+                                  className="w-full h-full items-center justify-center text-xl"
+                                >
+                                  {catMeta?.emoji || "📍"}
+                                </span>
+                                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#FFD6E8] flex items-center justify-center text-[11px] shadow-xs">
+                                  {catMeta?.emoji || "📍"}
+                                </span>
+                              </>
+                            ) : (
+                              <span>{catMeta?.emoji || "📍"}</span>
+                            )}
+                          </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-xs sm:text-sm font-extrabold text-[#4A3B52] truncate group-hover:text-[#9D2B54]">
                               {item.name}

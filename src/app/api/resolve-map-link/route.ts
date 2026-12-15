@@ -376,10 +376,12 @@ export async function POST(req: Request) {
       input?: string;
       preferredName?: string;
       previewSourceUrl?: string;
+      previewPhotoUrl?: string;
     };
     const rawInput = body.input?.trim();
     const preferredNameArg = body.preferredName?.trim() || "";
     const previewSourceUrl = body.previewSourceUrl?.trim() || "";
+    const previewPhotoUrl = body.previewPhotoUrl?.trim() || "";
     if (!rawInput) {
       return NextResponse.json(
         { error: "กรุณาวางลิงก์ Google Maps หรือพิกัด Lat, Lng" },
@@ -389,14 +391,14 @@ export async function POST(req: Request) {
 
     const { targetInput, pastedNameHint, isMapUrl } = parseUrlInputAndHint(rawInput);
     let resolvedUrl = targetInput;
-    let ogImageUrl = "";
+    let ogImageUrl = previewPhotoUrl;
     let ogTitle = "";
     if (isMapUrl) {
       const expanded = await expandMapUrlWithMeta(targetInput);
       resolvedUrl = expanded.resolvedUrl;
-      ogImageUrl = expanded.ogImageUrl;
+      if (!ogImageUrl) ogImageUrl = expanded.ogImageUrl;
       ogTitle = expanded.ogTitle;
-    } else if (previewSourceUrl) {
+    } else if (previewSourceUrl && !ogImageUrl) {
       const expandedPreview = await expandMapUrlWithMeta(previewSourceUrl);
       ogImageUrl = expandedPreview.ogImageUrl;
       ogTitle = expandedPreview.ogTitle;
