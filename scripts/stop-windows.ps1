@@ -1,6 +1,12 @@
 $ErrorActionPreference = "SilentlyContinue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+
+foreach ($taskName in @("PuffyTrip-Tunnel", "PuffyTrip-NextHost")) {
+  Stop-ScheduledTask -TaskName $taskName
+  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+}
+
 $PidFile = ".data\host-pids.json"
 if (Test-Path $PidFile) {
   $pids = Get-Content -Raw $PidFile | ConvertFrom-Json
@@ -9,4 +15,12 @@ if (Test-Path $PidFile) {
   }
   Remove-Item $PidFile -Force
 }
-Write-Host "Stopped PuffyTrip Windows Host processes."
+
+Get-CimInstance Win32_Process | Where-Object {
+  ($_.Name -eq "node.exe" -and $_.CommandLine -like "*Travel-Plan-WEB*server.js*") -or
+  ($_.Name -eq "cloudflared.exe" -and $_.CommandLine -like "*tunnel --no-autoupdate*")
+} | ForEach-Object {
+  Stop-Process -Id $_.ProcessId -Force
+}
+
+Write-Host "Stopped PuffyTrip Windows Host processes and cleared scheduled tasks."
