@@ -557,3 +557,44 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 .animate-jet-wind-3 {
   animation: jetWindStreak 1.3s ease-out 0.7s infinite;
 }
+
+@keyframes countdown-wiggle {
+  0%, 100% {
+    transform: rotate(-4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-1.5px);
+  }
+}
+
+@keyframes countdown-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes countdown-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.animate-countdown-wiggle {
+  animation: countdown-wiggle 2.2s ease-in-out infinite;
+}
+
+.animate-countdown-float {
+  animation: countdown-float 2.4s ease-in-out infinite;
+}
+
+.animate-countdown-twinkle {
+  animation: countdown-twinkle 1.8s ease-in-out infinite;
+}

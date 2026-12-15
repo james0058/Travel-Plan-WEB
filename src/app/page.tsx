@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, Camera, Clock, Edit3, History, Plus, QrCode, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Calendar, Camera, Edit3, History, Plus, QrCode, Sparkles, Trash2, Wallet } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { SparkleDecor, TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
@@ -21,6 +21,7 @@ import {
 } from "@/components/trip/NotificationCenter";
 import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
+import TripCountdownBadge from "@/components/trip/TripCountdownBadge";
 import TripRightPanel from "@/components/trip/TripRightPanel";
 import {
   useTripNotifications,
@@ -450,34 +451,14 @@ function HomePageContent() {
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                {isDark ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-[#E5E7EB] whitespace-nowrap shrink-0">
-                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#9CA3AF]" />
-                    {tripTimeline.label}
-                  </span>
-                ) : (
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 ${
-                      tripTimeline.kind === "upcoming"
-                        ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
-                        : tripTimeline.kind === "ongoing"
-                        ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
-                        : tripTimeline.kind === "recent"
-                        ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
-                        : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
-                    }`}
-                  >
-                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                    {tripTimeline.label}
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <TripCountdownBadge kind={tripTimeline.kind} label={tripTimeline.label} />
 
                 {isOwner && (
                   <button
                     type="button"
                     onClick={() => setShowDeleteTrip(true)}
-                    className="cartoon-btn px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="cartoon-btn px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] shadow-[0_2px_0_#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>ลบทริป</span>
