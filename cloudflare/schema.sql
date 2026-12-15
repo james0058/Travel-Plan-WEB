@@ -156,6 +156,52 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   updated_at TEXT NOT NULL
 );
 
+-- Zero-storage Google Drive photo gallery tables (stores text metadata & AES-GCM tokens only)
+CREATE TABLE IF NOT EXISTS user_drive_tokens (
+  user_id TEXT PRIMARY KEY,
+  google_email TEXT NOT NULL DEFAULT '',
+  encrypted_refresh_token TEXT NOT NULL,
+  root_folder_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'connected',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trip_photos (
+  id TEXT PRIMARY KEY,
+  trip_id TEXT NOT NULL,
+  place_id TEXT,
+  uploader_id TEXT NOT NULL,
+  uploader_name TEXT DEFAULT '',
+  uploader_avatar_url TEXT DEFAULT '',
+  drive_file_id TEXT NOT NULL,
+  drive_folder_id TEXT NOT NULL DEFAULT '',
+  file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  width INTEGER,
+  height INTEGER,
+  taken_at TEXT,
+  exif_lat REAL,
+  exif_lng REAL,
+  camera_model TEXT DEFAULT '',
+  match_source TEXT NOT NULL DEFAULT 'unassigned',
+  burst_group_id TEXT,
+  voter_ids_json TEXT NOT NULL DEFAULT '[]',
+  tagged_user_ids_json TEXT NOT NULL DEFAULT '[]',
+  is_hidden INTEGER NOT NULL DEFAULT 0,
+  caption TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trip_photo_shares (
+  trip_id TEXT PRIMARY KEY,
+  share_token TEXT NOT NULL UNIQUE,
+  is_enabled INTEGER NOT NULL DEFAULT 0,
+  allow_download INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_places_trip_id ON places (trip_id);
 CREATE INDEX IF NOT EXISTS idx_members_trip_id ON trip_members (trip_id);
 CREATE INDEX IF NOT EXISTS idx_requests_trip_id ON trip_requests (trip_id);
@@ -163,3 +209,5 @@ CREATE INDEX IF NOT EXISTS idx_expenses_trip_id ON trip_expenses (trip_id);
 CREATE INDEX IF NOT EXISTS idx_packing_trip_id ON packing_items (trip_id);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs (created_at);
 CREATE INDEX IF NOT EXISTS idx_push_user_id ON push_subscriptions (user_id);
+CREATE INDEX IF NOT EXISTS idx_trip_photos_trip_time ON trip_photos (trip_id, is_hidden, taken_at);
+CREATE INDEX IF NOT EXISTS idx_trip_photos_place ON trip_photos (trip_id, place_id);

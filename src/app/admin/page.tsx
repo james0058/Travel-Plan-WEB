@@ -58,6 +58,8 @@ interface HealthStatus {
   updatedAt: string | null;
   database: string;
   storage?: DatabaseStorageStats;
+  driveConfigured?: boolean;
+  photoCount?: number;
 }
 
 function formatBytes(bytes: number, decimal = false): string {
@@ -346,6 +348,22 @@ export default function AdminPage() {
             <div className="text-[11px] text-[#7D6B88] flex items-center justify-between pt-1 border-t border-[#F1E8F6]">
               <span>Revision: #{health?.revision ?? "-"}</span>
               <span>อัปเดต: {formatTimestamp(health?.updatedAt)}</span>
+            </div>
+            <div className="text-[11px] flex items-center justify-between gap-2 pt-1 border-t border-[#F1E8F6]">
+              <span
+                className={`px-2 py-0.5 rounded-full font-bold ${
+                  health?.driveConfigured
+                    ? "bg-[#D8F8E8] text-[#166534]"
+                    : "bg-[#FFF3B0] text-[#92400E]"
+                }`}
+              >
+                {health?.driveConfigured
+                  ? "Drive Photo: พร้อมใช้งาน"
+                  : "Drive Photo: รอตั้งค่า GOOGLE_CLIENT_SECRET"}
+              </span>
+              <span className="font-bold text-[#5C4B66]">
+                รูปทริป {health?.photoCount ?? 0} รูป
+              </span>
             </div>
           </div>
 

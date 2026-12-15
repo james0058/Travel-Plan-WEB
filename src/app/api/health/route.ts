@@ -61,6 +61,11 @@ export async function GET() {
       revision,
       updatedAt,
       database: "local-json",
+      driveConfigured: Boolean(
+        process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID &&
+          process.env.GOOGLE_CLIENT_SECRET &&
+          process.env.TOKEN_ENCRYPTION_KEY
+      ),
       storage: {
         usedBytes,
         limitBytes,

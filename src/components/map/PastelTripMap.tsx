@@ -51,6 +51,9 @@ interface PastelTripMapProps {
   controlledCountry?: string;
   onCountryChange?: (code: string) => void;
   onProvinceChange?: (province: MapSelectedProvince | null) => void;
+  /** Highlight route trail & display photo-count Polaroid badges during Trip Recap Story. */
+  recapMode?: boolean;
+  recapPhotoCountByPlace?: Record<string, number>;
 }
 
 type MapProps = Record<string, unknown>;
@@ -147,6 +150,8 @@ export default memo(function PastelTripMap({
   controlledCountry,
   onCountryChange,
   onProvinceChange,
+  recapMode = false,
+  recapPhotoCountByPlace,
 }: PastelTripMapProps) {
   const availableTabs = useMemo(() => {
     const set = new Set<string>(
@@ -1291,26 +1296,26 @@ export default memo(function PastelTripMap({
                       d={seg.d}
                       fill="none"
                       stroke="#FFFFFF"
-                      strokeWidth={4.2}
+                      strokeWidth={recapMode ? 5.6 : 4.2}
                       strokeLinecap="round"
-                      opacity={0.75}
+                      opacity={recapMode ? 0.92 : 0.75}
                     />
                     <path
                       d={seg.d}
                       fill="none"
-                      stroke="#FF5D8F"
-                      strokeWidth={2.2}
-                      strokeDasharray="6 5"
+                      stroke={recapMode ? "#F59E0B" : "#FF5D8F"}
+                      strokeWidth={recapMode ? 3 : 2.2}
+                      strokeDasharray={recapMode ? "7 5" : "6 5"}
                       strokeLinecap="round"
-                      opacity={0.85}
+                      opacity={recapMode ? 0.95 : 0.85}
                     />
                     <circle
                       cx={seg.mid[0]}
                       cy={seg.mid[1]}
-                      r={3.2}
-                      fill="#FFD166"
+                      r={recapMode ? 4.4 : 3.2}
+                      fill={recapMode ? "#FF5D8F" : "#FFD166"}
                       stroke="#FFFFFF"
-                      strokeWidth={1.2}
+                      strokeWidth={1.4}
                     />
                   </g>
                 ))}
@@ -1336,6 +1341,13 @@ export default memo(function PastelTripMap({
                   region.key === activeElevatedKey
                     ? activeLiftY
                     : inTripBaseLiftY;
+                const provincePhotoCount =
+                  recapMode && recapPhotoCountByPlace
+                    ? matched.reduce(
+                        (sum, p) => sum + (recapPhotoCountByPlace[p.id] || 0),
+                        0
+                      )
+                    : 0;
 
                 return (
                   <g
@@ -1427,6 +1439,29 @@ export default memo(function PastelTripMap({
                         {matched.length}
                       </text>
                     </g>
+                    {provincePhotoCount > 0 && (
+                      <g transform="translate(0, 17)">
+                        <rect
+                          x={-19}
+                          y={-7.5}
+                          width={38}
+                          height={15}
+                          rx={7.5}
+                          fill="#FFF9E6"
+                          stroke="#F59E0B"
+                          strokeWidth={1.4}
+                        />
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="#92400E"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          📷 {provincePhotoCount}
+                        </text>
+                      </g>
+                    )}
                   </g>
                 );
               })}
@@ -1460,6 +1495,10 @@ export default memo(function PastelTripMap({
                     isSelected
                       ? activeLiftY
                       : baseTileLiftY;
+                  const placePhotoCount =
+                    recapMode && recapPhotoCountByPlace
+                      ? recapPhotoCountByPlace[place.id] || 0
+                      : 0;
 
                   return (
                     <g
@@ -1541,6 +1580,29 @@ export default memo(function PastelTripMap({
                         >
                           {displayEmoji}
                         </text>
+                      )}
+                      {placePhotoCount > 0 && (
+                        <g transform="translate(12, -26)">
+                          <rect
+                            x={-13}
+                            y={-7}
+                            width={26}
+                            height={14}
+                            rx={7}
+                            fill="#FFF9E6"
+                            stroke="#F59E0B"
+                            strokeWidth={1.3}
+                          />
+                          <text
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="#92400E"
+                            fontSize="8"
+                            fontWeight="800"
+                          >
+                            📷{placePhotoCount}
+                          </text>
+                        </g>
                       )}
                     </g>
                   );

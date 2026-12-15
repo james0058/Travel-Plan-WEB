@@ -152,3 +152,89 @@ export interface ResolvedMapLocation {
   resolvedUrl?: string;
   suggestedPhotoDataUrl?: string;
 }
+
+export type PhotoMatchSource = "exif_gps" | "exif_time" | "manual" | "unassigned";
+
+export interface TripPhoto {
+  id: string;
+  tripId: string;
+  placeId: string | null;
+  uploaderId: string;
+  uploaderName?: string;
+  uploaderAvatarUrl?: string;
+  driveFileId: string;
+  driveFolderId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  width?: number;
+  height?: number;
+  takenAt?: string | null;
+  exifLat?: number | null;
+  exifLng?: number | null;
+  cameraModel?: string;
+  matchSource: PhotoMatchSource;
+  burstGroupId?: string | null;
+  voterIds: string[];
+  taggedUserIds: string[];
+  isHidden: boolean;
+  caption?: string;
+  createdAt: string;
+}
+
+export interface DriveConnectionStatus {
+  configured: boolean;
+  hasClientSecret: boolean;
+  connected: boolean;
+  googleEmail?: string;
+  rootFolderId?: string;
+}
+
+export interface TripPhotoShare {
+  tripId: string;
+  shareToken: string;
+  isEnabled: boolean;
+  allowDownload?: boolean;
+  updatedAt: string;
+}
+
+export interface PublicRecapPayload {
+  trip: {
+    id: string;
+    title: string;
+    description: string;
+    startDate: string;
+    endDate: string;
+    coverGifUrl?: string;
+    countries: CountryCode[];
+  };
+  places: Array<{
+    id: string;
+    name: string;
+    category: PlaceCategory;
+    lat: number;
+    lng: number;
+    countryCode: CountryCode;
+    countryName: string;
+    provinceId: string;
+    provinceName: string;
+    districtId?: string;
+    districtName?: string;
+    dayNumber: number | null;
+    startTime?: string;
+    endTime?: string;
+    iconUrl?: string;
+    customEmoji?: string;
+  }>;
+  photos: Array<{
+    id: string;
+    placeId: string | null;
+    fileName: string;
+    width?: number;
+    height?: number;
+    takenAt?: string | null;
+    caption?: string;
+    voterCount: number;
+  }>;
+  allowDownload: boolean;
+}

@@ -542,6 +542,7 @@ function HomePageContent() {
               expenses={tripExpenses}
               packingItems={tripPacking}
               currentUser={store.currentUser}
+              googleClientId={store.googleClientId}
               isMember={canEditTrip}
               isOwner={isOwner}
               selectedPlaceId={selectedPlaceId}

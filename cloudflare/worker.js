@@ -1,6 +1,6 @@
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -761,6 +761,8 @@ async function serveStaticFromD1(request, env, pathname) {
     candidates.push("/index.html");
   } else if (pathname.startsWith("/join/") && !pathname.includes(".")) {
     candidates.push(`${pathname.replace(/\/$/, "")}.html`, "/join/invite.html");
+  } else if (pathname.startsWith("/recap") && !pathname.includes(".")) {
+    candidates.push("/recap.html", "/recap/index.html");
   } else if (!pathname.includes(".")) {
     const clean = pathname.replace(/\/$/, "");
     candidates.push(`${clean}.html`, `${clean}/index.html`);
@@ -789,6 +791,202 @@ async function serveStaticFromD1(request, env, pathname) {
     }
   }
   return null;
+}
+
+async function importDriveAesKey(secretKey) {
+  const raw = base64ToUint8Array(secretKey.trim());
+  const keyBytes =
+    raw.byteLength === 32
+      ? raw
+      : new Uint8Array(
+          await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secretKey))
+        );
+  return crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+async function encryptDriveTokenWorker(plaintext, secretKey) {
+  const key = await importDriveAesKey(secretKey);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new TextEncoder().encode(plaintext)
+    )
+  );
+  return `v1.${uint8ArrayToBase64(iv)}.${uint8ArrayToBase64(cipher)}`;
+}
+
+async function decryptDriveTokenWorker(payload, secretKey) {
+  const parts = String(payload || "").split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") {
+    throw new Error("Invalid encrypted token");
+  }
+  const key = await importDriveAesKey(secretKey);
+  const iv = base64ToUint8Array(parts[1]);
+  const cipher = base64ToUint8Array(parts[2]);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    cipher
+  );
+  return new TextDecoder().decode(plain);
+}
+
+async function exchangeGoogleCodeWorker(code, clientId, clientSecret) {
+  const form = new URLSearchParams({
+    code,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: "postmessage",
+    grant_type: "authorization_code",
+  });
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || "OAuth code exchange failed");
+  }
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresIn: Number(data.expires_in || 3500),
+  };
+}
+
+async function getCachedDriveAccessToken(env, userId, encryptedRefreshToken) {
+  const cache = caches.default;
+  const cacheKey = new Request(`https://puffytrip-internal/drive-token/${encodeURIComponent(userId)}`);
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const data = await cached.json().catch(() => null);
+    if (data?.accessToken) return data.accessToken;
+  }
+
+  const refreshToken = await decryptDriveTokenWorker(
+    encryptedRefreshToken,
+    env.TOKEN_ENCRYPTION_KEY
+  );
+  const form = new URLSearchParams({
+    refresh_token: refreshToken,
+    client_id: env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
+    client_secret: env.GOOGLE_CLIENT_SECRET || "",
+    grant_type: "refresh_token",
+  });
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || "Drive refresh failed");
+  }
+  const ttl = Math.max(60, Math.min(2700, Number(data.expires_in || 3500) - 600));
+  await cache.put(
+    cacheKey,
+    new Response(JSON.stringify({ accessToken: data.access_token }), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `public, max-age=${ttl}`,
+      },
+    })
+  );
+  return data.access_token;
+}
+
+async function ensureDriveFolderWorker(accessToken, name, parentId) {
+  const escaped = String(name || "PuffyTrip").replace(/'/g, "\\'");
+  const parentClause = parentId
+    ? ` and '${parentId}' in parents`
+    : " and 'root' in parents";
+  const q = `mimeType = 'application/vnd.google-apps.folder' and name = '${escaped}' and trashed = false${parentClause}`;
+  const sRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (sRes.ok) {
+    const sData = await sRes.json();
+    if (sData.files?.[0]?.id) return sData.files[0].id;
+  }
+  const cRes = await fetch("https://www.googleapis.com/drive/v3/files", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name,
+      mimeType: "application/vnd.google-apps.folder",
+      ...(parentId ? { parents: [parentId] } : {}),
+    }),
+  });
+  if (!cRes.ok) throw new Error("Failed to create Drive folder");
+  const created = await cRes.json();
+  return created.id;
+}
+
+async function isTripMemberInD1(db, tripId, userId) {
+  if (!tripId || !userId) return false;
+  const ownerRow = await db
+    .prepare("SELECT id FROM trips WHERE id = ? AND owner_id = ?")
+    .bind(tripId, userId)
+    .first();
+  if (ownerRow) return true;
+  const memRow = await db
+    .prepare("SELECT id FROM trip_members WHERE trip_id = ? AND user_id = ?")
+    .bind(tripId, userId)
+    .first();
+  return Boolean(memRow);
+}
+
+async function isTripOwnerInD1(db, tripId, userId) {
+  if (!tripId || !userId) return false;
+  const ownerRow = await db
+    .prepare("SELECT id FROM trips WHERE id = ? AND owner_id = ?")
+    .bind(tripId, userId)
+    .first();
+  if (ownerRow) return true;
+  const memRow = await db
+    .prepare("SELECT id FROM trip_members WHERE trip_id = ? AND user_id = ? AND role = 'owner'")
+    .bind(tripId, userId)
+    .first();
+  return Boolean(memRow);
+}
+
+function mapD1PhotoRow(r) {
+  return {
+    id: r.id,
+    tripId: r.trip_id,
+    placeId: r.place_id || null,
+    uploaderId: r.uploader_id,
+    uploaderName: r.uploader_name || "",
+    uploaderAvatarUrl: r.uploader_avatar_url || "",
+    driveFileId: r.drive_file_id,
+    driveFolderId: r.drive_folder_id || "",
+    fileName: r.file_name,
+    mimeType: r.mime_type || "image/jpeg",
+    sizeBytes: Number(r.size_bytes || 0),
+    width: r.width != null ? Number(r.width) : undefined,
+    height: r.height != null ? Number(r.height) : undefined,
+    takenAt: r.taken_at || null,
+    exifLat: r.exif_lat != null ? Number(r.exif_lat) : null,
+    exifLng: r.exif_lng != null ? Number(r.exif_lng) : null,
+    cameraModel: r.camera_model || "",
+    matchSource: r.match_source || "unassigned",
+    burstGroupId: r.burst_group_id || null,
+    voterIds: JSON.parse(r.voter_ids_json || "[]"),
+    taggedUserIds: JSON.parse(r.tagged_user_ids_json || "[]"),
+    isHidden: Boolean(Number(r.is_hidden || 0)),
+    caption: r.caption || "",
+    createdAt: r.created_at,
+  };
 }
 
 async function handlePushSubscribe(request, env) {
@@ -1100,7 +1298,7 @@ const worker = {
     }
 
     if (pathname === "/api/health") {
-      const [res, weddingRes, stockRes] = await Promise.all([
+      const [res, weddingRes, stockRes, photoCountRes] = await Promise.all([
         env.DB.prepare(
           `SELECT
             (SELECT revision FROM app_state WHERE id = 'main') AS revision,
@@ -1121,6 +1319,9 @@ const worker = {
               .all()
               .catch(() => null)
           : Promise.resolve(null),
+        env.DB.prepare("SELECT COUNT(*) AS cnt FROM trip_photos")
+          .first()
+          .catch(() => null),
       ]);
       const row = res?.results?.[0] || null;
       const puffytripBytes = Number(res?.meta?.size_after || 0);
@@ -1145,6 +1346,12 @@ const worker = {
         revision: row ? Number(row.revision || 0) : 0,
         updatedAt: row ? row.updated_at : null,
         database: "cloudflare-d1",
+        driveConfigured: Boolean(
+          env.NEXT_PUBLIC_GOOGLE_CLIENT_ID &&
+            env.GOOGLE_CLIENT_SECRET &&
+            env.TOKEN_ENCRYPTION_KEY
+        ),
+        photoCount: Number(photoCountRes?.cnt || 0),
         storage: {
           usedBytes: puffytripBytes,
           totalUsedBytes,
@@ -1366,6 +1573,609 @@ const worker = {
           "Cache-Control": "public, max-age=31536000, immutable",
         },
       });
+    }
+
+    // --- Zero-Storage Google Drive Photo Gallery Routes ---
+    if (request.method === "GET" && pathname === "/api/drive/status") {
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      const hasClientSecret = Boolean(String(env.GOOGLE_CLIENT_SECRET || "").trim());
+      const configured = Boolean(
+        String(env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim() &&
+          hasClientSecret &&
+          String(env.TOKEN_ENCRYPTION_KEY || "").trim()
+      );
+      if (!userId || !env.DB) {
+        return jsonResponse({ configured, hasClientSecret, connected: false });
+      }
+      const rec = await env.DB.prepare(
+        "SELECT google_email, root_folder_id, status FROM user_drive_tokens WHERE user_id = ?"
+      )
+        .bind(userId)
+        .first();
+      if (!rec || rec.status !== "connected") {
+        return jsonResponse({ configured, hasClientSecret, connected: false });
+      }
+      return jsonResponse({
+        configured,
+        hasClientSecret,
+        connected: true,
+        googleEmail: rec.google_email || "",
+        rootFolderId: rec.root_folder_id || "",
+      });
+    }
+
+    if (request.method === "POST" && pathname === "/api/drive/connect") {
+      const body = await request.json().catch(() => ({}));
+      const code = String(body.code || "").trim();
+      const userId = String(body.userId || "").trim();
+      const userEmail = String(body.userEmail || "").trim().toLowerCase();
+      if (!code || !userId) {
+        return jsonResponse({ error: "Missing OAuth code or userId" }, 400);
+      }
+      const clientId = String(env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim();
+      const clientSecret = String(env.GOOGLE_CLIENT_SECRET || "").trim();
+      const encKey = String(env.TOKEN_ENCRYPTION_KEY || "").trim();
+      if (!clientId || !clientSecret || !encKey) {
+        return jsonResponse(
+          {
+            error: "ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_SECRET หรือ TOKEN_ENCRYPTION_KEY บนเซิร์ฟเวอร์",
+            code: "MISSING_DRIVE_SECRET",
+          },
+          503
+        );
+      }
+      try {
+        const tokens = await exchangeGoogleCodeWorker(code, clientId, clientSecret);
+        const existing = await env.DB.prepare(
+          "SELECT encrypted_refresh_token, google_email FROM user_drive_tokens WHERE user_id = ?"
+        )
+          .bind(userId)
+          .first();
+        if (!tokens.refreshToken && !existing?.encrypted_refresh_token) {
+          return jsonResponse(
+            { error: "Google ไม่ได้ส่ง Refresh Token กลับมา กรุณากดอนุญาตใหม่อีกครั้ง" },
+            400
+          );
+        }
+        const encryptedRefresh = tokens.refreshToken
+          ? await encryptDriveTokenWorker(tokens.refreshToken, encKey)
+          : existing.encrypted_refresh_token;
+        const rootFolderId = await ensureDriveFolderWorker(
+          tokens.accessToken,
+          "PuffyTrip"
+        );
+        const finalEmail = userEmail || existing?.google_email || "";
+        await env.DB.prepare(
+          "INSERT OR REPLACE INTO user_drive_tokens (user_id, google_email, encrypted_refresh_token, root_folder_id, status, updated_at) VALUES (?, ?, ?, ?, 'connected', ?)"
+        )
+          .bind(
+            userId,
+            finalEmail,
+            encryptedRefresh,
+            rootFolderId,
+            new Date().toISOString()
+          )
+          .run();
+        return jsonResponse({
+          ok: true,
+          connected: true,
+          googleEmail: finalEmail,
+          rootFolderId,
+        });
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : "Connect Drive failed" },
+          500
+        );
+      }
+    }
+
+    if (request.method === "DELETE" && pathname === "/api/drive/connect") {
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      if (!userId) return jsonResponse({ error: "Missing userId" }, 400);
+      await env.DB.prepare("DELETE FROM user_drive_tokens WHERE user_id = ?")
+        .bind(userId)
+        .run();
+      return jsonResponse({ ok: true, connected: false });
+    }
+
+    if (request.method === "POST" && pathname === "/api/drive/upload-token") {
+      const body = await request.json().catch(() => ({}));
+      const userId = String(body.userId || "").trim();
+      const tripId = String(body.tripId || "").trim();
+      const tripTitle = String(body.tripTitle || "PuffyTrip Album").trim();
+      if (!userId || !tripId) {
+        return jsonResponse({ error: "Missing userId or tripId" }, 400);
+      }
+      if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      if (!env.GOOGLE_CLIENT_SECRET || !env.TOKEN_ENCRYPTION_KEY) {
+        return jsonResponse({ error: "Drive secret not configured" }, 503);
+      }
+      const rec = await env.DB.prepare(
+        "SELECT encrypted_refresh_token, root_folder_id, status FROM user_drive_tokens WHERE user_id = ?"
+      )
+        .bind(userId)
+        .first();
+      if (!rec || rec.status !== "connected") {
+        return jsonResponse({ error: "DRIVE_NOT_CONNECTED" }, 401);
+      }
+      try {
+        const accessToken = await getCachedDriveAccessToken(
+          env,
+          userId,
+          rec.encrypted_refresh_token
+        );
+        let rootFolderId = rec.root_folder_id;
+        if (!rootFolderId) {
+          rootFolderId = await ensureDriveFolderWorker(accessToken, "PuffyTrip");
+          await env.DB.prepare(
+            "UPDATE user_drive_tokens SET root_folder_id = ?, updated_at = ? WHERE user_id = ?"
+          )
+            .bind(rootFolderId, new Date().toISOString(), userId)
+            .run();
+        }
+        const folderId = await ensureDriveFolderWorker(
+          accessToken,
+          tripTitle.slice(0, 80) || "PuffyTrip Album",
+          rootFolderId
+        );
+        return jsonResponse({ accessToken, folderId, expiresIn: 2700 });
+      } catch (err) {
+        return jsonResponse(
+          { error: err instanceof Error ? err.message : "Upload token failed" },
+          500
+        );
+      }
+    }
+
+    if (request.method === "GET" && pathname === "/api/photos") {
+      const tripId = String(url.searchParams.get("tripId") || "").trim();
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      if (!tripId || !userId) {
+        return jsonResponse({ error: "Missing tripId or userId" }, 400);
+      }
+      if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      const rows = await env.DB.prepare(
+        "SELECT * FROM trip_photos WHERE trip_id = ? ORDER BY COALESCE(taken_at, created_at) ASC"
+      )
+        .bind(tripId)
+        .all();
+      const shareRow = await env.DB.prepare(
+        "SELECT trip_id, share_token, is_enabled, allow_download, updated_at FROM trip_photo_shares WHERE trip_id = ?"
+      )
+        .bind(tripId)
+        .first();
+      return jsonResponse({
+        photos: (rows.results || []).map(mapD1PhotoRow),
+        share: shareRow
+          ? {
+              tripId: shareRow.trip_id,
+              shareToken: shareRow.share_token,
+              isEnabled: Boolean(Number(shareRow.is_enabled || 0)),
+              allowDownload: Boolean(Number(shareRow.allow_download || 0)),
+              updatedAt: shareRow.updated_at,
+            }
+          : null,
+      });
+    }
+
+    if (request.method === "POST" && pathname === "/api/photos") {
+      const body = await request.json().catch(() => ({}));
+      const tripId = String(body.tripId || "").trim();
+      const userId = String(body.userId || "").trim();
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (!tripId || !userId || items.length === 0) {
+        return jsonResponse({ error: "Missing tripId, userId, or items" }, 400);
+      }
+      if (!(await isTripMemberInD1(env.DB, tripId, userId))) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      const nowIso = new Date().toISOString();
+      const stmts = [];
+      const created = [];
+      for (const raw of items) {
+        if (!raw?.driveFileId) continue;
+        const p = {
+          id:
+            raw.id ||
+            `photo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          tripId,
+          placeId: raw.placeId || null,
+          uploaderId: userId,
+          uploaderName: String(raw.uploaderName || ""),
+          uploaderAvatarUrl: String(raw.uploaderAvatarUrl || ""),
+          driveFileId: String(raw.driveFileId),
+          driveFolderId: String(raw.driveFolderId || ""),
+          fileName: String(raw.fileName || "photo.jpg"),
+          mimeType: String(raw.mimeType || "image/jpeg"),
+          sizeBytes: Number(raw.sizeBytes || 0),
+          width: raw.width != null ? Number(raw.width) : null,
+          height: raw.height != null ? Number(raw.height) : null,
+          takenAt: raw.takenAt || null,
+          exifLat: typeof raw.exifLat === "number" ? raw.exifLat : null,
+          exifLng: typeof raw.exifLng === "number" ? raw.exifLng : null,
+          cameraModel: String(raw.cameraModel || ""),
+          matchSource: String(raw.matchSource || "unassigned"),
+          burstGroupId: raw.burstGroupId || null,
+          voterIds: Array.isArray(raw.voterIds) ? raw.voterIds : [],
+          taggedUserIds: Array.isArray(raw.taggedUserIds) ? raw.taggedUserIds : [],
+          isHidden: Boolean(raw.isHidden),
+          caption: String(raw.caption || ""),
+          createdAt: raw.createdAt || nowIso,
+        };
+        created.push(p);
+        stmts.push(
+          env.DB.prepare(
+            `INSERT INTO trip_photos (
+              id, trip_id, place_id, uploader_id, uploader_name, uploader_avatar_url,
+              drive_file_id, drive_folder_id, file_name, mime_type, size_bytes,
+              width, height, taken_at, exif_lat, exif_lng, camera_model,
+              match_source, burst_group_id, voter_ids_json, tagged_user_ids_json,
+              is_hidden, caption, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            p.id,
+            p.tripId,
+            p.placeId,
+            p.uploaderId,
+            p.uploaderName,
+            p.uploaderAvatarUrl,
+            p.driveFileId,
+            p.driveFolderId,
+            p.fileName,
+            p.mimeType,
+            p.sizeBytes,
+            p.width,
+            p.height,
+            p.takenAt,
+            p.exifLat,
+            p.exifLng,
+            p.cameraModel,
+            p.matchSource,
+            p.burstGroupId,
+            JSON.stringify(p.voterIds),
+            JSON.stringify(p.taggedUserIds),
+            p.isHidden ? 1 : 0,
+            p.caption,
+            p.createdAt
+          )
+        );
+      }
+      if (stmts.length > 0) await env.DB.batch(stmts);
+      return jsonResponse({ ok: true, photos: created });
+    }
+
+    if (request.method === "PATCH" && pathname === "/api/photos") {
+      const body = await request.json().catch(() => ({}));
+      const photoId = String(body.photoId || "").trim();
+      const userId = String(body.userId || "").trim();
+      if (!photoId || !userId) {
+        return jsonResponse({ error: "Missing photoId or userId" }, 400);
+      }
+      const row = await env.DB.prepare("SELECT * FROM trip_photos WHERE id = ?")
+        .bind(photoId)
+        .first();
+      if (!row) return jsonResponse({ error: "Photo not found" }, 404);
+      if (!(await isTripMemberInD1(env.DB, row.trip_id, userId))) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      const next = mapD1PhotoRow(row);
+      if (body.action === "vote") {
+        const exists = next.voterIds.includes(userId);
+        next.voterIds = exists
+          ? next.voterIds.filter((id) => id !== userId)
+          : [...next.voterIds, userId];
+      } else if (body.action === "hide") {
+        next.isHidden =
+          typeof body.isHidden === "boolean" ? body.isHidden : !next.isHidden;
+      } else if (body.action === "tag") {
+        if (Array.isArray(body.taggedUserIds)) {
+          next.taggedUserIds = body.taggedUserIds;
+        } else if (body.targetUserId) {
+          const exists = next.taggedUserIds.includes(body.targetUserId);
+          next.taggedUserIds = exists
+            ? next.taggedUserIds.filter((id) => id !== body.targetUserId)
+            : [...next.taggedUserIds, body.targetUserId];
+        }
+      } else if (body.action === "assign_place") {
+        next.placeId = body.placeId || null;
+        next.matchSource = body.placeId ? "manual" : "unassigned";
+      } else if (body.action === "caption") {
+        next.caption = String(body.caption || "").slice(0, 300);
+      }
+      await env.DB.prepare(
+        "UPDATE trip_photos SET place_id = ?, match_source = ?, voter_ids_json = ?, tagged_user_ids_json = ?, is_hidden = ?, caption = ? WHERE id = ?"
+      )
+        .bind(
+          next.placeId,
+          next.matchSource,
+          JSON.stringify(next.voterIds),
+          JSON.stringify(next.taggedUserIds),
+          next.isHidden ? 1 : 0,
+          next.caption || "",
+          photoId
+        )
+        .run();
+      return jsonResponse({ ok: true, photo: next });
+    }
+
+    if (request.method === "DELETE" && pathname === "/api/photos") {
+      const photoId = String(url.searchParams.get("photoId") || "").trim();
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      if (!photoId || !userId) {
+        return jsonResponse({ error: "Missing photoId or userId" }, 400);
+      }
+      const row = await env.DB.prepare("SELECT * FROM trip_photos WHERE id = ?")
+        .bind(photoId)
+        .first();
+      if (!row) return jsonResponse({ error: "Photo not found" }, 404);
+      const canDelete =
+        row.uploader_id === userId ||
+        (await isTripOwnerInD1(env.DB, row.trip_id, userId));
+      if (!canDelete) return jsonResponse({ error: "Forbidden" }, 403);
+      await env.DB.prepare("DELETE FROM trip_photos WHERE id = ?")
+        .bind(photoId)
+        .run();
+      return jsonResponse({ ok: true });
+    }
+
+    if (request.method === "POST" && pathname === "/api/photos/share") {
+      const body = await request.json().catch(() => ({}));
+      const tripId = String(body.tripId || "").trim();
+      const userId = String(body.userId || "").trim();
+      if (!tripId || !userId) {
+        return jsonResponse({ error: "Missing tripId or userId" }, 400);
+      }
+      if (!(await isTripOwnerInD1(env.DB, tripId, userId))) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      const existing = await env.DB.prepare(
+        "SELECT share_token, is_enabled, allow_download FROM trip_photo_shares WHERE trip_id = ?"
+      )
+        .bind(tripId)
+        .first();
+      let shareToken = existing?.share_token || "";
+      if (!shareToken || body.regenerate) {
+        const buf = crypto.getRandomValues(new Uint8Array(16));
+        shareToken = Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      const isEnabled =
+        typeof body.isEnabled === "boolean"
+          ? body.isEnabled
+          : existing
+            ? Boolean(Number(existing.is_enabled || 0))
+            : true;
+      const allowDownload =
+        typeof body.allowDownload === "boolean"
+          ? body.allowDownload
+          : existing
+            ? Boolean(Number(existing.allow_download || 0))
+            : false;
+      const updatedAt = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO trip_photo_shares (trip_id, share_token, is_enabled, allow_download, created_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+        .bind(
+          tripId,
+          shareToken,
+          isEnabled ? 1 : 0,
+          allowDownload ? 1 : 0,
+          userId,
+          updatedAt
+        )
+        .run();
+      return jsonResponse({
+        ok: true,
+        share: { tripId, shareToken, isEnabled, allowDownload, updatedAt },
+      });
+    }
+
+    if (request.method === "GET" && pathname === "/api/public/recap") {
+      const token = String(url.searchParams.get("token") || "").trim();
+      if (!token) return jsonResponse({ error: "Missing token" }, 400);
+      const share = await env.DB.prepare(
+        "SELECT trip_id, allow_download FROM trip_photo_shares WHERE share_token = ? AND is_enabled = 1"
+      )
+        .bind(token)
+        .first();
+      if (!share) {
+        return jsonResponse({ error: "ไม่พบหน้าสรุปทริป หรือปิดการแชร์ไว้แล้ว" }, 404);
+      }
+      const tripRow = await env.DB.prepare(
+        "SELECT id, title, description, start_date, end_date, cover_gif_url, countries_json FROM trips WHERE id = ?"
+      )
+        .bind(share.trip_id)
+        .first();
+      if (!tripRow) return jsonResponse({ error: "Trip not found" }, 404);
+
+      const placesRes = await env.DB.prepare(
+        "SELECT id, name, category, lat, lng, country_code, country_name, province_id, province_name, district_id, district_name, day_number, start_time, end_time, icon_url, custom_emoji FROM places WHERE trip_id = ?"
+      )
+        .bind(share.trip_id)
+        .all();
+      const photosRes = await env.DB.prepare(
+        "SELECT id, place_id, file_name, width, height, taken_at, caption, voter_ids_json FROM trip_photos WHERE trip_id = ? AND is_hidden = 0 ORDER BY COALESCE(taken_at, created_at) ASC"
+      )
+        .bind(share.trip_id)
+        .all();
+
+      return jsonResponse({
+        trip: {
+          id: tripRow.id,
+          title: tripRow.title,
+          description: tripRow.description || "",
+          startDate: tripRow.start_date,
+          endDate: tripRow.end_date,
+          coverGifUrl: tripRow.cover_gif_url || undefined,
+          countries: JSON.parse(tripRow.countries_json || '["TH"]'),
+        },
+        places: (placesRes.results || []).map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          lat: Number(p.lat),
+          lng: Number(p.lng),
+          countryCode: p.country_code,
+          countryName: p.country_name,
+          provinceId: p.province_id,
+          provinceName: p.province_name,
+          districtId: p.district_id || undefined,
+          districtName: p.district_name || undefined,
+          dayNumber: p.day_number != null ? Number(p.day_number) : null,
+          startTime: p.start_time || undefined,
+          endTime: p.end_time || undefined,
+          iconUrl: p.icon_url || undefined,
+          customEmoji: p.custom_emoji || undefined,
+        })),
+        photos: (photosRes.results || []).map((ph) => ({
+          id: ph.id,
+          placeId: ph.place_id || null,
+          fileName: ph.file_name,
+          width: ph.width != null ? Number(ph.width) : undefined,
+          height: ph.height != null ? Number(ph.height) : undefined,
+          takenAt: ph.taken_at || null,
+          caption: ph.caption || undefined,
+          voterCount: JSON.parse(ph.voter_ids_json || "[]").length,
+        })),
+        allowDownload: Boolean(Number(share.allow_download || 0)),
+      });
+    }
+
+    if (request.method === "GET" && pathname.startsWith("/api/drive-photo/")) {
+      const photoId = decodeURIComponent(
+        pathname.slice("/api/drive-photo/".length)
+      ).trim();
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      const shareToken = String(url.searchParams.get("shareToken") || "").trim();
+      const size = String(url.searchParams.get("size") || "w800").trim();
+      const isDownload = url.searchParams.get("download") === "1";
+
+      const photo = await env.DB.prepare("SELECT * FROM trip_photos WHERE id = ?")
+        .bind(photoId)
+        .first();
+      if (!photo) return jsonResponse({ error: "Photo not found" }, 404);
+
+      let authorized = false;
+      if (userId && (await isTripMemberInD1(env.DB, photo.trip_id, userId))) {
+        authorized = true;
+      } else if (shareToken) {
+        const share = await env.DB.prepare(
+          "SELECT is_enabled, allow_download FROM trip_photo_shares WHERE trip_id = ? AND share_token = ?"
+        )
+          .bind(photo.trip_id, shareToken)
+          .first();
+        if (
+          share &&
+          Boolean(Number(share.is_enabled || 0)) &&
+          !Boolean(Number(photo.is_hidden || 0)) &&
+          (!isDownload || Boolean(Number(share.allow_download || 0)))
+        ) {
+          authorized = true;
+        }
+      }
+      if (!authorized) return jsonResponse({ error: "Forbidden" }, 403);
+
+      // Edge CDN cache check for preview thumbnails (0 D1 storage used!)
+      const edgeCache = caches.default;
+      const widthParam = /^w\d{2,4}$/.test(size) ? size : "w800";
+      const edgeKey = new Request(
+        `https://puffytrip-internal/drive-preview/${encodeURIComponent(photo.drive_file_id)}/${widthParam}`
+      );
+      if (!isDownload) {
+        const cachedImg = await edgeCache.match(edgeKey);
+        if (cachedImg) {
+          const clone = new Response(cachedImg.body, cachedImg);
+          clone.headers.set("Access-Control-Allow-Origin", "*");
+          return clone;
+        }
+      }
+
+      if (!env.GOOGLE_CLIENT_SECRET || !env.TOKEN_ENCRYPTION_KEY) {
+        return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+      }
+      const tokenRec = await env.DB.prepare(
+        "SELECT encrypted_refresh_token, status FROM user_drive_tokens WHERE user_id = ?"
+      )
+        .bind(photo.uploader_id)
+        .first();
+      if (!tokenRec || tokenRec.status !== "connected") {
+        return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+      }
+
+      try {
+        const accessToken = await getCachedDriveAccessToken(
+          env,
+          photo.uploader_id,
+          tokenRec.encrypted_refresh_token
+        );
+
+        if (isDownload) {
+          const mediaRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+              photo.drive_file_id
+            )}?alt=media`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+          if (!mediaRes.ok || !mediaRes.body) {
+            return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+          }
+          const safeName = encodeURIComponent(photo.file_name || "photo.jpg");
+          return new Response(mediaRes.body, {
+            status: 200,
+            headers: {
+              "Content-Type": photo.mime_type || "application/octet-stream",
+              "Content-Disposition": `attachment; filename*=UTF-8''${safeName}`,
+              "Cache-Control": "private, max-age=300",
+              ...CORS_HEADERS,
+            },
+          });
+        }
+
+        const metaRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+            photo.drive_file_id
+          )}?fields=thumbnailLink,mimeType`,
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (!metaRes.ok) {
+          return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+        }
+        const meta = await metaRes.json();
+        let upstream = null;
+        if (meta.thumbnailLink) {
+          const thumbUrl = meta.thumbnailLink.replace(/=s\d+.*$/, `=${widthParam}`);
+          const r = await fetch(thumbUrl);
+          if (r.ok) upstream = r;
+        }
+        if (!upstream) {
+          const fb = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+              photo.drive_file_id
+            )}?alt=media`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+          if (fb.ok) upstream = fb;
+        }
+        if (!upstream || !upstream.body) {
+          return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+        }
+        const proxied = new Response(upstream.body, {
+          status: 200,
+          headers: {
+            "Content-Type": upstream.headers.get("content-type") || "image/jpeg",
+            "Cache-Control": "public, max-age=21600",
+            ...CORS_HEADERS,
+          },
+        });
+        ctx.waitUntil(edgeCache.put(edgeKey, proxied.clone()));
+        return proxied;
+      } catch {
+        return jsonResponse({ error: "DRIVE_FILE_UNAVAILABLE" }, 410);
+      }
     }
 
     // 1. Workers Static Assets (used when deployed via wrangler / CI)

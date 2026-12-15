@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   CheckSquare,
@@ -17,6 +17,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
+import TripPhotosTab from "@/components/photos/TripPhotosTab";
+import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { ExpenseModal } from "@/components/trip/ExpenseModal";
@@ -46,6 +48,7 @@ import type {
   Trip,
   TripExpense,
   TripMember,
+  TripPhoto,
   UserProfile,
 } from "@/types/trip";
 
@@ -57,6 +60,7 @@ interface TripRightPanelProps {
   expenses: TripExpense[];
   packingItems: PackingItem[];
   currentUser: UserProfile;
+  googleClientId: string;
   isMember: boolean;
   isOwner?: boolean;
   selectedPlaceId: string | null;
@@ -77,7 +81,7 @@ interface TripRightPanelProps {
   onUpdateTrip: (patch: Partial<Trip>) => void;
 }
 
-type SubTab = "timeline" | "wishlist" | "budget" | "packing" | "info";
+type SubTab = "timeline" | "wishlist" | "photos" | "budget" | "packing" | "info";
 
 export default function TripRightPanel({
   trip,
@@ -87,6 +91,7 @@ export default function TripRightPanel({
   expenses,
   packingItems,
   currentUser,
+  googleClientId,
   isMember,
   isOwner = false,
   selectedPlaceId,
@@ -108,6 +113,59 @@ export default function TripRightPanel({
 }: TripRightPanelProps) {
   const [tab, setTab] = useState<SubTab>("timeline");
   const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
+  const [photos, setPhotos] = useState<TripPhoto[]>([]);
+  const [showRecapModal, setShowRecapModal] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(
+      `/api/photos?tripId=${encodeURIComponent(trip.id)}&userId=${encodeURIComponent(currentUser.id)}`,
+      { cache: "no-store" }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { photos?: TripPhoto[] } | null) => {
+        if (!active || !data || !Array.isArray(data.photos)) return;
+        setPhotos(data.photos);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser.id, trip.id]);
+
+  const visiblePhotoCount = useMemo(
+    () => photos.filter((p) => !p.isHidden).length,
+    [photos]
+  );
+
+  const patchPhotoFromRecap = async (
+    photoId: string,
+    payload: Record<string, unknown>
+  ) => {
+    const res = await fetch("/api/photos", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ photoId, userId: currentUser.id, ...payload }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { photo?: TripPhoto };
+      if (data.photo) {
+        setPhotos((prev) =>
+          prev.map((p) => (p.id === photoId ? data.photo! : p))
+        );
+      }
+    }
+  };
+
+  const deletePhotoFromRecap = async (photoId: string) => {
+    const res = await fetch(
+      `/api/photos?photoId=${encodeURIComponent(photoId)}&userId=${encodeURIComponent(currentUser.id)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setPhotos((prev) => prev.filter((p) => p.id !== photoId));
+    }
+  };
 
   // Budget modal state
   const [showExpenseModal, setShowExpenseModal] = useState(false);
@@ -459,6 +517,7 @@ export default function TripRightPanel({
           {[
             { id: "timeline" as SubTab, label: `🗓️ แพลน (${scheduledPlaces.length})` },
             { id: "wishlist" as SubTab, label: `📌 Wishlist (${wishlistPlaces.length})` },
+            { id: "photos" as SubTab, label: `📷 รูปภาพ (${visiblePhotoCount})` },
             {
               id: "budget" as SubTab,
               label:
@@ -1129,6 +1188,49 @@ export default function TripRightPanel({
             </div>
           )}
         </form>
+      )}
+
+      {tab === "photos" && (
+        <TripPhotosTab
+          trip={trip}
+          places={places}
+          members={members}
+          currentUser={currentUser}
+          googleClientId={googleClientId}
+          canEdit={isMember}
+          isOwner={isOwner}
+          photos={photos}
+          onPhotosChange={setPhotos}
+          onOpenRecap={() => setShowRecapModal(true)}
+        />
+      )}
+
+      {showRecapModal && (
+        <TripRecapOverlay
+          trip={trip}
+          places={places}
+          members={members}
+          photos={photos}
+          currentUser={currentUser}
+          canEdit={isMember}
+          onVote={(photoId) =>
+            void patchPhotoFromRecap(photoId, { toggleVote: true })
+          }
+          onToggleHide={(photoId) =>
+            void patchPhotoFromRecap(photoId, { toggleHide: true })
+          }
+          onToggleTag={(photoId, targetUserId) =>
+            void patchPhotoFromRecap(photoId, { toggleTagUserId: targetUserId })
+          }
+          onAssignPlace={(photoId, placeId) =>
+            void patchPhotoFromRecap(photoId, { placeId })
+          }
+          onUpdateCaption={(photoId, caption) =>
+            void patchPhotoFromRecap(photoId, { caption })
+          }
+          onDelete={(photoId) => void deletePhotoFromRecap(photoId)}
+          onClose={() => setShowRecapModal(false)}
+        />
       )}
 
       {showExpenseModal && (
