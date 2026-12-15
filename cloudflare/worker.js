@@ -10,6 +10,9 @@ const ADMIN_EMAILS = ["kingofgun0058@gmail.com"];
 
 let cachedThCatalog = null;
 let cachedJpCatalog = null;
+let legacyLogsMigrated = false;
+let cachedStaticStats = null;
+let cachedStaticStatsAt = 0;
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -1486,13 +1489,18 @@ async function upsertActivityLogsAndTrimInD1(db, logs) {
 }
 
 async function migrateLegacyStateLogsIfNeeded(db) {
+  if (legacyLogsMigrated) return;
   try {
     const row = await db
       .prepare("SELECT revision, updated_at, state_json FROM app_state WHERE id = 'main'")
       .first();
-    if (!row?.state_json) return;
+    if (!row?.state_json) {
+      legacyLogsMigrated = true;
+      return;
+    }
     const parsed = JSON.parse(row.state_json);
     if (!parsed || !Array.isArray(parsed.activityLogs) || parsed.activityLogs.length === 0) {
+      legacyLogsMigrated = true;
       return;
     }
     await upsertActivityLogsAndTrimInD1(db, parsed.activityLogs);
@@ -1502,6 +1510,7 @@ async function migrateLegacyStateLogsIfNeeded(db) {
       .prepare("UPDATE app_state SET state_json = ? WHERE id = 'main'")
       .bind(JSON.stringify(cleaned))
       .run();
+    legacyLogsMigrated = true;
   } catch {
     // Ignore one-time migration edge errors
   }
@@ -2054,8 +2063,9 @@ async function dispatchPushForStateDiffInD1(db, prevState, nextState, env) {
 
 const worker = {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const pathname = url.pathname;
+    try {
+      const url = new URL(request.url);
+      const pathname = url.pathname;
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -2069,17 +2079,26 @@ const worker = {
     }
 
     if (pathname === "/api/health") {
-      const [res, weddingRes, stockRes, photoCountRes, logStatsRes] = await Promise.all([
+      const needStaticStats =
+        !cachedStaticStats || Date.now() - cachedStaticStatsAt > 10 * 60 * 1000;
+      const [res, staticRes, weddingRes, stockRes, photoCountRes, logStatsRes] = await Promise.all([
         env.DB.prepare(
           `SELECT
             (SELECT revision FROM app_state WHERE id = 'main') AS revision,
             (SELECT updated_at FROM app_state WHERE id = 'main') AS updated_at,
             COALESCE((SELECT LENGTH(state_json) FROM app_state WHERE id = 'main'), 0) AS state_bytes,
             (SELECT COUNT(*) FROM media_files) AS media_count,
-            COALESCE((SELECT SUM(size_bytes) FROM media_files), 0) AS media_bytes,
-            (SELECT COUNT(*) FROM static_assets) AS static_count,
-            COALESCE((SELECT SUM(LENGTH(data_b64)) FROM static_assets), 0) AS static_b64_bytes`
-        ).all(),
+            COALESCE((SELECT SUM(size_bytes) FROM media_files), 0) AS media_bytes`
+        )
+          .all()
+          .catch(() => null),
+        needStaticStats
+          ? env.DB.prepare(
+              "SELECT COUNT(*) AS static_count, COALESCE(SUM(LENGTH(data_b64)), 0) AS static_b64_bytes FROM static_assets"
+            )
+              .first()
+              .catch(() => null)
+          : Promise.resolve(cachedStaticStats),
         env.DB_WEDDING
           ? env.DB_WEDDING.prepare("SELECT 1 AS ok")
               .all()
@@ -2099,6 +2118,13 @@ const worker = {
           .first()
           .catch(() => null),
       ]);
+      if (needStaticStats && staticRes) {
+        cachedStaticStats = {
+          static_count: Number(staticRes.static_count || 0),
+          static_b64_bytes: Number(staticRes.static_b64_bytes || 0),
+        };
+        cachedStaticStatsAt = Date.now();
+      }
       const row = res?.results?.[0] || null;
       const puffytripBytes = Number(res?.meta?.size_after || 0);
       const databases = [{ name: "puffytrip-db", bytes: puffytripBytes }];
@@ -2141,8 +2167,8 @@ const worker = {
             activityLogCount: Number(logStatsRes?.cnt || 0),
             mediaBytes: Number(row?.media_bytes || 0),
             mediaCount: Number(row?.media_count || 0),
-            staticBytes: Number(row?.static_b64_bytes || 0),
-            staticCount: Number(row?.static_count || 0),
+            staticBytes: Number(cachedStaticStats?.static_b64_bytes || staticRes?.static_b64_bytes || 0),
+            staticCount: Number(cachedStaticStats?.static_count || staticRes?.static_count || 0),
           },
         },
       });
@@ -2258,6 +2284,8 @@ const worker = {
         )
       );
       await env.DB.batch(stmts);
+      cachedStaticStats = null;
+      cachedStaticStatsAt = 0;
       return jsonResponse({ ok: true, count: items.length });
     }
 
@@ -3139,6 +3167,12 @@ const worker = {
     }
 
     return new Response("Not found", { status: 404 });
+    } catch (err) {
+      return jsonResponse(
+        { ok: false, error: err instanceof Error ? err.message : String(err) },
+        500
+      );
+    }
   },
 };
 

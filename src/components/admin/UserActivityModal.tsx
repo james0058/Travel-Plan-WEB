@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -84,11 +84,15 @@ export default function UserActivityModal({
   const [clearNotice, setClearNotice] = useState<string | null>(null);
 
   const emailLower = account.email.trim().toLowerCase();
+  const fetchUserLogsRef = useRef(onFetchUserLogs);
+  useEffect(() => {
+    fetchUserLogsRef.current = onFetchUserLogs;
+  }, [onFetchUserLogs]);
 
   const loadUserLogs = useCallback(async () => {
     setLoadingLogs(true);
     try {
-      const res = await onFetchUserLogs(emailLower);
+      const res = await fetchUserLogsRef.current(emailLower);
       setServerLogs(res.logs || []);
       if (res.maxPerUser) setMaxPerUser(res.maxPerUser);
     } catch {
@@ -96,11 +100,12 @@ export default function UserActivityModal({
     } finally {
       setLoadingLogs(false);
     }
-  }, [emailLower, onFetchUserLogs]);
+  }, [emailLower]);
 
   useEffect(() => {
     let active = true;
-    onFetchUserLogs(emailLower)
+    fetchUserLogsRef
+      .current(emailLower)
       .then((res) => {
         if (!active) return;
         setServerLogs(res.logs || []);
@@ -115,7 +120,7 @@ export default function UserActivityModal({
     return () => {
       active = false;
     };
-  }, [emailLower, onFetchUserLogs]);
+  }, [emailLower]);
 
   const matchesAccount = useMemo(
     () => (userId?: string | null, email?: string | null) =>

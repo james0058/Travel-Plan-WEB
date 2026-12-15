@@ -109,23 +109,37 @@ export default function AdminPage() {
   const [clearingSystemLogs, setClearingSystemLogs] = useState(false);
   const [clearSystemNotice, setClearSystemNotice] = useState<string | null>(null);
 
+  const {
+    fetchActivityLogs,
+    clearActivityLogs,
+    refreshRemoteState,
+    setUserAccountStatus,
+  } = store;
+
   const loadHealth = useCallback(async () => {
-    try {
-      const res = await fetch("/api/health", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as HealthStatus;
-        setHealth(data);
-        return;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as HealthStatus;
+          setHealth(data);
+          return;
+        }
+      } catch {
+        // Retry once after short delay
       }
-      setHealth({ ok: false, revision: 0, updatedAt: null, database: "unknown" });
-    } catch {
-      setHealth({ ok: false, revision: 0, updatedAt: null, database: "offline" });
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 350));
+      }
     }
+    setHealth((prev) =>
+      prev?.ok ? prev : { ok: false, revision: 0, updatedAt: null, database: "unknown" }
+    );
   }, []);
 
   const loadActivityLogsSummary = useCallback(async () => {
     try {
-      const res = await store.fetchActivityLogs({ limit: 300 });
+      const res = await fetchActivityLogs({ limit: 300 });
       setServerLogs(res.logs || []);
       setUserLogCounts(res.userCounts || {});
       setTotalLogCount(typeof res.totalCount === "number" ? res.totalCount : 0);
@@ -133,7 +147,7 @@ export default function AdminPage() {
     } catch {
       // Keep fallback local state if offline
     }
-  }, [store]);
+  }, [fetchActivityLogs]);
 
   useEffect(() => {
     if (store.ready && !store.currentUser) {
@@ -157,7 +171,7 @@ export default function AdminPage() {
     setRefreshing(true);
     try {
       await Promise.all([
-        store.refreshRemoteState(),
+        refreshRemoteState(),
         loadHealth(),
         loadActivityLogsSummary(),
       ]);
@@ -165,6 +179,24 @@ export default function AdminPage() {
       setRefreshing(false);
     }
   };
+
+  const handleFetchUserLogsForModal = useCallback(
+    (email: string) => fetchActivityLogs({ email, limit: maxLogsPerUser }),
+    [fetchActivityLogs, maxLogsPerUser]
+  );
+
+  const handleClearUserLogsForModal = useCallback(
+    async (email: string, olderThanDays?: number) => {
+      const res = await clearActivityLogs({
+        mode: "user",
+        email,
+        olderThanDays,
+      });
+      await Promise.all([loadActivityLogsSummary(), loadHealth()]);
+      return res;
+    },
+    [clearActivityLogs, loadActivityLogsSummary, loadHealth]
+  );
 
   const handleConfirmClearSystemLogs = async () => {
     if (!confirmClearSystemMode) return;
@@ -178,7 +210,7 @@ export default function AdminPage() {
               mode: "older_than",
               olderThanDays: confirmClearSystemMode === "7d" ? 7 : 30,
             } as const);
-      const res = await store.clearActivityLogs(payload);
+      const res = await clearActivityLogs(payload);
       setConfirmClearSystemMode(null);
       await Promise.all([loadActivityLogsSummary(), loadHealth()]);
       setClearSystemNotice(`ล้างบันทึกกิจกรรมออกไปแล้ว ${res.deletedCount ?? 0} รายการ`);
@@ -1176,21 +1208,9 @@ export default function AdminPage() {
               matchedAccount.email.toLowerCase() ===
               store.currentUser!.email.toLowerCase()
             }
-            onToggleAccountStatus={(uid, nextStatus) =>
-              store.setUserAccountStatus(uid, nextStatus)
-            }
-            onFetchUserLogs={async (email) =>
-              store.fetchActivityLogs({ email, limit: maxLogsPerUser })
-            }
-            onClearUserLogs={async (email, olderThanDays) => {
-              const res = await store.clearActivityLogs({
-                mode: "user",
-                email,
-                olderThanDays,
-              });
-              await Promise.all([loadActivityLogsSummary(), loadHealth()]);
-              return res;
-            }}
+            onToggleAccountStatus={setUserAccountStatus}
+            onFetchUserLogs={handleFetchUserLogsForModal}
+            onClearUserLogs={handleClearUserLogsForModal}
             onClose={() => setSelectedAccountEmail(null)}
           />
         );
