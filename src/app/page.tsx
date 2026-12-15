@@ -360,12 +360,12 @@ function HomePageContent() {
         <section
           className={
             isDark
-              ? "border-b border-white/[0.08] pb-4 flex flex-col gap-2.5 sm:gap-3"
-              : "cartoon-card p-3.5 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden flex flex-col gap-2.5 sm:gap-3"
+              ? "border-b border-white/[0.08] pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4"
+              : "cartoon-card p-3.5 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4"
           }
         >
-          {/* Row 1: Cover on left; Title (top half) & Delete (bottom half) on right */}
-          <div className="flex items-stretch gap-3 sm:gap-4 w-full min-w-0">
+          {/* Left Group: Cover + Title + (Mobile: Countdown & Delete | Desktop: Metadata & Countdown) */}
+          <div className="flex items-stretch sm:items-center gap-3 sm:gap-4 flex-1 min-w-0">
             {canEditTrip ? (
               <button
                 type="button"
@@ -430,7 +430,7 @@ function HomePageContent() {
               <TravelBearMascot className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 self-center" />
             )}
 
-            <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5 gap-1.5">
+            <div className="flex-1 min-w-0 flex flex-col justify-between sm:justify-center py-0.5 sm:py-0 gap-1.5">
               <div>
                 <div className="flex items-center gap-2 min-w-0">
                   <h1
@@ -451,26 +451,83 @@ function HomePageContent() {
                 ) : null}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Mobile-only: Countdown + Delete beside bottom half of cover */}
+              <div className="flex sm:hidden flex-wrap items-center gap-2">
                 <TripCountdownBadge kind={tripTimeline.kind} label={tripTimeline.label} />
 
                 {isOwner && (
                   <button
                     type="button"
                     onClick={() => setShowDeleteTrip(true)}
-                    className="cartoon-btn px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] shadow-[0_2px_0_#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="cartoon-btn px-2.5 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] shadow-[0_2px_0_#FF8FAB] text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>ลบทริป</span>
                   </button>
                 )}
               </div>
+
+              {/* Desktop-only: Date + Place count + Countdown directly under title */}
+              {isDark ? (
+                <div className="hidden sm:flex flex-wrap items-center gap-2.5 text-xs text-[#9CA3AF]">
+                  {canEditTrip ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowEditDates(true)}
+                      title="แก้ไขช่วงเวลาทริป"
+                      className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer whitespace-nowrap"
+                    >
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
+                      </span>
+                      <Edit3 className="w-3 h-3 opacity-70 shrink-0" />
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
+                    </span>
+                  )}
+                  <span className="text-white/25">·</span>
+                  <span className="whitespace-nowrap">{tripPlaces.length} สถานที่</span>
+                  <span className="text-white/25">·</span>
+                  <TripCountdownBadge kind={tripTimeline.kind} label={tripTimeline.label} />
+                </div>
+              ) : (
+                <div className="hidden sm:flex flex-wrap items-center gap-2 text-xs font-bold">
+                  {canEditTrip ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowEditDates(true)}
+                      title="แก้ไขช่วงเวลาทริป"
+                      className="cartoon-btn inline-flex items-center gap-1.5 bg-white hover:bg-[#FFF5FA] px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer whitespace-nowrap"
+                    >
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
+                      </span>
+                      <Edit3 className="w-3 h-3 opacity-80 shrink-0" />
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] whitespace-nowrap">
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 bg-white/90 px-2.5 py-1 rounded-full border border-[#BCE0FD] text-[#075985] whitespace-nowrap">
+                    <Sparkles className="w-3.5 h-3.5 text-[#7CC6FE] shrink-0" />
+                    ปักหมุดแล้ว {tripPlaces.length} สถานที่
+                  </span>
+                  <TripCountdownBadge kind={tripTimeline.kind} label={tripTimeline.label} />
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Row 2: Below cover image — Date + Place count in ONE single horizontal line */}
+          {/* Mobile-only Row 2: Below cover image — Date + Place count in ONE single line */}
           {isDark ? (
-            <div className="flex flex-nowrap items-center gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[11px] sm:text-xs text-[#9CA3AF]">
+            <div className="flex sm:hidden flex-nowrap items-center gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[11px] text-[#9CA3AF]">
               {canEditTrip ? (
                 <button
                   type="button"
@@ -494,34 +551,43 @@ function HomePageContent() {
               <span className="whitespace-nowrap shrink-0">{tripPlaces.length} สถานที่</span>
             </div>
           ) : (
-            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[10.5px] sm:text-xs font-bold">
+            <div className="flex sm:hidden flex-nowrap items-center gap-1.5 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[10.5px] font-bold">
               {canEditTrip ? (
                 <button
                   type="button"
                   onClick={() => setShowEditDates(true)}
                   title="แก้ไขช่วงเวลาทริป"
-                  className="cartoon-btn inline-flex items-center gap-1 bg-white hover:bg-[#FFF5FA] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer whitespace-nowrap shrink-0"
+                  className="cartoon-btn inline-flex items-center gap-1 bg-white hover:bg-[#FFF5FA] px-2 py-0.5 rounded-full border border-[#FFD6E8] text-[#9D2B54] cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <Calendar className="w-3 h-3 shrink-0" />
                   <span>
                     {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
                   </span>
                   <Edit3 className="w-3 h-3 opacity-80 shrink-0" />
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 bg-white/90 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#FFD6E8] text-[#9D2B54] whitespace-nowrap shrink-0">
-                  <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="inline-flex items-center gap-1 bg-white/90 px-2 py-0.5 rounded-full border border-[#FFD6E8] text-[#9D2B54] whitespace-nowrap shrink-0">
+                  <Calendar className="w-3 h-3 shrink-0" />
                   {activeTrip.startDate} → {activeTrip.endDate} ({dayCount} วัน)
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 bg-white/90 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border border-[#BCE0FD] text-[#075985] whitespace-nowrap shrink-0">
-                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#7CC6FE] shrink-0" />
-                <span>
-                  <span className="hidden sm:inline">ปักหมุดแล้ว </span>
-                  {tripPlaces.length} สถานที่
-                </span>
+              <span className="inline-flex items-center gap-1 bg-white/90 px-2 py-0.5 rounded-full border border-[#BCE0FD] text-[#075985] whitespace-nowrap shrink-0">
+                <Sparkles className="w-3 h-3 text-[#7CC6FE] shrink-0" />
+                <span>{tripPlaces.length} สถานที่</span>
               </span>
             </div>
+          )}
+
+          {/* Desktop-only Far-Right Delete Button */}
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteTrip(true)}
+              className="hidden sm:flex cartoon-btn px-3 py-1.5 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] shadow-[0_2px_0_#FF8FAB] text-xs font-bold items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>ลบทริป</span>
+            </button>
           )}
         </section>
 
