@@ -223,20 +223,48 @@ html[data-theme="dark"] .cartoon-card {
     inset 0 -1px 1px rgba(255, 255, 255, 0.07) !important;
 }
 
-/* Smoked Slate Liquid-Chrome Capsule Buttons */
+/* Smoked Slate Liquid-Chrome Capsule Buttons + Internal Hover Light-Sweep */
+html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill),
+html[data-theme="dark"] .dark-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill)::after,
+html[data-theme="dark"] .dark-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(255, 255, 255, 0.06) 58%,
+    transparent 80%
+  );
+  transform: translateX(-145%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill):hover::after,
+html[data-theme="dark"] .dark-btn-sheen:hover::after {
+  transform: translateX(145%);
+}
+
 html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill) {
-  background: linear-gradient(180deg, #242730 0%, #15171e 100%);
+  background: linear-gradient(180deg, #1b1e26 0%, #12141a 100%);
   border-radius: 9999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
   box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.55),
-    inset 0 1px 1px rgba(255, 255, 255, 0.18),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.06) !important;
+    0 3px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.12) !important;
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, border-color 0.15s ease;
 }
 
 html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill):hover {
   filter: brightness(1.09);
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
 html[data-theme="dark"] .cartoon-btn:not(.theme-switch-pill):active {
@@ -290,22 +318,48 @@ html[data-theme="dark"] [class*="bg-[#FFF3B0]"] {
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
-/* Primary / Active Elevated Liquid-Chrome Titanium Capsules */
+/* Tier 1: Primary Action CTAs -> High-Contrast Liquid-Chrome Pearl/Silver-White */
+html[data-theme="dark"] button[class*="bg-[#FF8FAB]"],
+html[data-theme="dark"] button[class*="bg-[#FF5D8F]"]:not([class*="border-[#D6336C]"]),
+html[data-theme="dark"] button[data-ui-sound="add"] {
+  background: linear-gradient(180deg, #f8fafc 0%, #d9dfe9 100%) !important;
+  color: #0d0f14 !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow:
+    0 4px 16px rgba(255, 255, 255, 0.18),
+    inset 0 1px 1px #ffffff !important;
+}
+
+html[data-theme="dark"] button[class*="bg-[#FF8FAB]"] svg,
+html[data-theme="dark"] button[class*="bg-[#FF5D8F]"]:not([class*="border-[#D6336C]"]) svg,
+html[data-theme="dark"] button[data-ui-sound="add"] svg,
+html[data-theme="dark"] button[data-ui-sound="add"] path {
+  color: #0d0f14 !important;
+  stroke: #0d0f14 !important;
+}
+
+/* Tier 2: Active / Selected State -> Elevated Liquid-Chrome Graphite Capsule */
 html[data-theme="dark"] [class*="bg-[#B185DB]"],
-html[data-theme="dark"] [class*="bg-[#FFD166]"],
-html[data-theme="dark"] [class*="bg-[#FF8FAB]"],
-html[data-theme="dark"] [class*="bg-[#FF5D8F]"],
+html[data-theme="dark"] [class*="bg-[#FFD166]"]:not([data-ui-sound="add"]),
 html[data-theme="dark"] [class*="bg-[#7CC6FE]"],
 html[data-theme="dark"] [class*="bg-[#B67B52]"],
 html[data-theme="dark"] [class*="from-[#C68B59]"],
 html[data-theme="dark"] [class*="from-[#B67B52]"] {
-  background: linear-gradient(180deg, #3c414e 0%, #242832 48%, #161920 100%) !important;
+  background: linear-gradient(180deg, #3d4454 0%, #242934 50%, #171b23 100%) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.7),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.35),
-    inset 0 -1.5px 2px rgba(255, 255, 255, 0.15) !important;
+    0 5px 16px rgba(0, 0, 0, 0.65),
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.34) !important;
+}
+
+/* Tier 4: Destructive / Danger Buttons -> Smoked Crimson */
+html[data-theme="dark"] button[class*="border-[#D6336C]"],
+html[data-theme="dark"] button[class*="bg-[#FFE3EC]"][class*="text-[#9D2B54]"] {
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.42) 0%, rgba(105, 15, 20, 0.48) 100%) !important;
+  color: #fca5a5 !important;
+  border: 1px solid rgba(248, 113, 113, 0.36) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45) !important;
 }
 
 /* Gradient Containers (Budget, Photos, Recap, Modals) */
@@ -404,6 +458,9 @@ html[data-theme="dark"] [class*="border-[#D89A84]"],
 html[data-theme="dark"] [class*="border-[#F0C9BA]"],
 html[data-theme="dark"] [class*="border-[#FCE4EE]"],
 html[data-theme="dark"] [class*="border-[#D8B4FE]"],
+html[data-theme="dark"] [class*="border-[#EFE2EC]"],
+html[data-theme="dark"] [class*="border-[#EFE3F7]"],
+html[data-theme="dark"] [class*="border-[#F5E6F0]"],
 html[data-theme="dark"] [class*="border-[#A7F3D0]"],
 html[data-theme="dark"] [class*="border-[#86EFAC]"] {
   border-color: rgba(255, 255, 255, 0.11) !important;

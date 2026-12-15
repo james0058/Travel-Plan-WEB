@@ -694,7 +694,7 @@ export default function TripRightPanel({
             <button
               type="button"
               onClick={() => setActiveDayFilter("all")}
-              className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+              className={`dark-btn-sheen px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
                 activeDayFilter === "all"
                   ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
                   : "bg-white text-[#6E5A78] border-[#EFE2EC]"
@@ -709,7 +709,7 @@ export default function TripRightPanel({
                   key={d}
                   type="button"
                   onClick={() => setActiveDayFilter(d)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                  className={`dark-btn-sheen px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
                     activeDayFilter === d
                       ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
                       : "bg-white text-[#6E5A78] border-[#EFE2EC]"
