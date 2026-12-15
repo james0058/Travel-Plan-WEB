@@ -185,7 +185,8 @@ interface WarpStreak {
 
 export default function FloralPortalTransition() {
   const [phase, setPhase] = useState<"idle" | "warping" | "revealing">("idle");
-  const [mode, setMode] = useState<FloralPortalMode>("enter");
+  const [portalRunId, setPortalRunId] = useState(0);
+  const modeRef = useRef<FloralPortalMode>("enter");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stagePhaseRef = useRef<"warping" | "jump" | "revealing">("warping");
   const timersRef = useRef<number[]>([]);
@@ -220,9 +221,10 @@ export default function FloralPortalTransition() {
       activePortalRunning = true;
       clearTimers();
 
-      setMode(detail.mode);
+      modeRef.current = detail.mode;
       stagePhaseRef.current = "warping";
       setPhase("warping");
+      setPortalRunId((id) => id + 1);
       playFloralPortalSound(detail.mode);
 
       if (detail.arrivalOnly) {
@@ -374,7 +376,7 @@ export default function FloralPortalTransition() {
 
   // Lightweight 1x-DPR Canvas loop: zero gradient fillRect per frame, zero save/restore overhead
   useEffect(() => {
-    if (phase === "idle") return;
+    if (portalRunId === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d", { alpha: true });
@@ -399,7 +401,7 @@ export default function FloralPortalTransition() {
       baseRadius: 76 + (i % 6) * 42 + Math.random() * 24,
       z: 0.28 + (i / 52) * 2.05,
       speed: 0.85 + Math.random() * 0.65,
-      swirl: (mode === "enter" ? 1 : -1) * (1.7 + Math.random() * 1.2),
+      swirl: (modeRef.current === "enter" ? 1 : -1) * (1.7 + Math.random() * 1.2),
       selfSpin: (Math.random() > 0.5 ? 1 : -1) * (2.0 + Math.random() * 2.4),
       selfAngle: Math.random() * Math.PI * 2,
       baseSize: 26 + Math.random() * 16,
@@ -519,11 +521,13 @@ export default function FloralPortalTransition() {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
-  }, [phase, mode]);
+  }, [portalRunId]);
 
   if (phase === "idle") return null;
 
   const isRevealing = phase === "revealing";
+  const isDarkPortal =
+    typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
 
   return (
     <div
@@ -532,14 +536,15 @@ export default function FloralPortalTransition() {
       }`}
       aria-hidden="true"
     >
-      {/* Pure GPU CSS hollow-center radial gradient ring (transparent center, pastel outer edges) */}
+      {/* Pure GPU CSS hollow-center radial gradient ring (transparent center, themed outer edges) */}
       <div
         className={`absolute inset-0 transition-transform duration-[620ms] ease-out ${
           isRevealing ? "scale-125" : "scale-100"
         }`}
         style={{
-          background:
-            "radial-gradient(circle at center, rgba(255,249,240,0) 0%, rgba(255,214,232,0) 24%, rgba(255,214,232,0.44) 48%, rgba(237,226,255,0.74) 76%, rgba(214,238,255,0.9) 100%)",
+          background: isDarkPortal
+            ? "radial-gradient(circle at center, rgba(8,10,14,0) 0%, rgba(8,10,14,0) 24%, rgba(20,24,33,0.68) 50%, rgba(12,15,20,0.88) 78%, rgba(6,8,12,0.96) 100%)"
+            : "radial-gradient(circle at center, rgba(255,249,240,0) 0%, rgba(255,214,232,0) 24%, rgba(255,214,232,0.44) 48%, rgba(237,226,255,0.74) 76%, rgba(214,238,255,0.9) 100%)",
           willChange: "transform, opacity",
         }}
       />

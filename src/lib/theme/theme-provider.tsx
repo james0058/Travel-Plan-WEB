@@ -33,20 +33,27 @@ function applyThemeToDom(next: AppTheme) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<AppTheme>(() => {
-    if (typeof window === "undefined") return "light";
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === "dark") return "dark";
-    } catch {
-      // Ignore storage errors
-    }
-    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  });
+  // Always start with "light" on SSR & initial hydration so React never aborts hydration.
+  const [theme, setThemeState] = useState<AppTheme>("light");
 
   useEffect(() => {
-    applyThemeToDom(theme);
-  }, [theme]);
+    let resolved: AppTheme = "light";
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "dark" || document.documentElement.dataset.theme === "dark") {
+        resolved = "dark";
+      }
+    } catch {
+      if (document.documentElement.dataset.theme === "dark") {
+        resolved = "dark";
+      }
+    }
+    if (resolved === "dark") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setThemeState("dark");
+    }
+    applyThemeToDom(resolved);
+  }, []);
 
   const setTheme = useCallback((next: AppTheme) => {
     setThemeState(next);
