@@ -457,7 +457,7 @@ export default function TripRightPanel({
 
         {place.extraInfo && place.extraInfo.length > 0 ? (
           <div
-            className="mt-2 space-y-1 bg-[#FAF7FD] px-2.5 py-2 rounded-xl border border-[#EDE2FF]"
+            className="mt-2 space-y-0.5"
             onClick={(e) => e.stopPropagation()}
           >
             {place.extraInfo.map((item) => {
@@ -492,7 +492,7 @@ export default function TripRightPanel({
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#7E3AF2] bg-white px-1.5 py-0.5 rounded-md border border-[#D8BFFF] hover:brightness-95"
+                      className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
                     >
                       เปิดลิงก์
                       <ExternalLink className="w-2.5 h-2.5" />
