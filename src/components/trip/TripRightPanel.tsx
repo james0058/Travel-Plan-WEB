@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
+import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import TripPhotosTab from "@/components/photos/TripPhotosTab";
 import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
@@ -495,11 +496,17 @@ export default function TripRightPanel({
                 className="text-[11px] font-bold bg-[#EDE2FF] text-[#5B328A] px-2 py-0.5 rounded-lg border border-[#D8BFFF]"
               >
                 <option value="wishlist">📌 รอลงแพลน</option>
-                {daysArray.map((d) => (
-                  <option key={d} value={String(d)}>
-                    Day {d}
-                  </option>
-                ))}
+                {daysArray.map((d) => {
+                  const dateStr = formatTripDayDate(trip.startDate, d, {
+                    withWeekday: true,
+                  });
+                  return (
+                    <option key={d} value={String(d)}>
+                      Day {d}
+                      {dateStr ? ` · ${dateStr}` : ""}
+                    </option>
+                  );
+                })}
               </select>
             )}
             <a
@@ -604,20 +611,26 @@ export default function TripRightPanel({
             >
               ทุกวัน
             </button>
-            {daysArray.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setActiveDayFilter(d)}
-                className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
-                  activeDayFilter === d
-                    ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
-                    : "bg-white text-[#6E5A78] border-[#EFE2EC]"
-                }`}
-              >
-                Day {d}
-              </button>
-            ))}
+            {daysArray.map((d) => {
+              const shortDate = formatTripDayDate(trip.startDate, d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setActiveDayFilter(d)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 cursor-pointer ${
+                    activeDayFilter === d
+                      ? "bg-[#FFD166] text-[#6B4400] border-[#F59E0B]"
+                      : "bg-white text-[#6E5A78] border-[#EFE2EC]"
+                  }`}
+                >
+                  Day {d}
+                  {shortDate ? (
+                    <span className="ml-1 opacity-80 font-semibold">· {shortDate}</span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
 
           <div className="space-y-4 overflow-y-auto pr-1 flex-1 max-h-[540px]">
@@ -625,11 +638,21 @@ export default function TripRightPanel({
               .filter((d) => activeDayFilter === "all" || activeDayFilter === d)
               .map((day) => {
                 const dayPlaces = scheduledPlaces.filter((p) => p.dayNumber === day);
+                const fullDate = formatTripDayDate(trip.startDate, day, {
+                  withWeekday: true,
+                  withYear: true,
+                });
+                const shortDate = formatTripDayDate(trip.startDate, day);
                 return (
                   <div key={day} className="space-y-2">
                     <div className="flex items-center justify-between bg-[#FFF3B0]/65 px-3 py-1.5 rounded-xl border border-[#FFD166]">
-                      <span className="text-xs font-bold text-[#7A4E00]">
-                        🌞 Day {day}
+                      <span className="text-xs font-bold text-[#7A4E00] flex items-center gap-1.5 flex-wrap">
+                        <span>🌞 Day {day}</span>
+                        {fullDate && (
+                          <span className="px-2 py-0.5 rounded-full bg-white/85 border border-[#FFD166]/80 text-[11px] font-extrabold text-[#92400E]">
+                            {fullDate}
+                          </span>
+                        )}
                       </span>
                       <span className="text-[11px] font-semibold text-[#92400E]">
                         {dayPlaces.length} สถานที่
@@ -638,6 +661,7 @@ export default function TripRightPanel({
                     {dayPlaces.length === 0 ? (
                       <div className="text-center py-4 rounded-2xl border-2 border-dashed border-[#F0D9E8] text-xs text-[#8C7A96]">
                         ยังไม่มีสถานที่ใน Day {day}
+                        {shortDate ? ` (${shortDate})` : ""}
                       </div>
                     ) : (
                       <div className="space-y-2.5">{dayPlaces.map(renderPlaceCard)}</div>

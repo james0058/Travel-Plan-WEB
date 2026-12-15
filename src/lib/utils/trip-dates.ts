@@ -55,3 +55,40 @@ export function getTripTimelineStatus(
   }
   return { kind: "archived", label: `ประวัติทริป (จบแล้ว ${daysAfterEnd} วัน)` };
 }
+
+const THAI_WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."] as const;
+const THAI_MONTHS = [
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+] as const;
+
+export function formatTripDayDate(
+  startDate: string,
+  dayNumber: number,
+  opts?: { withWeekday?: boolean; withYear?: boolean }
+): string {
+  const startMs = parseDateUtcMidnight(startDate);
+  if (Number.isNaN(startMs) || !Number.isFinite(dayNumber) || dayNumber < 1) {
+    return "";
+  }
+  const d = new Date(startMs + (Math.floor(dayNumber) - 1) * 86_400_000);
+  const wd = THAI_WEEKDAYS[d.getUTCDay()];
+  const day = d.getUTCDate();
+  const mon = THAI_MONTHS[d.getUTCMonth()];
+  const beYear = d.getUTCFullYear() + 543;
+  const parts: string[] = [];
+  if (opts?.withWeekday) parts.push(wd);
+  parts.push(`${day} ${mon}`);
+  if (opts?.withYear) parts.push(String(beYear));
+  return parts.join(" ");
+}

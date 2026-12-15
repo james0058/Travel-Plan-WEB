@@ -15,6 +15,7 @@ import {
 } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
+import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import type {
   Place,
   PlaceCategory,
@@ -922,11 +923,17 @@ export default function AddPlaceModal({
               >
                 <option value="wishlist">📌 รอลงแพลน</option>
                 {Array.from({ length: Math.max(1, dayCount) }, (_, i) => i + 1).map(
-                  (d) => (
-                    <option key={d} value={String(d)}>
-                      📅 Day {d}
-                    </option>
-                  )
+                  (d) => {
+                    const dateStr = formatTripDayDate(trip.startDate, d, {
+                      withWeekday: true,
+                    });
+                    return (
+                      <option key={d} value={String(d)}>
+                        📅 Day {d}
+                        {dateStr ? ` · ${dateStr}` : ""}
+                      </option>
+                    );
+                  }
                 )}
               </select>
             </div>
