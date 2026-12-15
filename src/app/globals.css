@@ -192,13 +192,39 @@ html[data-theme="dark"] {
 html[data-theme="dark"] body {
   font-family: var(--font-space), var(--font-ibm-thai), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  background-color: #14161a !important;
-  background-image:
-    radial-gradient(ellipse 80% 55% at 50% 8%, rgba(42, 47, 58, 0.72) 0%, rgba(20, 22, 26, 0.94) 58%, #0c0d10 100%),
-    radial-gradient(rgba(255, 255, 255, 0.038) 1px, transparent 1px) !important;
-  background-size: 100% 100%, 18px 18px !important;
-  background-attachment: fixed, scroll !important;
+  background-color: #08090b !important;
+  background-image: none !important;
   color: #f3f4f6 !important;
+}
+
+@keyframes darkAmbientLight {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate3d(14%, 10%, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes darkAmbientShadow {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(-12%, -8%, 0) scale(1.08);
+    opacity: 0.65;
+  }
+}
+
+.animate-dark-ambient-light {
+  animation: darkAmbientLight 14s ease-in-out infinite;
+}
+
+.animate-dark-ambient-shadow {
+  animation: darkAmbientShadow 18s ease-in-out infinite;
 }
 
 html[data-theme="dark"] ::selection {

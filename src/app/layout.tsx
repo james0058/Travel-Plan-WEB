@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Fredoka, IBM_Plex_Sans_Thai, Mali, Space_Grotesk } from "next/font/google";
 import FloralPortalTransition from "@/components/auth/FloralPortalTransition";
 import { BrownBearIcon } from "@/components/cartoon/Mascots";
+import DarkAmbientBackdrop from "@/components/ui/DarkAmbientBackdrop";
 import GlobalUiSoundEffects from "@/components/ui/GlobalUiSoundEffects";
 import { ThemeProvider } from "@/lib/theme/theme-provider";
 import "./globals.css";
@@ -72,6 +73,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-[#FFF9F0] text-[#4A3B52] selection:bg-[#FFD6E8] selection:text-[#6B2150]">
         <ThemeProvider>
+          <DarkAmbientBackdrop />
           <GlobalUiSoundEffects />
           <FloralPortalTransition />
           <div id="puffytrip-stage" className="flex-1">
