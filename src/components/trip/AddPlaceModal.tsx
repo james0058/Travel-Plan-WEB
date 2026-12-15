@@ -920,7 +920,7 @@ export default function AddPlaceModal({
                 onChange={(e) => setDayNumber(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-bold"
               >
-                <option value="wishlist">📌 ปักหมุดไว้ก่อน (Wishlist)</option>
+                <option value="wishlist">📌 รอลงแพลน</option>
                 {Array.from({ length: Math.max(1, dayCount) }, (_, i) => i + 1).map(
                   (d) => (
                     <option key={d} value={String(d)}>

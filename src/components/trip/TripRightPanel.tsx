@@ -494,7 +494,7 @@ export default function TripRightPanel({
                 }
                 className="text-[11px] font-bold bg-[#EDE2FF] text-[#5B328A] px-2 py-0.5 rounded-lg border border-[#D8BFFF]"
               >
-                <option value="wishlist">📌 Wishlist</option>
+                <option value="wishlist">📌 รอลงแพลน</option>
                 {daysArray.map((d) => (
                   <option key={d} value={String(d)}>
                     Day {d}
@@ -531,7 +531,7 @@ export default function TripRightPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: "timeline" as SubTab, label: `🗓️ แพลน (${scheduledPlaces.length})` },
-            { id: "wishlist" as SubTab, label: `📌 Wishlist (${wishlistPlaces.length})` },
+            { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, gifIcon: "/icons/pin-pending.gif" },
             { id: "photos" as SubTab, label: `📷 รูปภาพ (${visiblePhotoCount})` },
             {
               id: "budget" as SubTab,
@@ -556,13 +556,21 @@ export default function TripRightPanel({
                 }
                 setTab(item.id);
               }}
-              className={`cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer ${
+              className={`cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer inline-flex items-center gap-1 ${
                 tab === item.id
                   ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
                   : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
               }`}
             >
-              {item.label}
+              {"gifIcon" in item && item.gifIcon && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.gifIcon}
+                  alt=""
+                  className="w-4 h-4 object-contain inline-block shrink-0"
+                />
+              )}
+              <span>{item.label}</span>
             </button>
           ))}
         </div>
@@ -645,7 +653,13 @@ export default function TripRightPanel({
         <div className="space-y-2.5 overflow-y-auto pr-1 max-h-[540px]">
           {wishlistPlaces.length === 0 ? (
             <div className="text-center py-10 text-xs text-[#8C7A96]">
-              ยังไม่มีรายการใน Wishlist
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icons/pin-pending.gif"
+                alt=""
+                className="w-10 h-10 mx-auto mb-2 object-contain"
+              />
+              ยังไม่มีสถานที่รอลงแพลน
             </div>
           ) : (
             wishlistPlaces.map(renderPlaceCard)

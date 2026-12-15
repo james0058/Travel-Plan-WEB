@@ -894,7 +894,7 @@ export default memo(function PastelTripMap({
                         {place.districtName || cat.labelTh}
                         {place.dayNumber !== null
                           ? ` • Day ${place.dayNumber}${place.startTime ? ` (${place.startTime})` : ""}`
-                          : " • Wishlist"}
+                          : " • รอลงแพลน"}
                       </p>
                     </div>
                   </div>
