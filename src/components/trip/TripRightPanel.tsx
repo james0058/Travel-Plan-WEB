@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
+import { useTheme } from "@/lib/theme/theme-provider";
 import {
   Check,
   CheckSquare,
@@ -176,6 +177,7 @@ export default function TripRightPanel({
   };
 
   // Budget modal state
+  const { isDark } = useTheme();
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
   const [payingExpenseId, setPayingExpenseId] = useState<string | null>(null);
@@ -616,8 +618,14 @@ export default function TripRightPanel({
   return (
     <div className="cartoon-card p-3 sm:p-4 flex flex-col h-full bg-white/95">
       {/* Top Sub-tabs + Add Place CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        className={
+          isDark
+            ? "flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 mb-3"
+            : "flex flex-wrap items-center justify-between gap-2 mb-3"
+        }
+      >
+        <div className={isDark ? "flex items-center gap-1 overflow-x-auto" : "flex flex-wrap items-center gap-1.5"}>
           {[
             { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, iconName: "tab-plan" as ThemedIconName },
             { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, iconName: "pin-pending" as ThemedIconName },
@@ -646,11 +654,19 @@ export default function TripRightPanel({
                 }
                 setTab(item.id);
               }}
-              className={`cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer inline-flex items-center gap-1 ${
-                tab === item.id
-                  ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
-                  : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
-              }`}
+              className={
+                isDark
+                  ? `px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 border-b-2 transition ${
+                      tab === item.id
+                        ? "text-white border-white"
+                        : "text-[#71717A] hover:text-[#D4D4D8] border-transparent"
+                    }`
+                  : `cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer inline-flex items-center gap-1 ${
+                      tab === item.id
+                        ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
+                        : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
+                    }`
+              }
             >
               <ThemedIcon name={item.iconName} className="w-4 h-4 object-contain inline-block shrink-0" />
               <span>{item.label}</span>
@@ -720,6 +736,18 @@ export default function TripRightPanel({
                 const shortDate = formatTripDayDate(trip.startDate, day);
                 return (
                   <div key={day} className="space-y-2">
+                    {isDark ? (
+                      <div className="flex items-center gap-3 pt-1">
+                        <span className="text-[11px] font-bold tracking-wider uppercase text-[#E5E7EB] shrink-0">
+                          DAY {String(day).padStart(2, "0")}
+                          {fullDate ? ` · ${fullDate}` : ""}
+                        </span>
+                        <div className="flex-1 h-px bg-white/[0.08]" />
+                        <span className="text-[11px] text-[#71717A] shrink-0">
+                          {dayPlaces.length} สถานที่
+                        </span>
+                      </div>
+                    ) : (
                     <div className="flex items-center justify-between bg-[#FFF3B0]/65 px-3 py-1.5 rounded-xl border border-[#FFD166]">
                       <span className="text-xs font-bold text-[#7A4E00] flex items-center gap-1.5 flex-wrap">
                         <ThemedIcon name="day-sun" className="w-5 h-5 object-contain shrink-0" />
@@ -734,6 +762,7 @@ export default function TripRightPanel({
                         {dayPlaces.length} สถานที่
                       </span>
                     </div>
+                    )}
                     {dayPlaces.length === 0 ? (
                       <div className="text-center py-4 rounded-2xl border-2 border-dashed border-[#F0D9E8] text-xs text-[#8C7A96]">
                         ยังไม่มีสถานที่ใน Day {day}
@@ -817,11 +846,11 @@ export default function TripRightPanel({
                         : "text-[#7A4B2C] hover:bg-[#FFF8F0]/80"
                     }`}
                   >
-                    {budgetView === "spent" && (
+                    {!isDark && budgetView === "spent" && (
                       <BrownBearIcon className="w-4 h-4 animate-bounce-soft" />
                     )}
                     <span>ยอดใช้จ่าย</span>
-                    {budgetView === "spent" && (
+                    {!isDark && budgetView === "spent" && (
                       <Sparkles className="w-3 h-3 text-[#FFE699] animate-sparkle" />
                     )}
                   </button>

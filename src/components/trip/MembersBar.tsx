@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import confetti from "canvas-confetti";
 import { Check, Crown, Eye, Settings, ShieldCheck, UserCheck, UserPlus, Users, X } from "lucide-react";
+import { useTheme } from "@/lib/theme/theme-provider";
 import type { TripMember, TripRequest, UserProfile } from "@/types/trip";
 
 interface MembersBarProps {
@@ -34,6 +35,7 @@ export default function MembersBar({
   onRespondRequest,
   onSendJoinRequest,
 }: MembersBarProps) {
+  const { isDark } = useTheme();
   const [showRequests, setShowRequests] = useState(true);
   const pendingRequests = requests.filter((r) => r.status === "pending");
   const myPending = pendingRequests.some((r) => r.userId === currentUser.id);
@@ -49,7 +51,13 @@ export default function MembersBar({
   };
 
   return (
-    <div className="cartoon-card p-3 sm:p-4 bg-white/95">
+    <div
+      className={
+        isDark
+          ? "rounded-2xl bg-[#13161D] border border-white/[0.08] px-4 py-2.5"
+          : "cartoon-card p-3 sm:p-4 bg-white/95"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Member Avatars */}
         <div className="flex flex-wrap items-center gap-2.5">

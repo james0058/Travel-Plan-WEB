@@ -8,6 +8,7 @@ import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
 import ThemedIcon from "@/components/ui/ThemedIcon";
 import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
+import { useTheme } from "@/lib/theme/theme-provider";
 import type { TripNotificationItem } from "@/lib/hooks/useTripNotifications";
 import {
   getTripTimelineStatus,
@@ -53,6 +54,7 @@ export default function TopNavbar({
   const visibleTrips = trips.filter((t) => isTripActiveOrRecent(t, todayUtcMs));
   const selectedTrip =
     visibleTrips.find((t) => t.id === activeTripId) || visibleTrips[0] || null;
+  const { isDark } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -84,17 +86,29 @@ export default function TopNavbar({
     : null;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm">
+    <header
+      className={
+        isDark
+          ? "sticky top-0 z-40 bg-[#0E1015]/92 backdrop-blur-xl border-b border-white/[0.08]"
+          : "sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm"
+      }
+    >
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Brand Logo with Animated Cartoon Airplane */}
+        {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2">
           <div className="relative flex items-center">
-            <PlaneMascot className="w-10 h-10" />
-            <CloudMascot className="w-7 h-5 -ml-2.5 mt-4 opacity-90" />
+            <PlaneMascot className={isDark ? "w-7 h-7" : "w-10 h-10"} />
+            {!isDark && <CloudMascot className="w-7 h-5 -ml-2.5 mt-4 opacity-90" />}
           </div>
-          <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
-            Puffy<span className="text-[#FF5D8F]">Trip</span>
-          </span>
+          {isDark ? (
+            <span className="text-xs sm:text-sm font-bold tracking-[0.18em] uppercase text-white">
+              PUFFYTRIP
+            </span>
+          ) : (
+            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
+              Puffy<span className="text-[#FF5D8F]">Trip</span>
+            </span>
+          )}
         </Link>
 
         {/* Custom Pastel Trip Switcher + Countdown + Create Trip */}
@@ -222,7 +236,11 @@ export default function TopNavbar({
           {isAdmin && (
             <Link
               href="/admin"
-              className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
+              className={
+                isDark
+                  ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                  : "cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
+              }
             >
               <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
               <span>Admin</span>
@@ -231,7 +249,11 @@ export default function TopNavbar({
 
           <Link
             href="/profile"
-            className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
+            className={
+              isDark
+                ? "px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                : "cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
+            }
           >
             <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />
             <span>Profile</span>

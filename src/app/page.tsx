@@ -41,6 +41,7 @@ import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
 } from "@/lib/utils/trip-dates";
+import { useTheme } from "@/lib/theme/theme-provider";
 import type { Place } from "@/types/trip";
 
 function countTripDays(start: string, end: string): number {
@@ -52,6 +53,7 @@ function countTripDays(start: string, end: string): number {
 }
 
 function HomePageContent() {
+  const { isDark } = useTheme();
   const router = useRouter();
   const store = useTripAppStore();
   const searchParams = useSearchParams();
@@ -353,9 +355,15 @@ function HomePageContent() {
           </div>
         )}
 
-        {/* Cute Trip Hero Header Card */}
-        <section className="cartoon-card p-4 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Trip Hero Header */}
+        <section
+          className={
+            isDark
+              ? "border-b border-white/[0.08] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              : "cartoon-card p-4 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden"
+          }
+        >
+          <div className={isDark ? "flex items-center justify-between gap-4 w-full flex-wrap" : "flex flex-col sm:flex-row sm:items-center justify-between gap-4"}>
             <div className="flex items-center gap-3.5">
               {canEditTrip ? (
                 <button
@@ -365,7 +373,13 @@ function HomePageContent() {
                   className="relative group shrink-0 cursor-pointer rounded-2xl focus:outline-none"
                 >
                   {activeTrip.coverGifUrl ? (
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden bg-[#FFF3B0]">
+                    <div
+                      className={
+                        isDark
+                          ? "w-16 h-16 rounded-2xl border border-white/15 overflow-hidden bg-[#161920]"
+                          : "w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden bg-[#FFF3B0]"
+                      }
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={activeTrip.coverGifUrl}
@@ -373,17 +387,33 @@ function HomePageContent() {
                         className="w-full h-full object-cover"
                       />
                     </div>
+                  ) : isDark ? (
+                    <div className="w-16 h-16 rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase">
+                      {activeTrip.title.trim().slice(0, 2) || "PT"}
+                    </div>
                   ) : (
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md bg-[#FFF3B0]/70 flex items-center justify-center">
                       <TravelBearMascot className="w-14 h-14 sm:w-16 sm:h-16" />
                     </div>
                   )}
-                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#FF8FAB] text-white border-2 border-white shadow flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <span
+                    className={
+                      isDark
+                        ? "absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#242832] text-white border border-white/25 shadow flex items-center justify-center group-hover:scale-110 transition-transform"
+                        : "absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#FF8FAB] text-white border-2 border-white shadow flex items-center justify-center group-hover:scale-110 transition-transform"
+                    }
+                  >
                     <Camera className="w-3.5 h-3.5" />
                   </span>
                 </button>
               ) : activeTrip.coverGifUrl ? (
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden shrink-0 bg-[#FFF3B0]">
+                <div
+                  className={
+                    isDark
+                      ? "w-16 h-16 rounded-2xl border border-white/15 overflow-hidden shrink-0 bg-[#161920]"
+                      : "w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 border-white shadow-md overflow-hidden shrink-0 bg-[#FFF3B0]"
+                  }
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activeTrip.coverGifUrl}
@@ -391,22 +421,59 @@ function HomePageContent() {
                     className="w-full h-full object-cover"
                   />
                 </div>
+              ) : isDark ? (
+                <div className="w-16 h-16 rounded-2xl border border-white/15 bg-[#1B1F28] flex items-center justify-center text-lg font-bold tracking-wider text-white uppercase shrink-0">
+                  {activeTrip.title.trim().slice(0, 2) || "PT"}
+                </div>
               ) : (
                 <TravelBearMascot className="w-16 h-16 shrink-0" />
               )}
 
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-[#4A3B52]">
+                  <h1
+                    className={
+                      isDark
+                        ? "text-xl sm:text-2xl font-semibold tracking-tight text-white"
+                        : "text-xl sm:text-2xl font-extrabold text-[#4A3B52]"
+                    }
+                  >
                     {activeTrip.title}
                   </h1>
-                  <SparkleDecor className="w-5 h-5" />
+                  {!isDark && <SparkleDecor className="w-5 h-5" />}
                 </div>
                 {activeTrip.description ? (
                   <p className="text-xs sm:text-sm text-[#5C4B66] mt-0.5 max-w-2xl">
                     {activeTrip.description}
                   </p>
                 ) : null}
+                {isDark ? (
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-xs text-[#9CA3AF]">
+                    {canEditTrip ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowEditDates(true)}
+                        title="แก้ไขช่วงเวลาทริป"
+                        className="inline-flex items-center gap-1 hover:text-white transition cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>
+                          {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
+                        </span>
+                        <Edit3 className="w-3 h-3 opacity-70" />
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {activeTrip.startDate} — {activeTrip.endDate} ({dayCount} วัน)
+                      </span>
+                    )}
+                    <span className="text-white/25">·</span>
+                    <span>{tripPlaces.length} สถานที่</span>
+                    <span className="text-white/25">·</span>
+                    <span className="text-[#D1D5DB] font-medium">{tripTimeline.label}</span>
+                  </div>
+                ) : (
                 <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-bold">
                   {canEditTrip ? (
                     <button
@@ -446,6 +513,7 @@ function HomePageContent() {
                     {tripTimeline.label}
                   </span>
                 </div>
+                )}
               </div>
             </div>
 

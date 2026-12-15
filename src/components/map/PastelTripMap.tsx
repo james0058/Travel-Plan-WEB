@@ -1643,13 +1643,26 @@ export default memo(function PastelTripMap({
                           strokeDasharray="4 3"
                         />
                       )}
-                      <path
-                        d="M0 0 C-10 -12 -15 -22 0 -30 C15 -22 10 -12 0 0 Z"
-                        fill={cat.pinBg}
-                        stroke="#FFFFFF"
-                        strokeWidth={2.5}
-                      />
-                      <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
+                      {isDark ? (
+                        <circle
+                          cx={0}
+                          cy={-18}
+                          r={12}
+                          fill="#1C2029"
+                          stroke={isSelected ? "#FFFFFF" : "rgba(255,255,255,0.45)"}
+                          strokeWidth={isSelected ? 2.4 : 1.5}
+                        />
+                      ) : (
+                        <>
+                          <path
+                            d="M0 0 C-10 -12 -15 -22 0 -30 C15 -22 10 -12 0 0 Z"
+                            fill={cat.pinBg}
+                            stroke="#FFFFFF"
+                            strokeWidth={2.5}
+                          />
+                          <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
+                        </>
+                      )}
                       {!failedThumbIds[place.id] && getPlacePhotoSrc(place) ? (
                         <>
                           <defs>
