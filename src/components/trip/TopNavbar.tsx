@@ -93,19 +93,19 @@ export default function TopNavbar({
           : "sticky top-0 z-40 bg-[#FFF9F0]/96 border-b-2 border-[#F5D0E2] shadow-sm"
       }
     >
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-x-1.5 sm:gap-x-2 gap-y-2">
         {/* Brand Logo */}
         <Link href="/" className="order-1 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="relative flex items-center">
-            <PlaneMascot className={isDark ? "w-7 h-7" : "w-10 h-10"} />
-            {!isDark && <CloudMascot className="w-7 h-5 -ml-2.5 mt-4 opacity-90" />}
+            <PlaneMascot className={isDark ? "w-6 h-6 sm:w-7 sm:h-7" : "w-7 h-7 sm:w-10 sm:h-10"} />
+            {!isDark && <CloudMascot className="hidden sm:block w-7 h-5 -ml-2.5 mt-4 opacity-90" />}
           </div>
           {isDark ? (
-            <span className="text-xs sm:text-sm font-bold tracking-[0.18em] uppercase text-white">
+            <span className="text-[11px] sm:text-sm font-bold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-white">
               PUFFYTRIP
             </span>
           ) : (
-            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
+            <span className="text-sm sm:text-xl font-extrabold tracking-tight text-[#4A3B52]">
               Puffy<span className="text-[#FF5D8F]">Trip</span>
             </span>
           )}
@@ -233,7 +233,7 @@ export default function TopNavbar({
         </div>
 
         {/* Profile, Notifications, Admin & Logout */}
-        <div className="order-2 lg:order-3 ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="order-2 lg:order-3 ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
 
@@ -242,8 +242,8 @@ export default function TopNavbar({
               href="/admin"
               className={
                 isDark
-                  ? "px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                  : "cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
+                  ? "px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                  : "cartoon-btn px-2 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
               }
             >
               <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
@@ -255,8 +255,8 @@ export default function TopNavbar({
             href="/profile"
             className={
               isDark
-                ? "px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                : "cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
+                ? "px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
+                : "cartoon-btn px-2 sm:px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
             }
           >
             <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />

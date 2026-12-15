@@ -374,7 +374,7 @@ html[data-theme="dark"] button[class*="bg-[#FFE3EC]"][class*="text-[#9D2B54]"] {
 }
 
 /* Gradient Containers (Budget, Photos, Recap, Modals) */
-html[data-theme="dark"] [class*="from-[#FFF"],
+html[data-theme="dark"] [class*="from-[#FFF"]:not(.theme-switch-knob),
 html[data-theme="dark"] [class*="from-[#FFE"],
 html[data-theme="dark"] [class*="from-[#EEF"],
 html[data-theme="dark"] [class*="from-[#EDE"],
