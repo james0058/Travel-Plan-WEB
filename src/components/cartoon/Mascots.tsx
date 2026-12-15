@@ -50,18 +50,18 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
             <stop offset="100%" stopColor="#64748B" />
           </linearGradient>
           <linearGradient id="jet-tail" x1="12" y1="18" x2="32" y2="42" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#A31624" />
-            <stop offset="100%" stopColor="#690A13" />
+            <stop offset="0%" stopColor="#475569" />
+            <stop offset="100%" stopColor="#1E293B" />
           </linearGradient>
           <linearGradient id="jet-cockpit" x1="68" y1="40" x2="82" y2="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#254773" />
-            <stop offset="100%" stopColor="#0F1C2E" />
+            <stop offset="0%" stopColor="#334155" />
+            <stop offset="100%" stopColor="#0F172A" />
           </linearGradient>
         </defs>
         {/* Far swept wing */}
         <path d="M44 43 L28 16 L36 15 L58 41 Z" fill="url(#jet-wing)" stroke="#334155" strokeWidth="1" strokeLinejoin="round" />
         {/* Swept T-tail stabilizer fin */}
-        <path d="M18 44 L11 21 L22 20 L33 41 Z" fill="url(#jet-tail)" stroke="#450A0A" strokeWidth="1" strokeLinejoin="round" />
+        <path d="M18 44 L11 21 L22 20 L33 41 Z" fill="url(#jet-tail)" stroke="#64748B" strokeWidth="1" strokeLinejoin="round" />
         <path d="M9 21 L25 19 L27 22 L11 23 Z" fill="#CBD5E1" />
         {/* Rear turbofan engine nacelle */}
         <rect x="24" y="39" width="15" height="6" rx="3" fill="#475569" stroke="#1E293B" strokeWidth="1" />
@@ -73,11 +73,11 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
           stroke="#334155"
           strokeWidth="1.1"
         />
-        {/* Razor-thin Gold livery stripe */}
-        <path d="M20 49.5 C36 48.5 64 48.5 85 49.5" stroke="#D4AF37" strokeWidth="1.2" strokeLinecap="round" />
-        {/* Reflective Midnight cockpit windshield */}
+        {/* Brushed silver livery stripe */}
+        <path d="M20 49.5 C36 48.5 64 48.5 85 49.5" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" />
+        {/* Reflective cockpit windshield */}
         <path d="M68 41.5 C76 42 81 44.2 83 46.5 L68 46.5 Z" fill="url(#jet-cockpit)" />
-        <path d="M70 42.5 L76 43.2" stroke="#93C5FD" strokeWidth="0.9" strokeLinecap="round" opacity="0.7" />
+        <path d="M70 42.5 L76 43.2" stroke="#E2E8F0" strokeWidth="0.9" strokeLinecap="round" opacity="0.7" />
         {/* Subtle cabin window dots */}
         <g fill="#1E293B" opacity="0.75">
           <circle cx="42" cy="45.5" r="1.1" />
@@ -88,7 +88,7 @@ export function PlaneMascot({ className = "w-12 h-12" }: { className?: string })
         </g>
         {/* Near swept wing + winglet */}
         <path d="M43 51 L26 81 L35 82 L61 52 Z" fill="url(#jet-wing)" stroke="#334155" strokeWidth="1" strokeLinejoin="round" />
-        <path d="M26 81 L22 76 L27 76 L31 81 Z" fill="#991522" />
+        <path d="M26 81 L22 76 L27 76 L31 81 Z" fill="#64748B" />
       </svg>
     );
   }
@@ -173,19 +173,19 @@ export function TravelBearMascot({ className = "w-20 h-20" }: { className?: stri
         <circle cx="60" cy="60" r="40" fill="#0E1013" stroke="#3F3F46" strokeWidth="1.5" />
         {/* Degree tick marks */}
         <g stroke="#71717A" strokeWidth="1.5" strokeLinecap="round">
-          <line x1="60" y1="24" x2="60" y2="29" stroke="#D4AF37" strokeWidth="2" />
+          <line x1="60" y1="24" x2="60" y2="29" stroke="#E5E7EB" strokeWidth="2" />
           <line x1="60" y1="91" x2="60" y2="96" />
           <line x1="24" y1="60" x2="29" y2="60" />
           <line x1="91" y1="60" x2="96" y2="60" />
         </g>
-        {/* Split-shaded 3D Gold North pointer */}
-        <polygon points="60,26 60,60 51,60" fill="#F5D77F" />
-        <polygon points="60,26 69,60 60,60" fill="#9C7A1B" />
-        {/* Split-shaded Steel South pointer */}
-        <polygon points="60,94 60,60 51,60" fill="#D4D4D8" />
-        <polygon points="60,94 69,60 60,60" fill="#52525B" />
+        {/* Split-shaded 3D Silver North pointer */}
+        <polygon points="60,26 60,60 51,60" fill="#F1F5F9" />
+        <polygon points="60,26 69,60 60,60" fill="#94A3B8" />
+        {/* Split-shaded Dark Slate South pointer */}
+        <polygon points="60,94 60,60 51,60" fill="#475569" />
+        <polygon points="60,94 69,60 60,60" fill="#1E293B" />
         {/* Center pivot pin */}
-        <circle cx="60" cy="60" r="5" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1.5" />
+        <circle cx="60" cy="60" r="5" fill="#1E2025" stroke="#E5E7EB" strokeWidth="1.5" />
       </svg>
     );
   }
@@ -224,8 +224,8 @@ export function SparkleDecor({ className = "w-6 h-6" }: { className?: string }) 
   const { isDark } = useTheme();
   if (isDark) {
     return (
-      <svg viewBox="0 0 32 32" className={`${className} opacity-65`} fill="none" aria-hidden="true">
-        <path d="M16 4 L18.5 13.5 L28 16 L18.5 18.5 L16 28 L13.5 18.5 L4 16 L13.5 13.5 Z" fill="#D4AF37" />
+      <svg viewBox="0 0 32 32" className={`${className} opacity-70`} fill="none" aria-hidden="true">
+        <path d="M16 4 L18.5 13.5 L28 16 L18.5 18.5 L16 28 L13.5 18.5 L4 16 L13.5 13.5 Z" fill="#D1D5DB" />
       </svg>
     );
   }
@@ -248,11 +248,11 @@ export function BrownBearIcon({ className = "w-5 h-5" }: { className?: string })
     return (
       <svg viewBox="0 0 64 64" className={className} fill="none" aria-hidden="true">
         <circle cx="32" cy="32" r="24" fill="#181A1E" stroke="#71717A" strokeWidth="2.2" />
-        <polygon points="32,12 32,32 26,32" fill="#F5D77F" />
-        <polygon points="32,12 38,32 32,32" fill="#9C7A1B" />
-        <polygon points="32,52 32,32 26,32" fill="#D4D4D8" />
-        <polygon points="32,52 38,32 32,32" fill="#52525B" />
-        <circle cx="32" cy="32" r="2.8" fill="#7A0C18" stroke="#D4AF37" strokeWidth="1" />
+        <polygon points="32,12 32,32 26,32" fill="#F1F5F9" />
+        <polygon points="32,12 38,32 32,32" fill="#94A3B8" />
+        <polygon points="32,52 32,32 26,32" fill="#475569" />
+        <polygon points="32,52 38,32 32,32" fill="#1E293B" />
+        <circle cx="32" cy="32" r="2.8" fill="#1E2025" stroke="#E5E7EB" strokeWidth="1" />
       </svg>
     );
   }

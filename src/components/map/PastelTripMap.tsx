@@ -142,8 +142,8 @@ function getDistrictInfo(
   };
 }
 
-const DARK_ACTIVE_REGION_FILLS = ["#7A0C18", "#162A45", "#2B303A", "#5C121D", "#1E2D40"];
-const DARK_INACTIVE_REGION_FILLS = ["#181A1F", "#1D2026"];
+const DARK_ACTIVE_REGION_FILLS = ["#323949", "#2A3140", "#3B4354", "#252B38", "#353D4D"];
+const DARK_INACTIVE_REGION_FILLS = ["#171A21", "#1B1F27"];
 
 export default memo(function PastelTripMap({
   places,
@@ -809,7 +809,7 @@ export default memo(function PastelTripMap({
       <div
         className={`relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl border overflow-hidden shadow-inner select-none ${
           isDark
-            ? "border-white/10 bg-gradient-to-br from-[#0D1624] via-[#111213] to-[#141619]"
+            ? "border-white/10 bg-gradient-to-br from-[#10131A] via-[#14171F] to-[#0D0F14]"
             : "border-2 border-[#BCE0FD] bg-gradient-to-br from-[#D8F0FF] via-[#EFF9FF] to-[#FFF6FB]"
         }`}
         onContextMenu={(e) => e.preventDefault()}
@@ -1381,7 +1381,7 @@ export default memo(function PastelTripMap({
                     <path
                       d={seg.d}
                       fill="none"
-                      stroke={isDark ? "#D4AF37" : recapMode ? "#F59E0B" : "#FF5D8F"}
+                      stroke={isDark ? "#E2E8F0" : recapMode ? "#F59E0B" : "#FF5D8F"}
                       strokeWidth={recapMode ? 3 : 2.2}
                       strokeDasharray={recapMode ? "7 5" : "6 5"}
                       strokeLinecap="round"
@@ -1391,8 +1391,8 @@ export default memo(function PastelTripMap({
                       cx={seg.mid[0]}
                       cy={seg.mid[1]}
                       r={recapMode ? 4.4 : 3.2}
-                      fill={isDark ? "#C9182B" : recapMode ? "#FF5D8F" : "#FFD166"}
-                      stroke={isDark ? "#111213" : "#FFFFFF"}
+                      fill={isDark ? "#94A3B8" : recapMode ? "#FF5D8F" : "#FFD166"}
+                      stroke={isDark ? "#0F1116" : "#FFFFFF"}
                       strokeWidth={1.4}
                     />
                   </g>

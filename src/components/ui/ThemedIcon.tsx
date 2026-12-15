@@ -45,31 +45,22 @@ export default function ThemedIcon({
     >
       <defs>
         <linearGradient id="ti-silver" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F4F4F5" />
+          <stop offset="0%" stopColor="#F3F4F6" />
           <stop offset="55%" stopColor="#9CA3AF" />
-          <stop offset="100%" stopColor="#52525B" />
+          <stop offset="100%" stopColor="#6B7280" />
         </linearGradient>
         <linearGradient id="ti-gun" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#32363E" />
-          <stop offset="100%" stopColor="#181A1E" />
-        </linearGradient>
-        <linearGradient id="ti-crimson" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#C9182B" />
-          <stop offset="100%" stopColor="#7A0C18" />
-        </linearGradient>
-        <linearGradient id="ti-gold" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F5D77F" />
-          <stop offset="55%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#8C6D14" />
+          <stop offset="0%" stopColor="#2A2D36" />
+          <stop offset="100%" stopColor="#16181D" />
         </linearGradient>
       </defs>
 
       {name === "tab-plan" && (
         <>
-          <rect x="3.5" y="4.5" width="17" height="16" rx="2.5" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
+          <rect x="3.5" y="4.5" width="17" height="16" rx="3" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
           <path d="M3.5 9.5h17" stroke="url(#ti-silver)" strokeWidth="1.2" />
           <path d="M8 2.5v3M16 2.5v3" stroke="url(#ti-silver)" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M7.5 13.5h5M7.5 17h8" stroke="url(#ti-gold)" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M7.5 13.5h5M7.5 17h8" stroke="#E5E7EB" strokeWidth="1.5" strokeLinecap="round" />
         </>
       )}
       {name === "pin-pending" && (
@@ -80,40 +71,40 @@ export default function ThemedIcon({
             stroke="url(#ti-silver)"
             strokeWidth="1.4"
           />
-          <circle cx="12" cy="9.8" r="2.6" fill="url(#ti-crimson)" stroke="url(#ti-gold)" strokeWidth="0.9" />
+          <circle cx="12" cy="9.8" r="2.5" fill="#E5E7EB" />
         </>
       )}
       {name === "tab-photos" && (
         <>
-          <rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
-          <circle cx="8.5" cy="10" r="1.7" fill="url(#ti-gold)" />
+          <rect x="3.5" y="5" width="17" height="14" rx="3" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
+          <circle cx="8.5" cy="10" r="1.7" fill="#E5E7EB" />
           <path d="m4.5 17 4.8-4.8 3.2 3.2 2.5-2.5 4.5 4.1" stroke="url(#ti-silver)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {name === "tab-budget" && (
         <>
-          <rect x="3" y="6.5" width="18" height="11" rx="2" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
-          <circle cx="12" cy="12" r="2.6" fill="url(#ti-gold)" />
+          <rect x="3" y="6.5" width="18" height="11" rx="2.5" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
+          <circle cx="12" cy="12" r="2.6" fill="#E5E7EB" />
           <path d="M6.5 10v4M17.5 10v4" stroke="url(#ti-silver)" strokeWidth="1.4" strokeLinecap="round" />
         </>
       )}
       {name === "tab-packing" && (
         <>
-          <rect x="5" y="7" width="14" height="13" rx="2" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
+          <rect x="5" y="7" width="14" height="13" rx="2.5" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
           <path d="M9 7V5a3 3 0 0 1 6 0v2" stroke="url(#ti-silver)" strokeWidth="1.4" />
-          <path d="M5 12h14" stroke="url(#ti-crimson)" strokeWidth="1.6" />
+          <path d="M5 12h14" stroke="#E5E7EB" strokeWidth="1.5" />
         </>
       )}
       {name === "tab-info" && (
         <>
           <circle cx="12" cy="12" r="9" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
-          <path d="M12 11v5" stroke="url(#ti-silver)" strokeWidth="1.7" strokeLinecap="round" />
-          <circle cx="12" cy="7.8" r="1.1" fill="url(#ti-gold)" />
+          <path d="M12 11v5" stroke="#E5E7EB" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="12" cy="7.8" r="1.1" fill="#E5E7EB" />
         </>
       )}
       {name === "day-sun" && (
         <>
-          <circle cx="12" cy="12" r="4.2" fill="url(#ti-gold)" />
+          <circle cx="12" cy="12" r="4.2" fill="#E5E7EB" />
           <path
             d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"
             stroke="url(#ti-silver)"
@@ -125,11 +116,11 @@ export default function ThemedIcon({
       {name === "nav-trip" && (
         <>
           <path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5V6.5Z" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" strokeLinejoin="round" />
-          <path d="M9 4v13.5M15 6.5V20" stroke="#71717A" strokeWidth="1.2" />
+          <path d="M9 4v13.5M15 6.5V20" stroke="#6B7280" strokeWidth="1.2" />
         </>
       )}
       {name === "nav-create" && (
-        <path d="M12 5v14M5 12h14" stroke="#F8FAFC" strokeWidth="2.1" strokeLinecap="round" />
+        <path d="M12 5v14M5 12h14" stroke="#F3F4F6" strokeWidth="2.1" strokeLinecap="round" />
       )}
       {name === "nav-bell" && (
         <>
@@ -140,7 +131,7 @@ export default function ThemedIcon({
             strokeWidth="1.4"
             strokeLinejoin="round"
           />
-          <path d="M10 18.2a2 2 0 0 0 4 0" stroke="url(#ti-crimson)" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M10 18.2a2 2 0 0 0 4 0" stroke="#E5E7EB" strokeWidth="1.7" strokeLinecap="round" />
         </>
       )}
       {name === "nav-admin" && (
@@ -152,7 +143,7 @@ export default function ThemedIcon({
             strokeWidth="1.4"
             strokeLinejoin="round"
           />
-          <path d="m9.5 12 1.8 1.8 3.4-3.6" stroke="url(#ti-gold)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="m9.5 12 1.8 1.8 3.4-3.6" stroke="#E5E7EB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {name === "nav-profile" && (
@@ -177,8 +168,8 @@ export default function ThemedIcon({
       )}
       {name === "admin-logs" && (
         <>
-          <rect x="4" y="4" width="16" height="16" rx="2.5" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
-          <path d="M7.5 14.5 10.2 10.5l2.8 3 3.5-4.5" stroke="url(#ti-crimson)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="4" y="4" width="16" height="16" rx="3" fill="url(#ti-gun)" stroke="url(#ti-silver)" strokeWidth="1.4" />
+          <path d="M7.5 14.5 10.2 10.5l2.8 3 3.5-4.5" stroke="#E5E7EB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
     </svg>

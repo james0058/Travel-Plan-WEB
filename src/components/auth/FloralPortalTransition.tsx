@@ -50,18 +50,18 @@ const STREAK_COLORS = [
 ];
 
 const DARK_STREAK_COLORS = [
-  "rgba(212, 175, 55, 0.58)",
-  "rgba(122, 12, 24, 0.62)",
-  "rgba(201, 24, 43, 0.48)",
-  "rgba(229, 199, 107, 0.45)",
-  "rgba(15, 28, 46, 0.55)",
+  "rgba(241, 245, 249, 0.52)",
+  "rgba(203, 213, 225, 0.45)",
+  "rgba(148, 163, 184, 0.42)",
+  "rgba(100, 116, 139, 0.48)",
+  "rgba(255, 255, 255, 0.35)",
 ];
 
 function createDarkEmberSprites(): HTMLCanvasElement[] {
   const palettes = [
-    { outer: "#D4AF37", inner: "#F5D77F", core: "#7A0C18" },
-    { outer: "#7A0C18", inner: "#C9182B", core: "#D4AF37" },
-    { outer: "#E5C76B", inner: "#FFF3B0", core: "#111213" },
+    { outer: "#E2E8F0", inner: "#F8FAFC", core: "#334155" },
+    { outer: "#94A3B8", inner: "#CBD5E1", core: "#1E293B" },
+    { outer: "#CBD5E1", inner: "#FFFFFF", core: "#0F172A" },
   ];
   return palettes.map((pal) => {
     const c = document.createElement("canvas");

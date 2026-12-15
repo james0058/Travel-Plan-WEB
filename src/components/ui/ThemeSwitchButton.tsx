@@ -5,7 +5,6 @@ import { useTheme } from "@/lib/theme/theme-provider";
 
 export default function ThemeSwitchButton({
   className = "",
-  compact = false,
 }: {
   className?: string;
   compact?: boolean;
@@ -22,29 +21,53 @@ export default function ThemeSwitchButton({
       type="button"
       data-ui-sound="none"
       onClick={handleToggle}
-      title={isDark ? "สลับเป็นโหมดพาสเทล (Light)" : "สลับเป็นโหมดมืดหรู (Obsidian Dark)"}
-      aria-label={isDark ? "สลับเป็นโหมดพาสเทล" : "สลับเป็นโหมดมืดหรู"}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-all select-none ${
+      title={isDark ? "สลับเป็นโหมดพาสเทล (LIGHT MODE)" : "สลับเป็นโหมดมืด (DARK MODE)"}
+      aria-label={isDark ? "สลับเป็นโหมดพาสเทล" : "สลับเป็นโหมดมืด"}
+      className={`theme-switch-pill relative w-[96px] h-[38px] rounded-full p-1 inline-flex items-center cursor-pointer transition-all duration-300 select-none shrink-0 ${
         isDark
-          ? "bg-gradient-to-b from-[#2A2D33] to-[#1A1C20] hover:from-[#32363E] hover:to-[#1E2025] text-[#E4E4E7] border-[#3A3E46] shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]"
-          : "bg-gradient-to-b from-[#23252A] to-[#15171A] hover:from-[#2C2F36] hover:to-[#1C1E22] text-[#F4F4F5] border-[#3E4145] shadow-[0_2px_0_#111213]"
+          ? "bg-gradient-to-b from-[#0E1116] via-[#1C222B] to-[#29313D] border border-[#101318] shadow-[inset_0_3px_7px_rgba(0,0,0,0.85),0_1px_0_rgba(255,255,255,0.14)]"
+          : "bg-gradient-to-b from-[#DFE4EC] via-[#EEF1F6] to-[#F7F9FC] border border-[#D5DCE6] shadow-[inset_0_2px_5px_rgba(15,23,42,0.22),0_1px_0_#FFFFFF]"
       } ${className}`}
     >
-      {isDark ? (
-        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="#E4E4E7" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="#D4AF37" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" />
-        </svg>
-      )}
-      {!compact && (
-        <span className="hidden sm:inline whitespace-nowrap">
-          {isDark ? "โหมดพาสเทล" : "โหมดมืด"}
-        </span>
-      )}
+      {/* Track Labels */}
+      <span
+        className={`absolute left-3 text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-left transition-opacity duration-200 ${
+          isDark ? "opacity-0" : "opacity-100 text-[#64748B]"
+        }`}
+      >
+        LIGHT
+        <br />
+        MODE
+      </span>
+
+      <span
+        className={`absolute right-3 text-[8.5px] leading-[1.05] font-extrabold tracking-wider text-right transition-opacity duration-200 ${
+          isDark ? "opacity-100 text-[#9CA3AF]" : "opacity-0"
+        }`}
+      >
+        DARK
+        <br />
+        MODE
+      </span>
+
+      {/* Raised 3D Pearl-White Circular Knob */}
+      <span
+        className={`theme-switch-knob relative z-10 w-[30px] h-[30px] rounded-full bg-gradient-to-b from-[#FFFFFF] via-[#F4F6FA] to-[#E2E8F0] border border-white/90 shadow-[0_2px_6px_rgba(0,0,0,0.35),inset_0_1px_1px_#FFFFFF] flex items-center justify-center transition-transform duration-300 ease-[cubic-bezier(0.34,1.25,0.64,1)] ${
+          isDark ? "translate-x-0" : "translate-x-[56px]"
+        }`}
+      >
+        {isDark ? (
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="#94A3B8" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />
+            <path d="M16.5 4.5v2M15.5 5.5h2M19.5 8v1.6M18.7 8.8h1.6" strokeLinecap="round" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="#94A3B8" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2.5v2M12 19.5v2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M2.5 12h2M19.5 12h2M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4" />
+          </svg>
+        )}
+      </span>
     </button>
   );
 }
