@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
 import {
   Check,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Edit3,
   ExternalLink,
@@ -178,6 +180,31 @@ export default function TripRightPanel({
 
   // Budget modal state
   const { isDark } = useTheme();
+  const tabBarRef = useRef<HTMLDivElement | null>(null);
+  const [tabScrollState, setTabScrollState] = useState({ left: false, right: false });
+
+  const updateTabScroll = useCallback(() => {
+    const el = tabBarRef.current;
+    if (!el) return;
+    setTabScrollState({
+      left: el.scrollLeft > 4,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isDark) return;
+    updateTabScroll();
+    const el = tabBarRef.current;
+    const ro = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(updateTabScroll) : null;
+    if (el && ro) ro.observe(el);
+    window.addEventListener("resize", updateTabScroll);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateTabScroll);
+    };
+  }, [isDark, updateTabScroll]);
+
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
   const [payingExpenseId, setPayingExpenseId] = useState<string | null>(null);
@@ -625,53 +652,90 @@ export default function TripRightPanel({
             : "flex flex-wrap items-center justify-between gap-2 mb-3"
         }
       >
-        <div className={isDark ? "flex items-center gap-1 overflow-x-auto" : "flex flex-wrap items-center gap-1.5"}>
-          {[
-            { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, iconName: "tab-plan" as ThemedIconName },
-            { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, iconName: "pin-pending" as ThemedIconName },
-            { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, iconName: "tab-photos" as ThemedIconName },
-            {
-              id: "budget" as SubTab,
-              iconName: "tab-budget" as ThemedIconName,
-              label:
-                myUnpaidCount > 0
-                  ? `งบ & หารบิล (ค้าง ${myUnpaidCount})`
-                  : `งบ & หารบิล (${expenses.length})`,
-            },
-            { id: "packing" as SubTab, label: `กระเป๋า (${packingDoneCount}/${packingItems.length})`, iconName: "tab-packing" as ThemedIconName },
-            { id: "info" as SubTab, label: "รายละเอียด", iconName: "tab-info" as ThemedIconName },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                if (item.id === "info") {
-                  setEditTitle(trip.title);
-                  setEditDesc(trip.description);
-                  setEditStart(trip.startDate);
-                  setEditEnd(trip.endDate);
-                  setEditGif(trip.coverGifUrl || "");
+        <div className={isDark ? "relative flex-1 min-w-0" : "contents"}>
+          {isDark && tabScrollState.left && (
+            <div className="absolute left-0 inset-y-0 z-10 flex items-center pr-4 bg-gradient-to-r from-[#14171E] via-[#14171E]/90 to-transparent pointer-events-none">
+              <button
+                type="button"
+                aria-label="เลื่อนแท็บไปทางซ้าย"
+                onClick={() => tabBarRef.current?.scrollBy({ left: -180, behavior: "smooth" })}
+                className="pointer-events-auto w-6 h-6 rounded-full bg-[#242832] hover:bg-[#323746] border border-white/20 text-[#E5E7EB] flex items-center justify-center shadow cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+          <div
+            ref={tabBarRef}
+            onScroll={isDark ? updateTabScroll : undefined}
+            className={
+              isDark
+                ? "flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                : "flex flex-wrap items-center gap-1.5"
+            }
+          >
+            {[
+              { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, iconName: "tab-plan" as ThemedIconName },
+              { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, iconName: "pin-pending" as ThemedIconName },
+              { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, iconName: "tab-photos" as ThemedIconName },
+              {
+                id: "budget" as SubTab,
+                iconName: "tab-budget" as ThemedIconName,
+                label:
+                  myUnpaidCount > 0
+                    ? `งบ & หารบิล (ค้าง ${myUnpaidCount})`
+                    : `งบ & หารบิล (${expenses.length})`,
+              },
+              { id: "packing" as SubTab, label: `กระเป๋า (${packingDoneCount}/${packingItems.length})`, iconName: "tab-packing" as ThemedIconName },
+              { id: "info" as SubTab, label: "รายละเอียด", iconName: "tab-info" as ThemedIconName },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={(e) => {
+                  if (item.id === "info") {
+                    setEditTitle(trip.title);
+                    setEditDesc(trip.description);
+                    setEditStart(trip.startDate);
+                    setEditEnd(trip.endDate);
+                    setEditGif(trip.coverGifUrl || "");
+                  }
+                  setTab(item.id);
+                  if (isDark) {
+                    e.currentTarget.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+                  }
+                }}
+                className={
+                  isDark
+                    ? `px-2.5 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 border-b-2 transition ${
+                        tab === item.id
+                          ? "text-white border-white"
+                          : "text-[#71717A] hover:text-[#D4D4D8] border-transparent"
+                      }`
+                    : `cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer inline-flex items-center gap-1 ${
+                        tab === item.id
+                          ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
+                          : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
+                      }`
                 }
-                setTab(item.id);
-              }}
-              className={
-                isDark
-                  ? `px-3 py-1.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 shrink-0 border-b-2 transition ${
-                      tab === item.id
-                        ? "text-white border-white"
-                        : "text-[#71717A] hover:text-[#D4D4D8] border-transparent"
-                    }`
-                  : `cartoon-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border-2 cursor-pointer inline-flex items-center gap-1 ${
-                      tab === item.id
-                        ? "bg-[#B185DB] text-white border-[#8A56C2] shadow-[0_3px_0_#8A56C2]"
-                        : "bg-[#FFF9F0] text-[#5C4B66] border-[#EDE2FF] hover:bg-[#F7F0FF]"
-                    }`
-              }
-            >
-              <ThemedIcon name={item.iconName} className="w-4 h-4 object-contain inline-block shrink-0" />
-              <span>{item.label}</span>
-            </button>
-          ))}
+              >
+                <ThemedIcon name={item.iconName} className="w-4 h-4 object-contain inline-block shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+          {isDark && tabScrollState.right && (
+            <div className="absolute right-0 inset-y-0 z-10 flex items-center pl-4 bg-gradient-to-l from-[#14171E] via-[#14171E]/90 to-transparent pointer-events-none">
+              <button
+                type="button"
+                aria-label="เลื่อนแท็บไปทางขวา"
+                onClick={() => tabBarRef.current?.scrollBy({ left: 180, behavior: "smooth" })}
+                className="pointer-events-auto w-6 h-6 rounded-full bg-[#242832] hover:bg-[#323746] border border-white/20 text-[#E5E7EB] flex items-center justify-center shadow cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {isMember && (
