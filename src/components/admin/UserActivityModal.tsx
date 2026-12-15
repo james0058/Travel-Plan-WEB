@@ -317,10 +317,10 @@ export default function UserActivityModal({
 
             <button
               type="button"
-              data-ui-sound="close"
+              data-ui-sound="cancel"
               onClick={onClose}
               aria-label="ปิดหน้าต่าง"
-              className="cartoon-btn w-9 h-9 rounded-full bg-white border-2 border-[#FFD6E8] text-[#9D2B54] flex items-center justify-center cursor-pointer"
+              className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -776,14 +776,6 @@ export default function UserActivityModal({
             <ShieldCheck className="w-3.5 h-3.5 text-[#B185DB]" />
             จำกัดเก็บสูงสุด {maxPerUser.toLocaleString()} รายการ / บัญชีอัตโนมัติ
           </span>
-          <button
-            type="button"
-            data-ui-sound="close"
-            onClick={onClose}
-            className="cartoon-btn px-3.5 py-1 rounded-full bg-white border border-[#E7DCF0] text-[#4A3B52] font-bold cursor-pointer"
-          >
-            ปิด
-          </button>
         </div>
       </div>
     </div>

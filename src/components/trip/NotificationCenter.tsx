@@ -298,16 +298,6 @@ export function NotificationPermissionModal({
   return (
     <div className="fixed inset-0 z-50 bg-[#4A3B52]/35 flex items-center justify-center p-4">
       <div className="cartoon-card w-full max-w-sm bg-gradient-to-b from-[#FFF7FB] via-white to-[#F2FAFF] border-2 border-[#FF8FAB] shadow-[0_14px_32px_rgba(74,59,82,0.2)] p-5 sm:p-6 text-center space-y-4 animate-pop-in relative overflow-hidden">
-        <button
-          type="button"
-          data-ui-sound="cancel"
-          onClick={onLater}
-          aria-label="ปิดหน้าต่าง"
-          className="cartoon-btn absolute top-3 right-3 w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
         {/* Cute wiggling mascot + bell */}
         <div className="flex items-center justify-center gap-2 pt-1">
           <PlaneMascot className="w-12 h-12" />

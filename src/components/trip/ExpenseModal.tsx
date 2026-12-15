@@ -693,6 +693,7 @@ export function ExpenseModal({
             <div className="pt-1 border-t border-[#D8EEFE] flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
                 {qrCodeUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrCodeUrl}
                     alt="QR Code"

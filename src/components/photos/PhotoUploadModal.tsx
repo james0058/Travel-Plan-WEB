@@ -155,6 +155,11 @@ export default function PhotoUploadModal({
     [places]
   );
 
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const isDirty = items.some(
+    (i) => i.status === "ready" || i.status === "uploading"
+  );
+
   const handleConnectDrive = () => {
     setErrorMsg("");
     const g = (
@@ -412,31 +417,34 @@ export default function PhotoUploadModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#4A3B52]/40 flex items-center justify-center p-3 sm:p-4">
-      <div className="cartoon-card w-full max-w-2xl bg-white p-5 sm:p-6 max-h-[92vh] overflow-y-auto space-y-4 animate-pop-in">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">📸</span>
-            <div>
-              <h2 className="text-lg font-extrabold text-[#4A3B52]">
-                อัปโหลดรูปทริปเข้า Google Drive
-              </h2>
-              <p className="text-[11px] text-[#7D6B88]">
-                Zero Storage: รูปเต็ม 100% เก็บใน Drive ของคุณ • อ่าน EXIF จัดเข้าสถานที่อัตโนมัติ
-              </p>
+    <div className="fixed inset-0 z-50 bg-[#4A3B52]/40 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+      <div className="cartoon-card w-full max-w-2xl bg-white max-h-[92vh] flex flex-col overflow-hidden animate-pop-in">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl">📸</span>
+              <div>
+                <h2 className="text-lg font-extrabold text-[#4A3B52]">
+                  อัปโหลดรูปทริปเข้า Google Drive
+                </h2>
+                <p className="text-[11px] text-[#7D6B88]">
+                  Zero Storage: รูปเต็ม 100% เก็บใน Drive ของคุณ • อ่าน EXIF จัดเข้าสถานที่อัตโนมัติ
+                </p>
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            data-ui-sound="cancel"
-            aria-label="ปิดหน้าต่าง"
-            onClick={onClose}
-            className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            {!driveStatus.connected && (
+              <button
+                type="button"
+                data-ui-sound="cancel"
+                aria-label="ปิดหน้าต่าง"
+                onClick={onClose}
+                className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
 
         {errorMsg && (
           <div className="p-3 rounded-2xl bg-[#FFE3EC] border-2 border-[#FF8FAB] text-xs font-bold text-[#9D2B54]">
@@ -649,41 +657,76 @@ export default function PhotoUploadModal({
           </>
         )}
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-[#F5E6F0]">
-          <button
-            type="button"
-            data-ui-sound="cancel"
-            onClick={onClose}
-            className="cartoon-btn px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-[#FFF9FC] hover:bg-[#F8EDFF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
-          >
-            ยกเลิก
-          </button>
-          {driveStatus.connected && (
-            <button
-              type="button"
-              data-ui-sound="add"
-              disabled={
-                uploadingAll ||
-                items.filter((i) => i.status === "ready" || i.status === "error")
-                  .length === 0
-              }
-              onClick={handleStartUpload}
-              className="cartoon-btn px-5 py-2 rounded-xl bg-[#FF8FAB] text-white border-2 border-[#E05780] shadow-[0_3px_0_#E05780] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {uploadingAll ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  กำลังส่งขึ้น Drive...
-                </>
-              ) : (
-                <>
-                  <CloudUpload className="w-4 h-4" />
-                  อัปโหลด ({items.filter((i) => i.status !== "done").length})
-                </>
-              )}
-            </button>
-          )}
         </div>
+
+        {driveStatus.connected && (
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 bg-[#FFF9FC] border-t-2 border-[#F5D6E6]">
+            {confirmingCancel ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#9D2B54]">
+                  ⚠️ มีรูปที่ยังไม่ได้อัปโหลด ต้องการยกเลิกใช่ไหม?
+                </span>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingCancel(false)}
+                    className="cartoon-btn px-3.5 py-1.5 rounded-xl border-2 border-[#BCE0FD] bg-white text-xs font-bold text-[#075985] cursor-pointer"
+                  >
+                    ทำต่อ
+                  </button>
+                  <button
+                    type="button"
+                    data-ui-sound="cancel"
+                    onClick={onClose}
+                    className="cartoon-btn px-3.5 py-1.5 rounded-xl border-2 border-[#FF8FAB] bg-[#FFE3EC] text-xs font-extrabold text-[#9D2B54] cursor-pointer"
+                  >
+                    ยืนยันยกเลิก
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  data-ui-sound="cancel"
+                  onClick={() => {
+                    if (!isDirty) {
+                      onClose();
+                      return;
+                    }
+                    setConfirmingCancel(true);
+                  }}
+                  className="cartoon-btn px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-white hover:bg-[#F8EDFF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  data-ui-sound="add"
+                  disabled={
+                    uploadingAll ||
+                    items.filter((i) => i.status === "ready" || i.status === "error")
+                      .length === 0
+                  }
+                  onClick={handleStartUpload}
+                  className="cartoon-btn px-5 py-2 rounded-xl bg-[#FF8FAB] text-white border-2 border-[#E05780] shadow-[0_3px_0_#E05780] text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {uploadingAll ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      กำลังส่งขึ้น Drive...
+                    </>
+                  ) : (
+                    <>
+                      <CloudUpload className="w-4 h-4" />
+                      อัปโหลด ({items.filter((i) => i.status !== "done").length})
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

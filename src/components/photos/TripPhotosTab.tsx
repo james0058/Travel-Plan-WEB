@@ -849,6 +849,7 @@ export default function TripPhotosTab({
 
       {activeLightboxPhoto && (
         <PhotoLightboxModal
+          key={activeLightboxPhoto.id}
           photo={activeLightboxPhoto}
           hasPrev={
             filteredPhotos.findIndex((p) => p.id === activeLightboxPhoto.id) > 0

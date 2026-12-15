@@ -167,6 +167,7 @@ export function PayExpenseModal({
         {activeQrSrc && (
           <div className="p-4 rounded-2xl bg-[#F4FAFF] border-2 border-[#BCE0FD] flex flex-col items-center gap-2.5 text-center">
             <div className="p-2 bg-white rounded-2xl border-2 border-[#7CC6FE] shadow-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeQrSrc}
                 alt="QR Code โอนเงิน"

@@ -83,7 +83,7 @@ export default function GlobalUiSoundEffects() {
         playHeartVoteSound(false);
         return;
       }
-      if (soundTag === "cancel") {
+      if (soundTag === "cancel" || soundTag === "close") {
         playCancelBackSound();
         return;
       }

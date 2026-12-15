@@ -196,6 +196,7 @@ export default function TripRecapOverlay({
       <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#FFF0F6] via-[#FFF9E6] to-[#EFF9FF] border-b-2 border-[#FCE4EE] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {trip.coverGifUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={trip.coverGifUrl}
               alt={trip.title}
@@ -443,6 +444,7 @@ export default function TripRecapOverlay({
                                             ไม่มีภาพบน Drive
                                           </span>
                                         ) : (
+                                          // eslint-disable-next-line @next/next/no-img-element
                                           <img
                                             src={buildPhotoUrl(ph.id, "w600")}
                                             alt={ph.caption || ph.fileName}
@@ -507,6 +509,7 @@ export default function TripRecapOverlay({
                             ไม่พบไฟล์
                           </span>
                         ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={buildPhotoUrl(ph.id, "w600")}
                             alt={ph.caption || ph.fileName}
@@ -555,6 +558,7 @@ export default function TripRecapOverlay({
 
       {lightboxPhoto && (
         <PhotoLightboxModal
+          key={lightboxPhoto.id}
           photo={lightboxPhoto}
           hasPrev={lightboxIndex > 0}
           hasNext={lightboxIndex < orderedRecapPhotos.length - 1}

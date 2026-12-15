@@ -101,7 +101,7 @@ export default function AddPlaceModal({
   const [extraInfoError, setExtraInfoError] = useState("");
   const [extraInfo, setExtraInfo] = useState<PlaceExtraInfoItem[]>(() => {
     if (initialPlace?.extraInfo && initialPlace.extraInfo.length > 0) {
-      return initialPlace.extraInfo.map((item) => {
+      return initialPlace.extraInfo.map((item, idx) => {
         const entries = getPlaceExtraEntries(item);
         return {
           ...item,
@@ -109,7 +109,7 @@ export default function AddPlaceModal({
           entries:
             entries.length > 0
               ? entries
-              : [{ id: `en_${Date.now()}`, text: "", url: "" }],
+              : [{ id: `en_${Date.now()}_${idx}`, text: "", url: "" }],
         };
       });
     }
