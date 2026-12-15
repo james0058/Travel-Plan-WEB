@@ -87,6 +87,9 @@ function buildOfficialMapsUrl(params: {
   if (params.cid) {
     return `https://maps.google.com/?cid=${encodeURIComponent(params.cid)}`;
   }
+  if (params.name && params.name.trim().length >= 2) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(params.name.trim())}`;
+  }
   return `https://www.google.com/maps/search/?api=1&query=${params.lat},${params.lng}`;
 }
 

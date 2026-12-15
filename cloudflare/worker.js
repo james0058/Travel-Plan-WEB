@@ -615,6 +615,9 @@ function buildOfficialMapsUrl({ name, lat, lng, placeId, cid }) {
   if (cid) {
     return `https://maps.google.com/?cid=${encodeURIComponent(cid)}`;
   }
+  if (name && String(name).trim().length >= 2) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(String(name).trim())}`;
+  }
   return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 }
 

@@ -356,6 +356,8 @@ export default function AddPlaceModal({
         mapsUrl: mapsInput,
         lat: parsedLat,
         lng: parsedLng,
+        name: name.trim(),
+        provinceName,
       }),
       lat: parsedLat,
       lng: parsedLng,
