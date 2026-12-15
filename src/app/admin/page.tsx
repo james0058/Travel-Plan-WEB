@@ -413,7 +413,7 @@ export default function AdminPage() {
             </span>
           </div>
 
-          <div className="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="order-2 md:order-3 ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeSwitchButton />
             <button
               type="button"

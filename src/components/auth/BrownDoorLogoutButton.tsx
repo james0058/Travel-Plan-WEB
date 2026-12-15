@@ -61,23 +61,19 @@ export default function BrownDoorLogoutButton({
         aria-label="ออกจากระบบ"
         className={`group inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-gradient-to-b from-[#1A1D25] to-[#0E1015] hover:from-[#232732] hover:to-[#13161D] border border-white/15 shadow-[inset_0_2px_6px_rgba(0,0,0,0.75),0_1px_0_rgba(255,255,255,0.12)] text-xs font-semibold text-[#E5E7EB] hover:text-white transition-all cursor-pointer select-none ${className}`}
       >
-        <span className="w-6 h-6 rounded-full bg-gradient-to-b from-[#2E323D] to-[#1B1E26] border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center shrink-0">
-          <svg
-            viewBox="0 0 24 24"
-            className="w-3.5 h-3.5 text-[#D1D5DB]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <span
+          className="relative w-5 h-6 rounded-t-[4px] rounded-b-[1px] border border-white/30 bg-gradient-to-b from-[#E2E8F0] via-[#94A3B8] to-[#1E222B] overflow-visible flex items-center justify-center shrink-0"
+          style={{ perspective: "100px" }}
+        >
+          <span
+            className="absolute inset-0 rounded-t-[3px] bg-gradient-to-br from-[#383D4A] via-[#222630] to-[#14171E] border-r border-white/25 transition-transform duration-200 ease-out"
+            style={{
+              transformOrigin: "left center",
+              transform: isOpen ? "rotateY(-64deg)" : "rotateY(0deg)",
+            }}
           >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <g className={`transition-transform duration-200 ${isOpen ? "translate-x-0.5" : ""}`}>
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </g>
-          </svg>
+            <span className="absolute right-[1.5px] top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-[#E2E8F0]" />
+          </span>
         </span>
         <span className="hidden sm:inline whitespace-nowrap">ออกจากระบบ</span>
       </button>

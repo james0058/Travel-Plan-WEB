@@ -233,7 +233,7 @@ export default function TopNavbar({
         </div>
 
         {/* Profile, Notifications, Admin & Logout */}
-        <div className="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="order-2 lg:order-3 ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
 

@@ -363,8 +363,8 @@ function HomePageContent() {
               : "cartoon-card p-4 sm:p-5 bg-gradient-to-r from-[#FFE3EC]/85 via-[#FFF9F0] to-[#D6EEFF]/85 relative overflow-hidden"
           }
         >
-          <div className={isDark ? "flex items-center justify-between gap-4 w-full flex-wrap" : "flex flex-col sm:flex-row sm:items-center justify-between gap-4"}>
-            <div className="flex items-center gap-3.5">
+          <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-4 w-full">
+            <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 flex-1 min-w-0">
               {canEditTrip ? (
                 <button
                   type="button"

@@ -130,7 +130,7 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeSwitchButton />
             <BrownDoorLogoutButton
               onSignOut={async () => {
