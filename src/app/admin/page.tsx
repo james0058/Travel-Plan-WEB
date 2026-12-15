@@ -155,10 +155,10 @@ export default function AdminPage() {
   }, [fetchActivityLogs]);
 
   useEffect(() => {
-    if (store.ready && !store.currentUser) {
+    if (store.ready && !store.currentUser && !store.isSigningOut) {
       router.replace("/login?next=/admin");
     }
-  }, [store.ready, store.currentUser, router]);
+  }, [store.ready, store.currentUser, store.isSigningOut, router]);
 
   useEffect(() => {
     if (!store.ready || !store.isAdmin) return;

@@ -34,10 +34,10 @@ export default function ProfilePage() {
   const [filter, setFilter] = useState<HistoryFilter>("all");
 
   useEffect(() => {
-    if (store.ready && !store.currentUser) {
+    if (store.ready && !store.currentUser && !store.isSigningOut) {
       router.replace("/login?next=/profile");
     }
-  }, [store.ready, store.currentUser, router]);
+  }, [store.ready, store.currentUser, store.isSigningOut, router]);
 
   const myTrips = useMemo(() => {
     if (!store.currentUser) return [];

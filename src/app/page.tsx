@@ -106,11 +106,11 @@ function HomePageContent() {
   };
 
   useEffect(() => {
-    if (store.ready && !store.currentUser) {
+    if (store.ready && !store.currentUser && !store.isSigningOut) {
       const target = queryTripId ? `/login?next=/?tripId=${queryTripId}` : "/login";
       router.replace(target);
     }
-  }, [store.ready, store.currentUser, router, queryTripId]);
+  }, [store.ready, store.currentUser, store.isSigningOut, router, queryTripId]);
 
   const myTrips = useMemo(() => {
     if (!store.currentUser) return [];

@@ -11,6 +11,20 @@ import {
 } from "@/lib/security/access-logger";
 import type { UserProfile } from "@/types/trip";
 
+function isHttpsRequest(request: Request): boolean {
+  const xfProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (xfProto === "https") return true;
+  try {
+    return new URL(request.url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: Request) {
   const session = getVerifiedSessionFromRequest(request);
   return NextResponse.json({
@@ -87,7 +101,7 @@ export async function POST(request: Request) {
       writeActivityRow: false,
     });
 
-    const isHttps = new URL(request.url).protocol === "https:";
+    const isHttps = isHttpsRequest(request);
     const response = NextResponse.json({ ok: true, user: userProfile });
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       path: "/",

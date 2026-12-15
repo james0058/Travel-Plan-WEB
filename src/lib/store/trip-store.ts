@@ -212,10 +212,12 @@ export function useTripAppStore() {
   const [ready, setReady] = useState(false);
   const [todayUtcMs, setTodayUtcMs] = useState<number | null>(null);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [googleClientId, setGoogleClientIdState] = useState<string>(
     () => process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""
   );
   const revisionRef = useRef<number>(0);
+  const loginEpochRef = useRef<number>(0);
 
   const pushSharedState = useCallback(async (nextDb: SharedTripDatabase) => {
     try {
@@ -344,12 +346,13 @@ export function useTripAppStore() {
       let currentDb = loadLocalDb();
       if (savedUser) {
         let sessionExpired = false;
+        const reqEpoch = loginEpochRef.current;
         try {
           const res = await fetch("/api/state", {
             cache: "no-store",
             credentials: "same-origin",
           });
-          if (res.status === 401 && !cancelled) {
+          if (res.status === 401 && !cancelled && reqEpoch === loginEpochRef.current) {
             sessionExpired = true;
             clearClientSession();
           } else if (res.ok && !cancelled) {
@@ -392,13 +395,16 @@ export function useTripAppStore() {
       if (document.visibilityState !== "visible") return;
       const activeUser = loadSavedAuthUser();
       if (!activeUser) return;
+      const reqEpoch = loginEpochRef.current;
       try {
         const res = await fetch("/api/state", {
           cache: "no-store",
           credentials: "same-origin",
         });
         if (res.status === 401) {
-          clearClientSession();
+          if (reqEpoch === loginEpochRef.current) {
+            clearClientSession();
+          }
           return;
         }
         if (!res.ok) return;
@@ -542,7 +548,8 @@ export function useTripAppStore() {
                 }
                 const userProfile = sessionData.user;
 
-                setCurrentUser(userProfile);
+                loginEpochRef.current += 1;
+                setIsSigningOut(false);
                 window.localStorage.setItem(
                   AUTH_USER_KEY,
                   JSON.stringify(userProfile)
@@ -582,6 +589,7 @@ export function useTripAppStore() {
                 const updatedDb = acceptPendingEmailInvites(userProfile, withUser);
                 saveLocalDb(updatedDb);
                 setDb(updatedDb);
+                setCurrentUser(userProfile);
                 void pushSharedState(updatedDb);
                 resolve(userProfile);
               } catch (err) {
@@ -598,6 +606,8 @@ export function useTripAppStore() {
   }, [acceptPendingEmailInvites, googleClientId, pushSharedState]);
 
   const signOut = useCallback(async () => {
+    setIsSigningOut(true);
+    loginEpochRef.current += 1;
     await fetch("/api/auth/session", {
       method: "DELETE",
       credentials: "same-origin",
@@ -1334,6 +1344,7 @@ export function useTripAppStore() {
     ready,
     todayUtcMs,
     currentUser,
+    isSigningOut,
     isAdmin,
     isSuspended,
     googleClientId,

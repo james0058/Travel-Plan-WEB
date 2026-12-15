@@ -27,10 +27,10 @@ function JoinTripContent() {
   }, [store.ready, paramCode]);
 
   useEffect(() => {
-    if (store.ready && !store.currentUser) {
+    if (store.ready && !store.currentUser && !store.isSigningOut) {
       router.replace(`/login?next=/join/${code}`);
     }
-  }, [store.ready, store.currentUser, router, code]);
+  }, [store.ready, store.currentUser, store.isSigningOut, router, code]);
 
   const trip = useMemo(
     () => store.db.trips.find((t) => t.inviteCode.toUpperCase() === code),

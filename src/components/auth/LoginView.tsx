@@ -23,21 +23,43 @@ export default function LoginView() {
     useTripAppStore();
 
   const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const handlingLoginPortalRef = useRef(false);
 
   const isCurrentAdmin = isAdminEmail(currentUser?.email);
-  const hasSpecificNext = Boolean(rawNext && rawNext !== "/");
+  const isDeepLinkNext = Boolean(
+    rawNext && rawNext !== "/" && rawNext !== "/admin" && rawNext !== "/login"
+  );
 
   useEffect(() => {
-    if (!ready || !currentUser || handlingLoginPortalRef.current) return;
-    if (!isCurrentAdmin || hasSpecificNext) {
+    if (
+      !ready ||
+      !currentUser ||
+      isAuthenticating ||
+      isNavigating ||
+      handlingLoginPortalRef.current
+    ) {
+      return;
+    }
+    if (!isCurrentAdmin || isDeepLinkNext) {
       router.replace(nextPath);
     }
-  }, [ready, currentUser, isCurrentAdmin, hasSpecificNext, router, nextPath]);
+  }, [
+    ready,
+    currentUser,
+    isAuthenticating,
+    isNavigating,
+    isCurrentAdmin,
+    isDeepLinkNext,
+    router,
+    nextPath,
+  ]);
 
   const navigateWithPortal = (target: string) => {
+    if (handlingLoginPortalRef.current || isNavigating) return;
     handlingLoginPortalRef.current = true;
+    setIsNavigating(true);
     triggerFloralPortalNavigation({
       mode: "enter",
       onNavigate: () => {
@@ -57,8 +79,14 @@ export default function LoginView() {
     handlingLoginPortalRef.current = true;
     try {
       const user = await loginWithGoogleOAuth();
-      if (!isAdminEmail(user.email) || hasSpecificNext) {
-        navigateWithPortal(nextPath);
+      if (!isAdminEmail(user.email) || isDeepLinkNext) {
+        setIsNavigating(true);
+        triggerFloralPortalNavigation({
+          mode: "enter",
+          onNavigate: () => {
+            router.replace(nextPath);
+          },
+        });
       } else {
         handlingLoginPortalRef.current = false;
       }
@@ -99,7 +127,7 @@ export default function LoginView() {
           </div>
         )}
 
-        {ready && currentUser && isCurrentAdmin ? (
+        {ready && currentUser && isCurrentAdmin && !isAuthenticating && !isDeepLinkNext ? (
           <div className="space-y-4">
             <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#FFF9F0] border-2 border-[#FFD6E8]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -126,8 +154,9 @@ export default function LoginView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={isNavigating}
                 onClick={() => navigateWithPortal("/")}
-                className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#FFF0F6] to-[#D6EEFF] border-2 border-[#7CC6FE] shadow-[0_4px_0_#7CC6FE] flex flex-col items-center justify-center gap-2 cursor-pointer"
+                className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#FFF0F6] to-[#D6EEFF] border-2 border-[#7CC6FE] shadow-[0_4px_0_#7CC6FE] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BCE0FD] flex items-center justify-center text-[#0284C7]">
                   <Compass className="w-6 h-6" />
@@ -139,8 +168,9 @@ export default function LoginView() {
 
               <button
                 type="button"
+                disabled={isNavigating}
                 onClick={() => navigateWithPortal("/admin")}
-                className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#EDE2FF] to-[#FFF3B0] border-2 border-[#B185DB] shadow-[0_4px_0_#B185DB] flex flex-col items-center justify-center gap-2 cursor-pointer"
+                className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#EDE2FF] to-[#FFF3B0] border-2 border-[#B185DB] shadow-[0_4px_0_#B185DB] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
                 <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#D8B4FE] flex items-center justify-center text-[#5B328A]">
                   <ShieldCheck className="w-6 h-6" />
