@@ -372,8 +372,14 @@ async function expandMapUrlWithMeta(url: string): Promise<{
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { input?: string };
+    const body = (await req.json()) as {
+      input?: string;
+      preferredName?: string;
+      previewSourceUrl?: string;
+    };
     const rawInput = body.input?.trim();
+    const preferredNameArg = body.preferredName?.trim() || "";
+    const previewSourceUrl = body.previewSourceUrl?.trim() || "";
     if (!rawInput) {
       return NextResponse.json(
         { error: "กรุณาวางลิงก์ Google Maps หรือพิกัด Lat, Lng" },
@@ -390,6 +396,11 @@ export async function POST(req: Request) {
       resolvedUrl = expanded.resolvedUrl;
       ogImageUrl = expanded.ogImageUrl;
       ogTitle = expanded.ogTitle;
+    } else if (previewSourceUrl) {
+      const expandedPreview = await expandMapUrlWithMeta(previewSourceUrl);
+      ogImageUrl = expandedPreview.ogImageUrl;
+      ogTitle = expandedPreview.ogTitle;
+      resolvedUrl = previewSourceUrl;
     }
 
     const directCoords =
@@ -424,7 +435,7 @@ export async function POST(req: Request) {
     let provinceName = "";
     let districtId = "";
     let districtName = "";
-    let osmName = coords.suggestedName || ogTitle || pastedNameHint || "";
+    let osmName = preferredNameArg || coords.suggestedName || ogTitle || pastedNameHint || "";
 
     try {
       const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=th,ja,en`;

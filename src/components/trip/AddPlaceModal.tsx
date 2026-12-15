@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
-import { ImagePlus, Loader2, MapPin, Palette, Smile, Sparkles, X } from "lucide-react";
-import { CATEGORY_LIST } from "@/lib/constants/categories";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
+import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
   JP_DISTRICTS,
   JP_PREFECTURES,
@@ -11,7 +11,20 @@ import {
 } from "@/lib/maps/catalog-helpers";
 import { cartoonizeAndUploadIcon } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
-import type { Place, PlaceCategory, ResolvedMapLocation, Trip } from "@/types/trip";
+import type {
+  Place,
+  PlaceCategory,
+  PlaceSearchCandidate,
+  ResolvedMapLocation,
+  Trip,
+} from "@/types/trip";
+
+function isLinkOrCoordsInput(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return false;
+  if (/https?:\/\//i.test(s)) return true;
+  return /^-?\d{1,2}\.\d+\s*[,\s]\s*-?\d{1,3}\.\d+$/.test(s);
+}
 
 interface AddPlaceModalProps {
   trip: Trip;
@@ -38,6 +51,12 @@ export default function AddPlaceModal({
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState("");
   const [resolveSuccess, setResolveSuccess] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<PlaceSearchCandidate[]>([]);
+  const [searchEmpty, setSearchEmpty] = useState(false);
+  const [searchListOpen, setSearchListOpen] = useState(false);
+  const skipNextAutoSearchRef = useRef(Boolean(initialPlace?.mapsUrl));
+  const searchAbortRef = useRef<AbortController | null>(null);
 
   const [name, setName] = useState(
     initialPlace?.name ? safeDecodeText(initialPlace.name) : ""
@@ -92,11 +111,122 @@ export default function AddPlaceModal({
     return [];
   }, [countryCode, provinceId]);
 
-  const handleResolveLink = async () => {
-    if (!mapsInput.trim()) {
-      setResolveError("กรุณาวางลิงก์ Google Maps หรือพิกัดก่อนนะครับ");
+  const applyResolvedLocation = async (
+    data: ResolvedMapLocation,
+    explicitName?: string,
+    suggestedCat?: PlaceCategory
+  ) => {
+    setLat(String(data.lat));
+    setLng(String(data.lng));
+    const chosenName = explicitName || data.suggestedName || "";
+    if (chosenName) {
+      const cleanName = safeDecodeText(chosenName);
+      if (
+        explicitName ||
+        !name.trim() ||
+        name === lastAutoNameRef.current ||
+        /%[0-9A-Fa-f]{2}/.test(name)
+      ) {
+        setName(cleanName);
+        lastAutoNameRef.current = cleanName;
+      }
+    }
+    if (suggestedCat) {
+      setCategory(suggestedCat);
+    }
+    setCountryCode(data.countryCode || "OTHER");
+    setProvinceId(data.provinceId || "");
+    setProvinceName(data.provinceName || "");
+    setDistrictId(data.districtId || "");
+    setDistrictName(data.districtName || "");
+    setResolveSuccess(
+      `พบพิกัด ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} → ${data.provinceName || data.countryName}${data.districtName ? ` (${data.districtName})` : ""}`
+    );
+
+    if (data.suggestedPhotoDataUrl) {
+      setLastPhotoDataUrl(data.suggestedPhotoDataUrl);
+      if (!customEmoji) {
+        setIconLoading(true);
+        setIconError("");
+        try {
+          const uploadedIcon = await cartoonizeAndUploadIcon(
+            data.suggestedPhotoDataUrl,
+            chosenName || name || "map"
+          );
+          setIconUrl(uploadedIcon);
+        } catch (iconErr) {
+          setIconError(
+            iconErr instanceof Error ? iconErr.message : "วาดไอคอนไม่สำเร็จ"
+          );
+        } finally {
+          setIconLoading(false);
+        }
+      }
+    }
+  };
+
+  const runPlaceNameSearch = async (queryText: string) => {
+    const q = queryText.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      setSearchEmpty(false);
+      setSearchListOpen(false);
       return;
     }
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+    const ctrl = new AbortController();
+    searchAbortRef.current = ctrl;
+
+    setSearching(true);
+    setResolveError("");
+    setSearchEmpty(false);
+    setSearchListOpen(true);
+
+    try {
+      const res = await fetch("/api/search-places", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({ query: q }),
+      });
+      const data = (await res.json()) as {
+        results?: PlaceSearchCandidate[];
+        error?: string;
+      };
+      if (ctrl.signal.aborted) return;
+      const list = Array.isArray(data.results) ? data.results : [];
+      setSearchResults(list);
+      setSearchEmpty(list.length === 0);
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
+      setSearchResults([]);
+      setSearchEmpty(true);
+    } finally {
+      if (!ctrl.signal.aborted) setSearching(false);
+    }
+  };
+
+  useEffect(() => {
+    const trimmed = mapsInput.trim();
+    if (skipNextAutoSearchRef.current) {
+      skipNextAutoSearchRef.current = false;
+      return;
+    }
+    if (!trimmed || isLinkOrCoordsInput(trimmed) || trimmed.length < 2) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void runPlaceNameSearch(trimmed);
+    }, 480);
+    return () => window.clearTimeout(timer);
+  }, [mapsInput]);
+
+  const handleSelectSearchCandidate = async (item: PlaceSearchCandidate) => {
+    skipNextAutoSearchRef.current = true;
+    setMapsInput(item.mapsUrl);
+    setSearchListOpen(false);
+    setSearchResults([]);
+    setSearchEmpty(false);
     setResolving(true);
     setResolveError("");
     setResolveSuccess("");
@@ -105,56 +235,63 @@ export default function AddPlaceModal({
       const res = await fetch("/api/resolve-map-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: mapsInput }),
+        body: JSON.stringify({
+          input: `${item.lat}, ${item.lng}`,
+          preferredName: item.name,
+          previewSourceUrl: item.mapsUrl,
+        }),
+      });
+      const data = (await res.json()) as ResolvedMapLocation & { error?: string };
+      if (!res.ok) {
+        setLat(String(item.lat));
+        setLng(String(item.lng));
+        setName(item.name);
+        lastAutoNameRef.current = item.name;
+        if (item.category) setCategory(item.category);
+        setResolveSuccess(`เลือก "${item.name}" (${item.lat.toFixed(4)}, ${item.lng.toFixed(4)})`);
+        return;
+      }
+      await applyResolvedLocation(data, item.name, item.category);
+    } catch {
+      setLat(String(item.lat));
+      setLng(String(item.lng));
+      setName(item.name);
+      lastAutoNameRef.current = item.name;
+      if (item.category) setCategory(item.category);
+      setResolveSuccess(`เลือก "${item.name}" (${item.lat.toFixed(4)}, ${item.lng.toFixed(4)})`);
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleResolveLink = async () => {
+    const trimmed = mapsInput.trim();
+    if (!trimmed) {
+      setResolveError("กรุณาพิมพ์ชื่อสถานที่ วางลิงก์ Google Maps หรือพิกัดก่อนนะครับ");
+      return;
+    }
+    if (!isLinkOrCoordsInput(trimmed)) {
+      await runPlaceNameSearch(trimmed);
+      return;
+    }
+
+    setSearchListOpen(false);
+    setResolving(true);
+    setResolveError("");
+    setResolveSuccess("");
+
+    try {
+      const res = await fetch("/api/resolve-map-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: trimmed }),
       });
       const data = (await res.json()) as ResolvedMapLocation & { error?: string };
       if (!res.ok) {
         setResolveError(data.error || "ไม่สามารถดึงพิกัดได้");
         return;
       }
-
-      setLat(String(data.lat));
-      setLng(String(data.lng));
-      if (data.suggestedName) {
-        const cleanName = safeDecodeText(data.suggestedName);
-        if (
-          !name.trim() ||
-          name === lastAutoNameRef.current ||
-          /%[0-9A-Fa-f]{2}/.test(name)
-        ) {
-          setName(cleanName);
-          lastAutoNameRef.current = cleanName;
-        }
-      }
-      setCountryCode(data.countryCode || "OTHER");
-      setProvinceId(data.provinceId || "");
-      setProvinceName(data.provinceName || "");
-      setDistrictId(data.districtId || "");
-      setDistrictName(data.districtName || "");
-      setResolveSuccess(
-        `พบพิกัด ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} → ${data.provinceName || data.countryName}${data.districtName ? ` (${data.districtName})` : ""}`
-      );
-
-      if (data.suggestedPhotoDataUrl) {
-        setLastPhotoDataUrl(data.suggestedPhotoDataUrl);
-        if (!customEmoji) {
-          setIconLoading(true);
-          setIconError("");
-          try {
-            const uploadedIcon = await cartoonizeAndUploadIcon(
-              data.suggestedPhotoDataUrl,
-              data.suggestedName || name || "map"
-            );
-            setIconUrl(uploadedIcon);
-          } catch (iconErr) {
-            setIconError(
-              iconErr instanceof Error ? iconErr.message : "วาดไอคอนไม่สำเร็จ"
-            );
-          } finally {
-            setIconLoading(false);
-          }
-        }
-      }
+      await applyResolvedLocation(data);
     } catch {
       setResolveError("เชื่อมต่อระบบแปลงพิกัดไม่สำเร็จ ลองกรอกข้อมูลด้านล่างเองได้ครับ");
     } finally {
@@ -283,33 +420,138 @@ export default function AddPlaceModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Google Maps Link / Coords Box */}
+          {/* Google Maps Search / Link / Coords Box */}
           <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD]">
             <label className="block text-xs font-bold text-[#075985] mb-1.5">
-              1. ลิงก์ Google Maps หรือพิกัด
+              1. ค้นหาชื่อสถานที่ หรือวางลิงก์ Google Maps / พิกัด
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={mapsInput}
-                onChange={(e) => setMapsInput(e.target.value)}
-                placeholder="https://maps.app.goo.gl/... หรือ 18.7961, 98.9673"
-                className="flex-1 px-3.5 py-2 rounded-xl border-2 border-[#BCE0FD] bg-white text-sm focus:outline-none focus:border-[#7CC6FE]"
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setMapsInput(nextVal);
+                  const t = nextVal.trim();
+                  if (!t || isLinkOrCoordsInput(t) || t.length < 2) {
+                    setSearchResults([]);
+                    setSearchEmpty(false);
+                    setSearchListOpen(false);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && mapsInput.trim()) {
+                    e.preventDefault();
+                    void handleResolveLink();
+                  }
+                }}
+                placeholder="พิมพ์ชื่อ เช่น คาเฟ่เขาใหญ่, วัดพระแก้ว หรือวางลิงก์ / พิกัด"
+                className="flex-1 px-3.5 py-2 rounded-xl border-2 border-[#BCE0FD] bg-white text-sm text-[#4A3B52] placeholder:text-[#9E8EA6] focus:outline-none focus:border-[#7CC6FE]"
               />
               <button
                 type="button"
+                data-ui-sound={isLinkOrCoordsInput(mapsInput) ? undefined : "dropdown"}
                 onClick={handleResolveLink}
-                disabled={resolving}
-                className="cartoon-btn px-4 py-2 rounded-xl bg-[#7CC6FE] text-white font-bold text-xs sm:text-sm border-2 border-[#3B9AE1] shadow-[0_3px_0_#3B9AE1] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                disabled={resolving || searching}
+                className="cartoon-btn px-4 py-2 rounded-xl bg-[#7CC6FE] text-white font-bold text-xs sm:text-sm border-2 border-[#3B9AE1] shadow-[0_3px_0_#3B9AE1] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
               >
-                {resolving ? (
+                {resolving || searching ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
+                ) : isLinkOrCoordsInput(mapsInput) ? (
                   <Sparkles className="w-4 h-4" />
+                ) : (
+                  <Search className="w-4 h-4" />
                 )}
-                ดึงพิกัดอัตโนมัติ
+                {isLinkOrCoordsInput(mapsInput) ? "ดึงพิกัดอัตโนมัติ" : "ค้นหาสถานที่"}
               </button>
             </div>
+
+            {/* Pastel Cartoon Search Results List */}
+            {searchListOpen && (
+              <div className="mt-2.5 rounded-2xl bg-[#FFFDF9] border-2 border-[#FFD6E8] shadow-[0_4px_0_#FFB5CC] p-2.5 space-y-2 animate-pop-in">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF3B0] text-[#7A4E00] border border-[#FFD166] text-[11px] font-extrabold">
+                    {searching ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        กำลังค้นหาสถานที่น่ารักๆ ให้...
+                      </>
+                    ) : searchResults.length > 0 ? (
+                      <>
+                        <Sparkles className="w-3 h-3 text-[#FF5D8F]" />
+                        พบ {searchResults.length} สถานที่ · กดเลือกเพื่อปักหมุด
+                      </>
+                    ) : (
+                      "ไม่พบสถานที่จากคำค้นนี้"
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    data-ui-sound="cancel"
+                    aria-label="ปิดรายการค้นหา"
+                    onClick={() => setSearchListOpen(false)}
+                    className="cartoon-btn w-6 h-6 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {searchResults.length > 0 && (
+                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+                    {searchResults.map((item) => {
+                      const catMeta = item.category
+                        ? PLACE_CATEGORIES[item.category]
+                        : null;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          data-ui-sound="dropdown-item"
+                          onClick={() => void handleSelectSearchCandidate(item)}
+                          className="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#FFF0F6] border-2 border-[#F4E6F1] hover:border-[#FF8FAB] transition flex items-center gap-2.5 cursor-pointer group"
+                        >
+                          <span
+                            className="w-10 h-10 rounded-xl flex items-center justify-center text-lg border-2 shrink-0"
+                            style={{
+                              backgroundColor: catMeta?.bgHex || "#FFF3B0",
+                              borderColor: catMeta?.borderHex || "#FFD166",
+                            }}
+                          >
+                            {catMeta?.emoji || "📍"}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs sm:text-sm font-extrabold text-[#4A3B52] truncate group-hover:text-[#9D2B54]">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-[#7D6B88] truncate">
+                              {item.address ||
+                                `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`}
+                            </p>
+                          </div>
+                          <span
+                            className="px-2.5 py-1 rounded-full border text-[10px] font-extrabold shrink-0"
+                            style={{
+                              backgroundColor: catMeta?.bgHex || "#FFE3EC",
+                              borderColor: catMeta?.borderHex || "#FFB5CC",
+                              color: catMeta?.textHex || "#9D2B54",
+                            }}
+                          >
+                            {catMeta ? catMeta.labelTh : "เลือก 📍"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!searching && searchEmpty && (
+                  <p className="text-[11px] text-[#8E7C99] px-1 pb-0.5">
+                    ลองเติมชื่อจังหวัด เช่น &quot;{mapsInput.trim()} เชียงใหม่&quot; หรือวางลิงก์ Google Maps โดยตรงได้เลยครับ
+                  </p>
+                )}
+              </div>
+            )}
+
             {resolveError && (
               <p className="text-xs text-[#D6336C] font-semibold mt-1.5">
                 {resolveError}

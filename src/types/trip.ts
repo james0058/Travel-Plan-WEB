@@ -153,6 +153,18 @@ export interface ResolvedMapLocation {
   suggestedPhotoDataUrl?: string;
 }
 
+export interface PlaceSearchCandidate {
+  id: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  category?: PlaceCategory;
+  categoryLabel?: string;
+  mapsUrl: string;
+  source: "google" | "osm";
+}
+
 export type PhotoMatchSource = "exif_gps" | "exif_time" | "manual" | "unassigned";
 
 export interface TripPhoto {
