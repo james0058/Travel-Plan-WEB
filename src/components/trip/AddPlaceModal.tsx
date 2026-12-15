@@ -398,7 +398,7 @@ export default function AddPlaceModal({
       for (const entry of entries) {
         if (looksLikeUrl(entry.text)) {
           setExtraInfoError(
-            `หัวข้อ "${getCanonicalTopicLabel(item.topicKey, item.label)}" มีลิงก์อยู่ในช่องข้อความ กรุณากดย้ายไปช่องลิงก์ด้านขวา`
+            `หัวข้อ "${getCanonicalTopicLabel(item.topicKey, item.label)}" มีลิงก์อยู่ในช่องข้อความ กรุณากดย้ายไปช่อง 2 (ลิงก์)`
           );
           return;
         }
@@ -1228,7 +1228,9 @@ export default function AddPlaceModal({
                                     {textIsUrl && (
                                       <div className="absolute bottom-full left-0 mb-2 z-30 w-max max-w-[260px] px-3 py-2 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] shadow-lg text-[11px] text-[#92400E] animate-pop-in space-y-1.5">
                                         <p className="font-bold leading-snug">
-                                          💡 เหมือนจะเป็นลิงก์นะ! ให้ไปใส่ที่ <strong>ช่อง 2 (ลิงก์)</strong> ด้านขวา 👉
+                                          💡 เหมือนจะเป็นลิงก์นะ! ให้ไปใส่ที่ <strong>ช่อง 2 (ลิงก์)</strong>{" "}
+                                          <span className="sm:hidden">ด้านล่าง 👇</span>
+                                          <span className="hidden sm:inline">ด้านขวา 👉</span>
                                         </p>
                                         <button
                                           type="button"
@@ -1255,7 +1257,9 @@ export default function AddPlaceModal({
                                           }}
                                           className="px-2.5 py-0.5 rounded-full bg-[#F59E0B] text-white text-[10px] font-extrabold cursor-pointer shadow-[0_2px_0_#D97706]"
                                         >
-                                          ย้ายไปช่องลิงก์ 👉
+                                          ย้ายไปช่องลิงก์{" "}
+                                          <span className="sm:hidden">👇</span>
+                                          <span className="hidden sm:inline">👉</span>
                                         </button>
                                         <span className="absolute -bottom-1.5 left-5 w-3 h-3 rotate-45 bg-[#FFFBEB] border-r-2 border-b-2 border-[#F59E0B]" />
                                       </div>
@@ -1301,7 +1305,9 @@ export default function AddPlaceModal({
                                     {urlInvalid && (
                                       <div className="absolute bottom-full right-0 sm:left-0 mb-2 z-30 w-max max-w-[260px] px-3 py-2 rounded-2xl bg-[#FFFBEB] border-2 border-[#F59E0B] shadow-lg text-[11px] text-[#92400E] animate-pop-in space-y-1.5">
                                         <p className="font-bold leading-snug">
-                                          💡 ช่อง 2 สำหรับลิงก์ (https://) ถ้าเป็นข้อความให้ใส่ <strong>ช่อง 1</strong> 👈
+                                          💡 ช่อง 2 สำหรับลิงก์ (https://) ถ้าเป็นข้อความให้ใส่ <strong>ช่อง 1</strong>{" "}
+                                          <span className="sm:hidden">ด้านบน 👆</span>
+                                          <span className="hidden sm:inline">ด้านซ้าย 👈</span>
                                         </p>
                                         <button
                                           type="button"
@@ -1331,7 +1337,9 @@ export default function AddPlaceModal({
                                           }}
                                           className="px-2.5 py-0.5 rounded-full bg-[#B185DB] text-white text-[10px] font-extrabold cursor-pointer shadow-[0_2px_0_#8A56C2]"
                                         >
-                                          👈 ย้ายไปช่องข้อความ
+                                          <span className="sm:hidden">👆</span>
+                                          <span className="hidden sm:inline">👈</span>{" "}
+                                          ย้ายไปช่องข้อความ
                                         </button>
                                         <span className="absolute -bottom-1.5 right-5 sm:left-5 w-3 h-3 rotate-45 bg-[#FFFBEB] border-r-2 border-b-2 border-[#F59E0B]" />
                                       </div>
