@@ -1244,11 +1244,12 @@ export function useTripAppStore() {
   );
 
   const fetchActivityLogs = useCallback(
-    async (opts?: { email?: string; limit?: number; countsOnly?: boolean }) => {
+    async (opts?: { email?: string; limit?: number; countsOnly?: boolean; lite?: boolean }) => {
       const qs = new URLSearchParams();
       if (opts?.email) qs.set("email", opts.email.trim().toLowerCase());
       if (typeof opts?.limit === "number") qs.set("limit", String(opts.limit));
       if (opts?.countsOnly) qs.set("countsOnly", "1");
+      if (opts?.lite) qs.set("lite", "1");
       const res = await fetch(`/api/activity-logs?${qs.toString()}`, {
         cache: "no-store",
       });

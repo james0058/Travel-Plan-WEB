@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -106,6 +106,9 @@ export default function AdminPage() {
   >(null);
   const [clearingSystemLogs, setClearingSystemLogs] = useState(false);
   const [clearSystemNotice, setClearSystemNotice] = useState<string | null>(null);
+  const userLogsCacheRef = useRef<
+    Map<string, { logs: ActivityLog[]; fetchedAt: number; maxPerUser: number }>
+  >(new Map());
 
   const {
     fetchActivityLogs,
@@ -168,6 +171,7 @@ export default function AdminPage() {
 
   const handleRefreshAll = async () => {
     setRefreshing(true);
+    userLogsCacheRef.current.clear();
     try {
       await Promise.all([
         refreshRemoteState(),
@@ -180,12 +184,35 @@ export default function AdminPage() {
   };
 
   const handleFetchUserLogsForModal = useCallback(
-    (email: string) => fetchActivityLogs({ email, limit: maxLogsPerUser }),
+    async (email: string) => {
+      const key = email.trim().toLowerCase();
+      const cached = userLogsCacheRef.current.get(key);
+      if (cached && Date.now() - cached.fetchedAt < 30_000) {
+        return {
+          logs: cached.logs,
+          userCounts: {},
+          totalCount: cached.logs.length,
+          maxPerUser: cached.maxPerUser,
+        };
+      }
+      const res = await fetchActivityLogs({
+        email: key,
+        limit: maxLogsPerUser,
+        lite: true,
+      });
+      userLogsCacheRef.current.set(key, {
+        logs: res.logs || [],
+        fetchedAt: Date.now(),
+        maxPerUser: res.maxPerUser || maxLogsPerUser,
+      });
+      return res;
+    },
     [fetchActivityLogs, maxLogsPerUser]
   );
 
   const handleClearUserLogsForModal = useCallback(
     async (email: string, olderThanDays?: number) => {
+      userLogsCacheRef.current.delete(email.trim().toLowerCase());
       const res = await clearActivityLogs({
         mode: "user",
         email,
@@ -212,6 +239,7 @@ export default function AdminPage() {
               olderThanDays: confirmClearSystemMode === "7d" ? 7 : 30,
             } as const);
       const res = await clearActivityLogs(payload);
+      userLogsCacheRef.current.clear();
       setConfirmClearSystemMode(null);
       await Promise.all([loadActivityLogsSummary(), loadHealth()]);
       setClearSystemNotice(`ล้างบันทึกกิจกรรมออกไปแล้ว ${res.deletedCount ?? 0} รายการ`);
@@ -1358,11 +1386,16 @@ export default function AdminPage() {
             lastUserAgent: selectedTrace?.lastUserAgent,
           } satisfies RegisteredUser);
 
+        const initialModalLogs = serverLogs.filter(
+          (l) => l.actorEmail.trim().toLowerCase() === selectedAccountEmail
+        );
+
         return (
           <UserActivityModal
             key={matchedAccount.email.toLowerCase()}
             account={matchedAccount}
             accessTrace={selectedTrace}
+            initialLogs={initialModalLogs}
             db={store.db}
             isSelf={
               matchedAccount.email.toLowerCase() ===

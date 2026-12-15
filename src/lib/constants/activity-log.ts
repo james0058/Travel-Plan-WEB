@@ -214,15 +214,25 @@ export const ACTIVITY_FILTER_OPTIONS: Array<{
   { key: "admin", label: "แอดมิน" },
 ];
 
+const ADMIN_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("th-TH", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const adminTimestampCache = new Map<string, string>();
+
 export function formatAdminTimestamp(iso?: string | null): string {
   if (!iso) return "-";
+  const cached = adminTimestampCache.get(iso);
+  if (cached !== undefined) return cached;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("th-TH", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const formatted = ADMIN_TIMESTAMP_FORMATTER.format(d);
+  if (adminTimestampCache.size >= 2000) {
+    adminTimestampCache.clear();
+  }
+  adminTimestampCache.set(iso, formatted);
+  return formatted;
 }

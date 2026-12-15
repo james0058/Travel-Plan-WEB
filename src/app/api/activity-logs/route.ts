@@ -58,6 +58,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const emailFilter = (url.searchParams.get("email") || "").trim().toLowerCase();
   const countsOnly = url.searchParams.get("countsOnly") === "1";
+  const lite = url.searchParams.get("lite") === "1";
   const rawLimit = Number(
     url.searchParams.get("limit") || (emailFilter ? MAX_LOGS_PER_USER : 300)
   );
@@ -66,11 +67,13 @@ export async function GET(request: Request) {
     Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300)
   );
 
-  const accessTraces = await listAllAccessTraces();
+  const accessTraces = lite ? [] : await listAllAccessTraces();
 
   if (isD1Configured()) {
     await ensureAccessLogSchemaD1();
-    const { userCounts, totalCount } = await getActivityLogCountsD1();
+    const { userCounts, totalCount } = lite
+      ? { userCounts: {}, totalCount: 0 }
+      : await getActivityLogCountsD1();
     if (countsOnly) {
       return NextResponse.json({
         ok: true,
@@ -99,17 +102,32 @@ export async function GET(request: Request) {
            LIMIT ?`,
           [limit]
         );
+    const logs = rowsRes.results || [];
     return NextResponse.json({
       ok: true,
-      logs: rowsRes.results || [],
+      logs,
       userCounts,
-      totalCount,
+      totalCount: lite ? logs.length : totalCount,
       maxPerUser: MAX_LOGS_PER_USER,
       accessTraces,
     });
   }
 
   const allLogs = readLogsFromDisk();
+  if (lite) {
+    const filtered = emailFilter
+      ? allLogs.filter((l) => l.actorEmail.toLowerCase() === emailFilter)
+      : allLogs;
+    const sliced = filtered.slice(0, limit);
+    return NextResponse.json({
+      ok: true,
+      logs: sliced,
+      userCounts: {},
+      totalCount: sliced.length,
+      maxPerUser: MAX_LOGS_PER_USER,
+    });
+  }
+
   const { userCounts, totalCount } = computeCounts(allLogs);
 
   if (countsOnly) {

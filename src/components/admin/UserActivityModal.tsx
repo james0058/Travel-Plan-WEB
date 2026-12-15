@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -43,6 +43,7 @@ import type {
 interface UserActivityModalProps {
   account: RegisteredUser;
   accessTrace?: UserAccessTrace | null;
+  initialLogs?: ActivityLog[];
   db: SharedTripDatabase;
   isSelf: boolean;
   onToggleAccountStatus: (userId: string, nextStatus: "active" | "suspended") => void;
@@ -72,9 +73,10 @@ const TRIP_ROLE_LABEL: Record<TripMemberRole, { label: string; cls: string }> = 
   viewer: { label: "ผู้ชม", cls: "bg-[#F3F4F6] text-[#4B5563] border-[#D1D5DB]" },
 };
 
-export default function UserActivityModal({
+function UserActivityModal({
   account,
   accessTrace,
+  initialLogs,
   db,
   isSelf,
   onToggleAccountStatus,
@@ -82,16 +84,23 @@ export default function UserActivityModal({
   onClearUserLogs,
   onClose,
 }: UserActivityModalProps) {
+  const hasInitialLogs = Boolean(initialLogs && initialLogs.length > 0);
   const [viewTab, setViewTab] = useState<ModalViewTab>("timeline");
   const [filterGroup, setFilterGroup] = useState<ActivityFilterGroup>("all");
   const [searchText, setSearchText] = useState("");
+  const deferredSearch = useDeferredValue(searchText);
+  const [visibleCount, setVisibleCount] = useState(40);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
-  const [serverLogs, setServerLogs] = useState<ActivityLog[] | null>(null);
+  const [serverLogs, setServerLogs] = useState<ActivityLog[] | null>(
+    hasInitialLogs ? initialLogs! : null
+  );
   const [maxPerUser, setMaxPerUser] = useState(MAX_ACTIVITY_LOGS_PER_USER);
-  const [loadingLogs, setLoadingLogs] = useState(true);
+  const [loadingLogs, setLoadingLogs] = useState(!hasInitialLogs);
   const [confirmClearMode, setConfirmClearMode] = useState<"all" | "30d" | null>(null);
   const [clearing, setClearing] = useState(false);
   const [clearNotice, setClearNotice] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const emailLower = account.email.trim().toLowerCase();
   const fetchUserLogsRef = useRef(onFetchUserLogs);
@@ -184,7 +193,7 @@ export default function UserActivityModal({
   }, [serverLogs, db.activityLogs, emailLower]);
 
   const filteredTimeline = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return timelineEntries.filter((entry) => {
       const badge = getLogBadge(entry.action);
       if (filterGroup !== "all" && badge.group !== filterGroup) return false;
@@ -200,7 +209,24 @@ export default function UserActivityModal({
       }
       return true;
     });
-  }, [timelineEntries, filterGroup, searchText]);
+  }, [timelineEntries, filterGroup, deferredSearch]);
+
+  useEffect(() => {
+    if (viewTab !== "timeline") return;
+    const sentinel = sentinelRef.current;
+    const root = scrollContainerRef.current;
+    if (!sentinel || !root || visibleCount >= filteredTimeline.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 50, filteredTimeline.length));
+        }
+      },
+      { root, rootMargin: "160px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [viewTab, visibleCount, filteredTimeline.length]);
 
   const tripNameById = useMemo(
     () => new Map(db.trips.map((t) => [t.id, t.title])),
@@ -228,7 +254,7 @@ export default function UserActivityModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#3F2E49]/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#3F2E49]/50 overscroll-contain"
       onClick={onClose}
     >
       <div
@@ -404,6 +430,9 @@ export default function UserActivityModal({
             >
               <Activity className="w-3.5 h-3.5" />
               ไทม์ไลน์กิจกรรม ({timelineEntries.length})
+              {loadingLogs && timelineEntries.length > 0 && (
+                <span className="text-[10px] font-semibold opacity-80">กำลังอัปเดต...</span>
+              )}
             </button>
             <button
               type="button"
@@ -486,7 +515,10 @@ export default function UserActivityModal({
         )}
 
         {/* Scrollable Modal Body */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 pb-5 space-y-3">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5 pb-5 space-y-3"
+        >
           {viewTab === "timeline" ? (
             <>
               <div className="space-y-2 sticky top-0 bg-[#FFFDF9] pt-1 pb-2 z-10 border-b border-[#F3E6F6]">
@@ -495,7 +527,10 @@ export default function UserActivityModal({
                   <input
                     type="text"
                     value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
+                    onChange={(e) => {
+                      setSearchText(e.target.value);
+                      setVisibleCount(40);
+                    }}
                     placeholder="ค้นหากิจกรรม, IP หรือ URL (เช่น /api/state, 192.168...)..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-full bg-white border-2 border-[#EDE2FF] text-xs focus:outline-none focus:border-[#B185DB]"
                   />
@@ -505,7 +540,10 @@ export default function UserActivityModal({
                     <button
                       key={opt.key}
                       type="button"
-                      onClick={() => setFilterGroup(opt.key)}
+                      onClick={() => {
+                        setFilterGroup(opt.key);
+                        setVisibleCount(40);
+                      }}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
                         filterGroup === opt.key
                           ? "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
@@ -518,7 +556,7 @@ export default function UserActivityModal({
                 </div>
               </div>
 
-              {loadingLogs ? (
+              {loadingLogs && timelineEntries.length === 0 ? (
                 <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs font-bold text-[#7D6B88]">
                   <Loader2 className="w-6 h-6 animate-spin text-[#B185DB]" />
                   <span>กำลังโหลดประวัติกิจกรรม...</span>
@@ -533,8 +571,8 @@ export default function UserActivityModal({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {filteredTimeline.map((entry) => {
+                <div className="space-y-2 [contain:content]">
+                  {filteredTimeline.slice(0, visibleCount).map((entry) => {
                     const badge = getLogBadge(entry.action);
                     const isBlockedStatus =
                       typeof entry.statusCode === "number" && entry.statusCode >= 400;
@@ -603,6 +641,21 @@ export default function UserActivityModal({
                       </div>
                     );
                   })}
+                  {visibleCount < filteredTimeline.length && (
+                    <div ref={sentinelRef} className="pt-2 pb-1 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVisibleCount((prev) =>
+                            Math.min(prev + 50, filteredTimeline.length)
+                          )
+                        }
+                        className="cartoon-btn px-4 py-1.5 rounded-full bg-[#F5EEFF] hover:bg-[#EDE2FF] border border-[#D8B4FE] text-[11px] font-bold text-[#5B328A] cursor-pointer"
+                      >
+                        แสดงเพิ่ม (+{Math.min(50, filteredTimeline.length - visibleCount)} รายการ)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -781,3 +834,5 @@ export default function UserActivityModal({
     </div>
   );
 }
+
+export default React.memo(UserActivityModal);
