@@ -7,6 +7,7 @@ import PastelTripMap from "@/components/map/PastelTripMap";
 import PhotoLightboxModal from "@/components/photos/PhotoLightboxModal";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import { getPlacePhotoSrc } from "@/lib/utils/maps-url";
 import type {
   CountryCode,
   Place,
@@ -362,14 +363,44 @@ export default function TripRecapOverlay({
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="w-7 h-7 rounded-full bg-[#FF8FAB] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                                  {stopIdx + 1}
-                                </span>
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="relative w-11 h-11 shrink-0">
+                                  <div
+                                    style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
+                                    className="w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-lg overflow-hidden"
+                                  >
+                                    {!failedPhotoIds[`stop_${place.id}`] && getPlacePhotoSrc(place) ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={getPlacePhotoSrc(place)}
+                                        alt={safeDecodeText(place.name)}
+                                        referrerPolicy="no-referrer"
+                                        onError={() =>
+                                          setFailedPhotoIds((prev) => ({
+                                            ...prev,
+                                            [`stop_${place.id}`]: true,
+                                          }))
+                                        }
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      place.customEmoji || cat.emoji
+                                    )}
+                                  </div>
+                                  <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#FF8FAB] border-2 border-white text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
+                                    {stopIdx + 1}
+                                  </span>
+                                  <span
+                                    style={{ borderColor: cat.borderHex }}
+                                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center text-[11px] leading-none shadow-xs"
+                                    title={cat.labelTh}
+                                  >
+                                    {place.customEmoji || cat.emoji}
+                                  </span>
+                                </div>
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="text-sm font-extrabold text-[#4A3B52] truncate">
-                                      {place.customEmoji || cat.emoji}{" "}
                                       {safeDecodeText(place.name)}
                                     </span>
                                     {place.startTime && (

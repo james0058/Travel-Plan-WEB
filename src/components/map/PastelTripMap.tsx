@@ -32,6 +32,7 @@ import {
 } from "@/lib/maps/hardcoded-regions";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { playEarthShiftSound } from "@/lib/utils/map-sound";
+import { getPlacePhotoSrc } from "@/lib/utils/maps-url";
 import type { Place } from "@/types/trip";
 
 export interface MapSelectedProvince {
@@ -224,6 +225,7 @@ export default memo(function PastelTripMap({
   }>({ key: "", fc: null });
 
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
@@ -857,9 +859,33 @@ export default memo(function PastelTripMap({
                     key={place.id}
                     className="px-2 py-1 rounded-2xl bg-white/95 border border-[#FFE0EB] flex items-center gap-2 shadow-xs"
                   >
-                    <span className="text-sm shrink-0">
-                      {place.customEmoji || cat.emoji}
-                    </span>
+                    <div className="relative w-8 h-8 shrink-0">
+                      <div
+                        style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
+                        className="w-8 h-8 rounded-xl border-[1.5px] flex items-center justify-center text-sm overflow-hidden"
+                      >
+                        {!failedThumbIds[place.id] && getPlacePhotoSrc(place) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={getPlacePhotoSrc(place)}
+                            alt={safeDecodeText(place.name)}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedThumbIds((prev) => ({ ...prev, [place.id]: true }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          place.customEmoji || cat.emoji
+                        )}
+                      </div>
+                      <span
+                        style={{ borderColor: cat.borderHex }}
+                        className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white border flex items-center justify-center text-[9px] leading-none shadow-xs"
+                      >
+                        {place.customEmoji || cat.emoji}
+                      </span>
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-extrabold text-[#4A3B52] truncate">
                         {safeDecodeText(place.name)}
@@ -1395,7 +1421,7 @@ export default memo(function PastelTripMap({
                       strokeWidth={2.5}
                       filter="url(#pin-soft-shadow)"
                     />
-                    {iconPlace.iconUrl ? (
+                    {!failedThumbIds[iconPlace.id] && getPlacePhotoSrc(iconPlace) ? (
                       <>
                         <defs>
                           <clipPath id={clipId}>
@@ -1403,13 +1429,16 @@ export default memo(function PastelTripMap({
                           </clipPath>
                         </defs>
                         <image
-                          href={iconPlace.iconUrl}
+                          href={getPlacePhotoSrc(iconPlace)}
                           x={-14}
                           y={-14}
                           width={28}
                           height={28}
                           clipPath={`url(#${clipId})`}
                           preserveAspectRatio="xMidYMid slice"
+                          onError={() =>
+                            setFailedThumbIds((prev) => ({ ...prev, [iconPlace.id]: true }))
+                          }
                         />
                       </>
                     ) : (
@@ -1422,6 +1451,22 @@ export default memo(function PastelTripMap({
                         {iconPlace.customEmoji || topCategory.emoji}
                       </text>
                     )}
+                    <g transform="translate(11, 11)">
+                      <circle
+                        r={6.5}
+                        fill="#FFFFFF"
+                        stroke={topCategory.borderHex}
+                        strokeWidth={1.5}
+                      />
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        y={0.5}
+                        fontSize="8.5"
+                      >
+                        {iconPlace.customEmoji || topCategory.emoji}
+                      </text>
+                    </g>
                     <g transform="translate(11, -12)">
                       <circle
                         r={8.5}
@@ -1440,7 +1485,7 @@ export default memo(function PastelTripMap({
                       </text>
                     </g>
                     {provincePhotoCount > 0 && (
-                      <g transform="translate(0, 17)">
+                      <g transform="translate(0, 23)">
                         <rect
                           x={-19}
                           y={-7.5}
@@ -1553,7 +1598,7 @@ export default memo(function PastelTripMap({
                         strokeWidth={2.5}
                       />
                       <circle cx={0} cy={-18} r={9.5} fill="#FFFFFF" />
-                      {place.iconUrl ? (
+                      {!failedThumbIds[place.id] && getPlacePhotoSrc(place) ? (
                         <>
                           <defs>
                             <clipPath id={pinClipId}>
@@ -1561,13 +1606,16 @@ export default memo(function PastelTripMap({
                             </clipPath>
                           </defs>
                           <image
-                            href={place.iconUrl}
+                            href={getPlacePhotoSrc(place)}
                             x={-8.5}
                             y={-26.5}
                             width={17}
                             height={17}
                             clipPath={`url(#${pinClipId})`}
                             preserveAspectRatio="xMidYMid slice"
+                            onError={() =>
+                              setFailedThumbIds((prev) => ({ ...prev, [place.id]: true }))
+                            }
                           />
                         </>
                       ) : (
@@ -1581,6 +1629,22 @@ export default memo(function PastelTripMap({
                           {displayEmoji}
                         </text>
                       )}
+                      <g transform="translate(7.5, -10.5)">
+                        <circle
+                          r={5.5}
+                          fill="#FFFFFF"
+                          stroke={cat.borderHex}
+                          strokeWidth={1.3}
+                        />
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          y={0.5}
+                          fontSize="7.5"
+                        >
+                          {displayEmoji}
+                        </text>
+                      </g>
                       {placePhotoCount > 0 && (
                         <g transform="translate(12, -26)">
                           <rect

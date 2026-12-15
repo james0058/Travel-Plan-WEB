@@ -9,7 +9,10 @@ import {
   TH_DISTRICTS,
   TH_PROVINCES,
 } from "@/lib/maps/catalog-helpers";
-import { cartoonizeAndUploadIcon } from "@/lib/utils/cartoonize-icon";
+import {
+  cartoonizeAndUploadIcon,
+  compressRealPhotoAndUpload,
+} from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
 import type {
@@ -150,14 +153,14 @@ export default function AddPlaceModal({
         setIconLoading(true);
         setIconError("");
         try {
-          const uploadedIcon = await cartoonizeAndUploadIcon(
+          const uploadedPhoto = await compressRealPhotoAndUpload(
             data.suggestedPhotoDataUrl,
             chosenName || name || "map"
           );
-          setIconUrl(uploadedIcon);
+          setIconUrl(uploadedPhoto);
         } catch (iconErr) {
           setIconError(
-            iconErr instanceof Error ? iconErr.message : "วาดไอคอนไม่สำเร็จ"
+            iconErr instanceof Error ? iconErr.message : "บันทึกรูปไม่สำเร็จ"
           );
         } finally {
           setIconLoading(false);
@@ -657,7 +660,7 @@ export default function AddPlaceModal({
             />
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-[#5C4B66]">
-                4. ไอคอนสถานที่ (วาดการ์ตูนจากรูป Map หรือเปลี่ยนเอง)
+                4. รูปสถานที่ &amp; ไอคอนมุมขวาล่าง
               </label>
               {(iconUrl || customEmoji) && (
                 <button
@@ -682,19 +685,29 @@ export default function AddPlaceModal({
                   backgroundColor: activeCategoryMeta.bgHex,
                   borderColor: activeCategoryMeta.borderHex,
                 }}
-                className="w-14 h-14 rounded-2xl border-2 flex items-center justify-center overflow-hidden shrink-0 shadow-xs"
+                className="relative w-14 h-14 rounded-2xl border-2 flex items-center justify-center shrink-0 shadow-xs"
               >
-                {iconLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-[#FF5D8F]" />
-                ) : iconUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={iconUrl}
-                    alt="Place cartoon icon"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl">
+                <div className="w-full h-full rounded-[14px] overflow-hidden flex items-center justify-center">
+                  {iconLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-[#FF5D8F]" />
+                  ) : iconUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={iconUrl}
+                      alt="Place photo preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-2xl">
+                      {customEmoji || activeCategoryMeta.emoji}
+                    </span>
+                  )}
+                </div>
+                {iconUrl && (
+                  <span
+                    style={{ borderColor: activeCategoryMeta.borderHex }}
+                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border flex items-center justify-center text-[11px] shadow-xs"
+                  >
                     {customEmoji || activeCategoryMeta.emoji}
                   </span>
                 )}

@@ -67,3 +67,25 @@ export function buildGoogleMapsPinUrl(params: {
 
   return `https://www.google.com/maps/search/?api=1&query=${params.lat},${params.lng}`;
 }
+
+/**
+ * Resolves the real place photo URL for cards and map markers.
+ * Uses saved `iconUrl` first, or falls back to a fast Bing landmark/venue thumbnail for older places.
+ */
+export function getPlacePhotoSrc(place: {
+  iconUrl?: string | null;
+  name?: string | null;
+  provinceName?: string | null;
+}): string {
+  if (place.iconUrl && place.iconUrl.trim()) {
+    return place.iconUrl.trim();
+  }
+  const cleanName = String(place.name || "")
+    .replace(/%[0-9A-Fa-f]{2}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleanName.length < 2) return "";
+  const prov = String(place.provinceName || "").trim();
+  const query = [cleanName, prov].filter(Boolean).join(" ");
+  return `https://tse2.mm.bing.net/th?q=${encodeURIComponent(query)}&w=160&h=160&c=7&rs=1&p=0`;
+}

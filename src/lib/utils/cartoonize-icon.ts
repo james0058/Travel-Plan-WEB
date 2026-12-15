@@ -161,6 +161,61 @@ export async function cartoonizeAndUploadIcon(
 }
 
 /**
+ * Saves a crisp 192x192 real place photo thumbnail (center-cropped) to /api/media.
+ */
+export async function compressRealPhotoAndUpload(
+  source: string | File,
+  filenameHint: string = "place-photo"
+): Promise<string> {
+  const objectUrl = typeof source === "string" ? null : URL.createObjectURL(source);
+  try {
+    const img = await loadImage(objectUrl || (source as string));
+    const sw = img.naturalWidth || img.width || ICON_SIZE;
+    const sh = img.naturalHeight || img.height || ICON_SIZE;
+    const side = Math.min(sw, sh);
+    const sx = Math.floor((sw - side) / 2);
+    const sy = Math.floor((sh - side) / 2);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = ICON_SIZE;
+    canvas.height = ICON_SIZE;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unsupported");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, ICON_SIZE, ICON_SIZE);
+
+    let blob = await canvasToBlob(canvas, "image/webp", 0.86);
+    let mime = "image/webp";
+    if (!blob || blob.type !== "image/webp") {
+      blob = await canvasToBlob(canvas, "image/jpeg", 0.86);
+      mime = "image/jpeg";
+    }
+    if (!blob) throw new Error("ไม่สามารถบีบอัดรูปสถานที่ได้");
+
+    const base64 = await blobToBase64(blob);
+    const safeHint = filenameHint.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "place";
+    const ext = mime === "image/webp" ? "webp" : "jpg";
+    const res = await fetch("/api/media", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename: `${safeHint}_real.${ext}`,
+        mimeType: mime,
+        dataBase64: base64,
+      }),
+    });
+    const data = (await res.json()) as { url?: string; error?: string };
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || "อัปโหลดรูปสถานที่ไม่สำเร็จ");
+    }
+    return data.url;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
  * Uploads a user-chosen custom icon image compressed <= 512 KB (without cartoonizing if they want raw icon).
  */
 export async function uploadCustomIconFile(file: File): Promise<string> {

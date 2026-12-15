@@ -36,7 +36,7 @@ import {
   ThaiBankCartoonLogo,
 } from "@/lib/constants/thai-banks";
 import { safeDecodeText } from "@/lib/utils/decode-text";
-import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
+import { buildGoogleMapsPinUrl, getPlacePhotoSrc } from "@/lib/utils/maps-url";
 import {
   getExpenseMemberShare,
   getExpenseOwedCount,
@@ -116,6 +116,7 @@ export default function TripRightPanel({
   const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
   const [photos, setPhotos] = useState<TripPhoto[]>([]);
   const [showRecapModal, setShowRecapModal] = useState(false);
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let active = true;
@@ -331,20 +332,33 @@ export default function TripRightPanel({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div
-              style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
-              className="w-10 h-10 rounded-2xl border-2 flex items-center justify-center text-xl shrink-0 overflow-hidden"
-            >
-              {place.iconUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={place.iconUrl}
-                  alt={safeDecodeText(place.name)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                place.customEmoji || cat.emoji
-              )}
+            <div className="relative w-11 h-11 shrink-0">
+              <div
+                style={{ backgroundColor: cat.bgHex, borderColor: cat.borderHex }}
+                className="w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-xl overflow-hidden"
+              >
+                {!failedThumbIds[place.id] && getPlacePhotoSrc(place) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={getPlacePhotoSrc(place)}
+                    alt={safeDecodeText(place.name)}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedThumbIds((prev) => ({ ...prev, [place.id]: true }))
+                    }
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  place.customEmoji || cat.emoji
+                )}
+              </div>
+              <span
+                style={{ borderColor: cat.borderHex }}
+                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center text-[11px] leading-none shadow-xs"
+                title={cat.labelTh}
+              >
+                {place.customEmoji || cat.emoji}
+              </span>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
