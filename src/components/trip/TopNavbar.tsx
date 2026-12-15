@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Clock, History, Plus, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Clock } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
@@ -114,7 +114,7 @@ export default function TopNavbar({
                     className="w-5 h-5 rounded-full object-cover border border-[#FFD6E8] shrink-0"
                   />
                 ) : (
-                  <span className="shrink-0">✈️</span>
+                  <PlaneMascot className="w-5 h-5 shrink-0" />
                 )}
                 <span className="truncate">{selectedTrip.title}</span>
                 {selectedStatus && (
@@ -163,8 +163,8 @@ export default function TopNavbar({
                               className="w-8 h-8 rounded-xl object-cover border border-[#FFD6E8] shrink-0 bg-[#FFF3B0]"
                             />
                           ) : (
-                            <span className="w-8 h-8 rounded-xl bg-[#D6EEFF] flex items-center justify-center text-sm shrink-0">
-                              ✈️
+                            <span className="w-8 h-8 rounded-xl bg-[#D6EEFF] flex items-center justify-center shrink-0">
+                              <PlaneMascot className="w-6 h-6" />
                             </span>
                           )}
                           <div className="min-w-0">
@@ -205,9 +205,10 @@ export default function TopNavbar({
             type="button"
             data-ui-sound="add"
             onClick={onOpenCreateTrip}
-            className="cartoon-btn px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1 cursor-pointer"
+            className="cartoon-btn px-3 sm:px-4 py-1.5 rounded-full bg-[#FFD166] text-[#6B4400] text-xs sm:text-sm font-bold border-2 border-[#F59E0B] shadow-[0_3px_0_#F59E0B] flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/nav-create.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
             <span>สร้างแพลน</span>
           </button>
         </div>
@@ -221,7 +222,8 @@ export default function TopNavbar({
               href="/admin"
               className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icons/nav-admin.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
               <span>Admin</span>
             </Link>
           )}
@@ -230,7 +232,8 @@ export default function TopNavbar({
             href="/profile"
             className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
           >
-            <History className="w-3.5 h-3.5" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/nav-profile.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
             <span>Profile</span>
           </Link>
 

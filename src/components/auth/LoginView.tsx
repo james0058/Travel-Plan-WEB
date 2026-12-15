@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Compass, ShieldCheck } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { triggerFloralPortalNavigation } from "@/components/auth/FloralPortalTransition";
 import {
@@ -158,8 +158,9 @@ export default function LoginView() {
                 onClick={() => navigateWithPortal("/")}
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#FFF0F6] to-[#D6EEFF] border-2 border-[#7CC6FE] shadow-[0_4px_0_#7CC6FE] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
-                <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BCE0FD] flex items-center justify-center text-[#0284C7]">
-                  <Compass className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#BCE0FD] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/nav-trip.gif" alt="" className="w-8 h-8 object-contain" />
                 </div>
                 <span className="text-sm font-extrabold text-[#4A3B52]">
                   ไปหน้า Trip
@@ -172,8 +173,9 @@ export default function LoginView() {
                 onClick={() => navigateWithPortal("/admin")}
                 className="cartoon-btn p-4 rounded-2xl bg-gradient-to-br from-[#EDE2FF] to-[#FFF3B0] border-2 border-[#B185DB] shadow-[0_4px_0_#B185DB] flex flex-col items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
               >
-                <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#D8B4FE] flex items-center justify-center text-[#5B328A]">
-                  <ShieldCheck className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-2xl bg-white border-2 border-[#D8B4FE] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/nav-admin.gif" alt="" className="w-8 h-8 object-contain" />
                 </div>
                 <span className="text-sm font-extrabold text-[#4A3B52]">
                   เข้าหน้า Admin

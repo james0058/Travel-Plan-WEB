@@ -728,7 +728,9 @@ export default function TripRightPanel({
                   <div key={day} className="space-y-2">
                     <div className="flex items-center justify-between bg-[#FFF3B0]/65 px-3 py-1.5 rounded-xl border border-[#FFD166]">
                       <span className="text-xs font-bold text-[#7A4E00] flex items-center gap-1.5 flex-wrap">
-                        <span>🌞 Day {day}</span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src="/icons/day-sun.gif" alt="" className="w-5 h-5 object-contain shrink-0" />
+                        <span>Day {day}</span>
                         {fullDate && (
                           <span className="px-2 py-0.5 rounded-full bg-white/85 border border-[#FFD166]/80 text-[11px] font-extrabold text-[#92400E]">
                             {fullDate}

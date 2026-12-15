@@ -78,7 +78,12 @@ export function NotificationBell({
             : "bg-white text-[#6E5A78] border-[#E8D5E5] hover:border-[#FFB5CC]"
         }`}
       >
-        <Bell className={`w-4 h-4 ${unreadCount > 0 ? "animate-bounce" : ""}`} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/icons/nav-bell.gif"
+          alt=""
+          className={`w-5 h-5 object-contain ${unreadCount > 0 ? "animate-bounce" : ""}`}
+        />
         {unreadCount > 0 && (
           <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF477E] text-white border-2 border-white text-[10px] font-extrabold flex items-center justify-center">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -91,7 +96,9 @@ export function NotificationBell({
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E6F0]">
             <div>
               <p className="text-sm font-extrabold text-[#4A3B52] flex items-center gap-1.5">
-                🔔 การแจ้งเตือน
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/nav-bell.gif" alt="" className="w-5 h-5 object-contain shrink-0" />
+                <span>การแจ้งเตือน</span>
                 {unreadCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#D6336C] text-[10px] font-extrabold">
                     {unreadCount} ใหม่

@@ -33,6 +33,17 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **App Icon & Branding:** ไอคอนเครื่องบินการ์ตูน (`/plane-icon.svg`, `/apple-icon.png`) และ Footer ด้านล่างสุด `By James` + `BrownBearIcon`
 - **CSS Helpers ([globals.css](src/app/globals.css)):** ใช้คลาส `.cartoon-card` และ `.cartoon-btn`
 
+### 1.5 กฎเหล็กเรื่อง Icon (Custom Cute Pastel Icons Only)
+- **ห้ามใช้ Icon สำเร็จรูปทั่วไปหรือ Emoji ธรรมดาที่ซ้ำกับเว็บอื่น** สำหรับไอคอนหลักของฟีเจอร์, แท็บ, ปุ่มนำทาง, หัวข้อการ์ด และส่วนสำคัญของระบบ — **ต้องออกแบบและวาดขึ้นมาใหม่เองในสไตล์การ์ตูนพาสเทลน่ารักขยับได้ของ PuffyTrip เสมอ**
+- **สเปกมาตรฐานของ Custom Animated GIF (`public/icons/*.gif`):**
+  - ขนาด `64×64 px`, พื้นหลังโปร่งใส (`transparent`), 12 เฟรมวนลูป (`80ms/frame`), ไฟล์เบา ~4–5 KB
+  - ใช้โทนสีพาสเทลของเว็บ + เส้นขอบการ์ตูนสี `#4A3B52` / `#9D2B54` + หน้าตาน่ารักและประกายดาววิบวับ
+- **คลังไอคอน Custom ปัจจุบันใน `public/icons/`:**
+  - แท็บในทริป: `tab-plan.gif`, `pin-pending.gif`, `tab-photos.gif`, `tab-budget.gif`, `tab-packing.gif`, `tab-info.gif`, `day-sun.gif`
+  - นำทาง & แจ้งเตือน: `nav-bell.gif`, `nav-admin.gif`, `nav-profile.gif`, `nav-create.gif`, `nav-trip.gif`
+  - หน้า Admin: `admin-users.gif`, `admin-logs.gif`, `admin-db.gif`
+- **เวลาใส่ `<img>` สำหรับ `.gif`:** ใส่ `/* eslint-disable-next-line @next/next/no-img-element */` เหนือแท็ก `<img>` เสมอเพื่อไม่ให้เกิด lint warning
+
 ---
 
 ## 2. Sound Design System (สำคัญมากสำหรับทุกฟีเจอร์และปุ่มใหม่)

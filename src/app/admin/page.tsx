@@ -10,20 +10,14 @@ import {
   Ban,
   CheckCircle2,
   Compass,
-  Database,
   ExternalLink,
   Globe,
-  HardDrive,
-  History,
   Link2,
-  MapPin,
   RefreshCw,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Trash2,
   UserCheck,
-  Users,
   Wallet,
 } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
@@ -373,14 +367,16 @@ export default function AdminPage() {
               href="/profile"
               className="cartoon-btn px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] text-xs font-bold flex items-center gap-1"
             >
-              <History className="w-3.5 h-3.5" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icons/nav-profile.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
               Profile
             </Link>
           </div>
 
           <div className="flex items-center gap-1.5">
             <PlaneMascot className="w-9 h-9" />
-            <ShieldCheck className="w-5 h-5 text-[#B185DB]" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/nav-admin.gif" alt="" className="w-6 h-6 object-contain shrink-0" />
             <span className="font-extrabold text-base sm:text-lg text-[#4A3B52]">
               Puffy<span className="text-[#B185DB]">Admin</span>
             </span>
@@ -416,8 +412,9 @@ export default function AdminPage() {
           <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#BCE0FD]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-2xl bg-[#D6EEFF] text-[#0284C7] flex items-center justify-center">
-                  <Database className="w-5 h-5" />
+                <span className="w-9 h-9 rounded-2xl bg-[#D6EEFF] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/admin-db.gif" alt="" className="w-6 h-6 object-contain" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-[#7D6B88]">สถานะระบบ</p>
@@ -464,8 +461,9 @@ export default function AdminPage() {
           <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#FFD6E8]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-2xl bg-[#FFE3EC] text-[#D6336C] flex items-center justify-center">
-                  <Users className="w-5 h-5" />
+                <span className="w-9 h-9 rounded-2xl bg-[#FFE3EC] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/admin-users.gif" alt="" className="w-6 h-6 object-contain" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-[#7D6B88]">บัญชีทั้งหมด</p>
@@ -492,8 +490,9 @@ export default function AdminPage() {
           <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#FFD166]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-2xl bg-[#FFF3B0] text-[#9A6700] flex items-center justify-center">
-                  <Compass className="w-5 h-5" />
+                <span className="w-9 h-9 rounded-2xl bg-[#FFF3B0] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/nav-trip.gif" alt="" className="w-6 h-6 object-contain" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-[#7D6B88]">ทริปทั้งหมด</p>
@@ -523,8 +522,9 @@ export default function AdminPage() {
           <div className="cartoon-card p-4 bg-white/95 space-y-2.5 border-[#B185DB]">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-9 h-9 rounded-2xl bg-[#EDE2FF] text-[#5B328A] flex items-center justify-center">
-                  <MapPin className="w-5 h-5" />
+                <span className="w-9 h-9 rounded-2xl bg-[#EDE2FF] flex items-center justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/pin-pending.gif" alt="" className="w-6 h-6 object-contain" />
                 </span>
                 <div>
                   <p className="text-xs font-bold text-[#7D6B88]">สถานที่ & รายการ</p>
@@ -569,8 +569,9 @@ export default function AdminPage() {
             <section className="cartoon-card p-4 sm:p-5 bg-white/95 border-[#BCE0FD] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-10 h-10 rounded-2xl bg-[#EEF7FF] border border-[#BCE0FD] text-[#075985] flex items-center justify-center shrink-0">
-                    <HardDrive className="w-5 h-5" />
+                  <span className="w-10 h-10 rounded-2xl bg-[#EEF7FF] border border-[#BCE0FD] flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/icons/admin-db.gif" alt="" className="w-6 h-6 object-contain" />
                   </span>
                   <div>
                     <h2 className="text-sm sm:text-base font-extrabold text-[#4A3B52]">
@@ -677,7 +678,8 @@ export default function AdminPage() {
                 : "bg-white text-[#4A3B52] border-[#FFD6E8]"
             }`}
           >
-            <Users className="w-4 h-4" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/admin-users.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
             บัญชีในระบบ ({accounts.length})
           </button>
 
@@ -690,7 +692,8 @@ export default function AdminPage() {
                 : "bg-white text-[#4A3B52] border-[#BCE0FD]"
             }`}
           >
-            <Compass className="w-4 h-4" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/nav-trip.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
             ทริปทั้งหมด ({store.db.trips.length})
           </button>
 
@@ -703,7 +706,8 @@ export default function AdminPage() {
                 : "bg-white text-[#4A3B52] border-[#EDE2FF]"
             }`}
           >
-            <Activity className="w-4 h-4" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icons/admin-logs.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
             บันทึกกิจกรรม ({totalLogCount ?? serverLogs.length})
           </button>
         </div>

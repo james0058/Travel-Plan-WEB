@@ -113,9 +113,11 @@ export default function ProfilePage() {
             {store.isAdmin && (
               <Link
                 href="/admin"
-                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold"
+                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] text-xs font-bold flex items-center gap-1.5"
               >
-                Admin
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/nav-admin.gif" alt="" className="w-4 h-4 object-contain shrink-0" />
+                <span>Admin</span>
               </Link>
             )}
           </div>
