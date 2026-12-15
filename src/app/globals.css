@@ -598,3 +598,29 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
 .animate-countdown-twinkle {
   animation: countdown-twinkle 1.8s ease-in-out infinite;
 }
+
+@keyframes chrono-sweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-chrono-sweep {
+  animation: chrono-sweep 8s linear infinite;
+}
+
+@keyframes wing-flap {
+  0%, 100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-1px) scaleY(0.92);
+  }
+}
+
+.animate-wing-flap {
+  animation: wing-flap 1.6s ease-in-out infinite;
+}
