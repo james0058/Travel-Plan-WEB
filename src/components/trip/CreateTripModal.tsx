@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import confetti from "canvas-confetti";
-import { X } from "lucide-react";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
+import FormModalShell from "@/components/ui/FormModalShell";
 import { CUTE_GIF_PRESETS } from "@/lib/constants/categories";
 
 interface CreateTripModalProps {
@@ -68,28 +68,27 @@ export default function CreateTripModal({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/50 p-4 overflow-y-auto overscroll-contain">
-      <div className="cartoon-card w-full max-w-lg bg-[#FFFDF9] p-5 sm:p-6 my-auto animate-pop-in">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">🧳</span>
-            <h2 className="text-lg sm:text-xl font-bold text-[#4A3B52]">
-              สร้างแพลนเที่ยวใหม่
-            </h2>
-          </div>
-          <button
-            type="button"
-            data-ui-sound="cancel"
-            aria-label="ปิดหน้าต่าง"
-            onClick={onClose}
-            className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const isDirty = Boolean(
+    title.trim() ||
+      description.trim() ||
+      startDate ||
+      endDate ||
+      countries.join(",") !== "TH" ||
+      coverGifUrl !== CUTE_GIF_PRESETS[0].url ||
+      currency !== "THB"
+  );
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+  return (
+    <FormModalShell
+      title="สร้างแพลนเที่ยวใหม่"
+      icon={<span className="text-2xl">🧳</span>}
+      formId="create-trip-form"
+      isDirty={isDirty}
+      onClose={onClose}
+      submitLabel="สร้างทริปเลย! 🎉"
+      maxWidthClass="max-w-lg"
+    >
+      <form id="create-trip-form" onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <label className="block text-xs font-bold text-[#5C4B66] mb-1">
               ชื่อทริป *
@@ -192,24 +191,7 @@ export default function CreateTripModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              data-ui-sound="cancel"
-              onClick={onClose}
-              className="cartoon-btn px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-[#FFF9FC] hover:bg-[#F8EDFF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              className="cartoon-btn px-5 py-2 rounded-xl bg-[#FF8FAB] text-white font-bold text-sm border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
-            >
-              สร้างทริปเลย! 🎉
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </FormModalShell>
   );
 }

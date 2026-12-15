@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Loader2, QrCode, Sparkles, Trash2, Upload, Users, X } from "lucide-react";
+import { Check, Loader2, QrCode, Sparkles, Trash2, Upload, Users } from "lucide-react";
+import FormModalShell from "@/components/ui/FormModalShell";
 import {
   getThaiBank,
   PromptPayCartoonLogo,
@@ -305,25 +306,40 @@ export function ExpenseModal({
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-[#4A3B52]/40 flex items-center justify-center p-3 sm:p-4">
-      <div className="cartoon-card w-full max-w-xl bg-white p-5 sm:p-6 max-h-[92vh] overflow-y-auto space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-[#4A3B52]">
-            {isEditing ? "✏️ แก้ไขบิลค่าใช้จ่าย" : "💸 เพิ่มบิลค่าใช้จ่ายใหม่"}
-          </h2>
-          <button
-            type="button"
-            data-ui-sound="cancel"
-            aria-label="ปิดหน้าต่าง"
-            onClick={onClose}
-            className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const currentSnapshot = JSON.stringify({
+    title,
+    amountStr,
+    paidBy,
+    splitMode,
+    selectedIds,
+    customAmounts,
+    settledIds,
+    promptPay,
+    bankCode,
+    bankAccountNumber,
+    bankAccountName,
+    qrCodeUrl,
+  });
+  const [initialSnapshot] = useState<string>(currentSnapshot);
+  const isDirty = currentSnapshot !== initialSnapshot;
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+  return (
+    <FormModalShell
+      title={isEditing ? "✏️ แก้ไขบิลค่าใช้จ่าย" : "💸 เพิ่มบิลค่าใช้จ่ายใหม่"}
+      formId="expense-form"
+      isDirty={isDirty}
+      onClose={onClose}
+      submitLabel={
+        <>
+          <Check className="w-4 h-4" />
+          {isEditing ? "บันทึกการแก้ไขบิล" : "เพิ่มบิลลงทริป"}
+        </>
+      }
+      submitDisabled={qrUploading}
+      submitSound={isEditing ? undefined : "add"}
+      maxWidthClass="max-w-xl"
+    >
+      <form id="expense-form" onSubmit={handleSubmit} className="space-y-4">
           {/* Basic info */}
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
@@ -732,27 +748,7 @@ export function ExpenseModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              data-ui-sound="cancel"
-              onClick={onClose}
-              className="cartoon-btn px-4 py-2 rounded-full bg-[#FFF9FC] hover:bg-[#F8EDFF] border-2 border-[#E5D4FF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              data-ui-sound={isEditing ? undefined : "add"}
-              disabled={qrUploading}
-              className="cartoon-btn px-5 py-2 rounded-full bg-[#FF8FAB] text-white border-2 border-[#E05780] shadow-[0_3px_0_#E05780] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              <Check className="w-4 h-4" />
-              {isEditing ? "บันทึกการแก้ไขบิล" : "เพิ่มบิลลงทริป"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </FormModalShell>
   );
 }

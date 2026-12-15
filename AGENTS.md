@@ -44,6 +44,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - หน้า Admin: `admin-users.gif`, `admin-logs.gif`, `admin-db.gif`
 - **เวลาใส่ `<img>` สำหรับ `.gif`:** ใส่ `/* eslint-disable-next-line @next/next/no-img-element */` เหนือแท็ก `<img>` เสมอเพื่อไม่ให้เกิด lint warning
 
+### 1.6 กฎเหล็กของหน้าต่าง Popup แบบกรอกข้อมูล (Form Modals)
+- **ห้ามมีปุ่มกากบาท (`×`) ที่มุมขวาบน** ในหน้าต่างกรอกข้อมูล (เช่น เพิ่ม/แก้ไขสถานที่, สร้าง/แก้ไขทริป, เพิ่ม/แก้ไขบิล, ลบทริป) เพื่อป้องกันการกดปิดพลาด
+- **ต้องใช้โครงสร้าง 2 ส่วนผ่าน `FormModalShell` ([FormModalShell.tsx](src/components/ui/FormModalShell.tsx)):**
+  1. ส่วนบน: เนื้อหาที่เลื่อน Scroll ได้ (`flex-1 overflow-y-auto`)
+  2. ส่วนล่าง: แถบปุ่ม **`ยกเลิก` + `บันทึก`** ปักหมุดค้างไว้ด้านล่างเสมอ (`shrink-0`)
+- **ยืนยันก่อนยกเลิกเมื่อมีการแก้ไข:** ถ้ากด `ยกเลิก` แล้วฟอร์มไม่มีการแก้ไข (`!isDirty`) ให้ออกทันที แต่ถ้ามีการแก้ไข (`isDirty`) ให้ถามยืนยัน (`กรอกต่อ` / `ยืนยันยกเลิก`) ก่อนปิด
+
 ---
 
 ## 2. Sound Design System (สำคัญมากสำหรับทุกฟีเจอร์และปุ่มใหม่)

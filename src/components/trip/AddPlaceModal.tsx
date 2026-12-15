@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
+import FormModalShell from "@/components/ui/FormModalShell";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
   PLACE_EXTRA_TOPICS,
@@ -488,28 +489,37 @@ export default function AddPlaceModal({
   const activeCategoryMeta =
     CATEGORY_LIST.find((c) => c.id === category) || CATEGORY_LIST[0];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3B52]/50 p-3 sm:p-4 overflow-y-auto overscroll-contain">
-      <div className="cartoon-card w-full max-w-2xl bg-[#FFFDF9] p-5 sm:p-6 my-auto max-h-[92vh] overflow-y-auto overscroll-contain animate-pop-in">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">📍</span>
-            <h2 className="text-lg sm:text-xl font-bold text-[#4A3B52]">
-              {initialPlace ? "แก้ไขสถานที่" : "เพิ่มสถานที่ในทริป"}
-            </h2>
-          </div>
-          <button
-            type="button"
-            data-ui-sound="cancel"
-            aria-label="ปิดหน้าต่าง"
-            onClick={onClose}
-            className="cartoon-btn w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] border-2 border-[#FFB5CC] shadow-[0_2px_0_#FF8FAB] text-[#9D2B54] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const currentSnapshot = JSON.stringify({
+    mapsInput,
+    name,
+    category,
+    lat,
+    lng,
+    countryCode,
+    provinceId,
+    districtId,
+    dayNumber,
+    startTime,
+    endTime,
+    description,
+    extraInfo,
+    iconUrl,
+    customEmoji,
+  });
+  const [initialSnapshot] = useState<string>(currentSnapshot);
+  const isDirty = currentSnapshot !== initialSnapshot;
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+  return (
+    <FormModalShell
+      title={initialPlace ? "แก้ไขสถานที่" : "เพิ่มสถานที่ในทริป"}
+      icon={<span className="text-2xl">📍</span>}
+      formId="add-place-form"
+      isDirty={isDirty}
+      onClose={onClose}
+      submitLabel={initialPlace ? "บันทึกการแก้ไข ✨" : "ปักหมุดลงทริปเลย! 📌"}
+      maxWidthClass="max-w-2xl"
+    >
+      <form id="add-place-form" onSubmit={handleSubmit} className="space-y-4">
           {/* Google Maps Search / Link / Coords Box */}
           <div className="p-3.5 rounded-2xl bg-[#EEF7FF] border-2 border-[#BCE0FD]">
             <label className="block text-xs font-bold text-[#075985] mb-1.5">
@@ -1414,24 +1424,7 @@ export default function AddPlaceModal({
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              data-ui-sound="cancel"
-              onClick={onClose}
-              className="cartoon-btn px-4 py-2 rounded-xl border-2 border-[#E5D4FF] bg-[#FFF9FC] hover:bg-[#F8EDFF] shadow-[0_3px_0_#D8B4FE] text-xs font-bold text-[#6E5A78] cursor-pointer"
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              className="cartoon-btn px-5 py-2 rounded-xl bg-[#FF8FAB] text-white font-bold text-sm border-2 border-[#E05780] shadow-[0_3px_0_#E05780] cursor-pointer"
-            >
-              {initialPlace ? "บันทึกการแก้ไข ✨" : "ปักหมุดลงทริปเลย! 📌"}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </FormModalShell>
   );
 }
