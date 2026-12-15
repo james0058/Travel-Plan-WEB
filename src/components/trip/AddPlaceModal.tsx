@@ -4,6 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
+  PLACE_EXTRA_TOPICS,
+  getTopicEmoji,
+} from "@/lib/constants/place-extra-topics";
+import {
   JP_DISTRICTS,
   JP_PREFECTURES,
   TH_DISTRICTS,
@@ -19,6 +23,7 @@ import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import type {
   Place,
   PlaceCategory,
+  PlaceExtraInfoItem,
   PlaceSearchCandidate,
   ResolvedMapLocation,
   Trip,
@@ -89,9 +94,23 @@ export default function AddPlaceModal({
   const [startTime, setStartTime] = useState(initialPlace?.startTime || "10:00");
   const [endTime, setEndTime] = useState(initialPlace?.endTime || "12:00");
   const [description, setDescription] = useState(initialPlace?.description || "");
-  const [attachmentUrl, setAttachmentUrl] = useState(
-    initialPlace?.attachmentUrls?.[0] || ""
-  );
+  const [extraInfo, setExtraInfo] = useState<PlaceExtraInfoItem[]>(() => {
+    if (initialPlace?.extraInfo && initialPlace.extraInfo.length > 0) {
+      return initialPlace.extraInfo;
+    }
+    if (initialPlace?.attachmentUrls?.[0]) {
+      return [
+        {
+          id: `ex_${Date.now()}`,
+          topicKey: "eticket_link",
+          label: "ลิงก์ตั๋ว / E-Ticket / ใบจอง",
+          value: "",
+          url: initialPlace.attachmentUrls[0],
+        },
+      ];
+    }
+    return [];
+  });
   const [iconUrl, setIconUrl] = useState(initialPlace?.iconUrl || "");
   const [customEmoji, setCustomEmoji] = useState(initialPlace?.customEmoji || "");
   const [lastPhotoDataUrl, setLastPhotoDataUrl] = useState("");
@@ -380,7 +399,15 @@ export default function AddPlaceModal({
       startTime: dayNumber === "wishlist" ? undefined : startTime,
       endTime: dayNumber === "wishlist" ? undefined : endTime,
       description: description.trim(),
-      attachmentUrls: attachmentUrl.trim() ? [attachmentUrl.trim()] : [],
+      extraInfo: extraInfo
+        .map((item) => ({
+          ...item,
+          label: item.label.trim() || "รายละเอียดเพิ่มเติม",
+          value: item.value.trim(),
+          url: item.url?.trim() || undefined,
+        }))
+        .filter((item) => item.value.length > 0 || Boolean(item.url)),
+      attachmentUrls: [],
       iconUrl: iconUrl || undefined,
       customEmoji: customEmoji || undefined,
     });
@@ -977,17 +1004,150 @@ export default function AddPlaceModal({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-              ลิงก์รูปภาพ / ตั๋วเข้าชม (ไม่บังคับ)
-            </label>
-            <input
-              type="url"
-              value={attachmentUrl}
-              onChange={(e) => setAttachmentUrl(e.target.value)}
-              placeholder="https://..."
-              className="w-full px-3.5 py-2 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs focus:outline-none focus:border-[#B185DB]"
-            />
+          {/* Tickable Extra Info Topics */}
+          <div className="p-3 rounded-2xl bg-[#FFF9FC] border-2 border-[#F3E2F7] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <label className="text-xs font-extrabold text-[#5B328A]">
+                ✨ ข้อมูลเพิ่มเติม (ติ๊กเลือกหัวข้อที่ต้องการ)
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setExtraInfo((prev) => [
+                    ...prev,
+                    {
+                      id: `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                      topicKey: "custom",
+                      label: "",
+                      value: "",
+                      url: "",
+                    },
+                  ])
+                }
+                className="px-2.5 py-1 rounded-full bg-[#EDE2FF] text-[#5B328A] border border-[#C4B5FD] text-[11px] font-bold hover:brightness-95 cursor-pointer"
+              >
+                + เพิ่มหัวข้อเอง
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {PLACE_EXTRA_TOPICS.map((topic) => {
+                const isSelected = extraInfo.some(
+                  (item) => item.topicKey === topic.key
+                );
+                return (
+                  <button
+                    key={topic.key}
+                    type="button"
+                    onClick={() => {
+                      setExtraInfo((prev) => {
+                        if (isSelected) {
+                          return prev.filter((item) => item.topicKey !== topic.key);
+                        }
+                        return [
+                          ...prev,
+                          {
+                            id: `ex_${topic.key}_${Date.now()}`,
+                            topicKey: topic.key,
+                            label: topic.label,
+                            value: "",
+                            url: "",
+                          },
+                        ];
+                      });
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer inline-flex items-center gap-1 ${
+                      isSelected
+                        ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB] shadow-[0_2px_0_#FFB3C6]"
+                        : "bg-white text-[#6E5A78] border-[#E7DCF0] hover:bg-[#FFF5FA]"
+                    }`}
+                  >
+                    <span>{isSelected ? "☑️" : "⬜"}</span>
+                    <span>{topic.emoji}</span>
+                    <span>{topic.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {extraInfo.length > 0 && (
+              <div className="space-y-2 pt-1">
+                {extraInfo.map((item) => {
+                  const preset = PLACE_EXTRA_TOPICS.find(
+                    (t) => t.key === item.topicKey
+                  );
+                  const emoji = getTopicEmoji(item.topicKey);
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-2.5 rounded-xl bg-white border border-[#EADCF2] space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        {item.topicKey === "custom" ? (
+                          <input
+                            type="text"
+                            value={item.label}
+                            onChange={(e) =>
+                              setExtraInfo((prev) =>
+                                prev.map((x) =>
+                                  x.id === item.id ? { ...x, label: e.target.value } : x
+                                )
+                              )
+                            }
+                            placeholder="พิมพ์ชื่อหัวข้อ เช่น ค่าเช่าชุด, จุดนัดพบ..."
+                            className="flex-1 px-2.5 py-1 rounded-lg border border-[#E7DCF0] bg-[#FFFDF9] text-xs font-bold text-[#5B328A] focus:outline-none focus:border-[#B185DB]"
+                          />
+                        ) : (
+                          <span className="text-xs font-extrabold text-[#5B328A] inline-flex items-center gap-1">
+                            <span>{emoji}</span>
+                            <span>{item.label}</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExtraInfo((prev) => prev.filter((x) => x.id !== item.id))
+                          }
+                          className="w-6 h-6 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-xs font-extrabold flex items-center justify-center cursor-pointer shrink-0"
+                          title="ลบหัวข้อนี้"
+                        >
+                          ×
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={item.value}
+                          onChange={(e) =>
+                            setExtraInfo((prev) =>
+                              prev.map((x) =>
+                                x.id === item.id ? { ...x, value: e.target.value } : x
+                              )
+                            )
+                          }
+                          placeholder={preset?.placeholder || "พิมพ์เนื้อหา / ราคา / รายละเอียด..."}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#F0D9E8] bg-white text-xs focus:outline-none focus:border-[#FF8FAB]"
+                        />
+                        <input
+                          type="url"
+                          value={item.url || ""}
+                          onChange={(e) =>
+                            setExtraInfo((prev) =>
+                              prev.map((x) =>
+                                x.id === item.id ? { ...x, url: e.target.value } : x
+                              )
+                            )
+                          }
+                          placeholder="ลิงก์แนบ (ไม่บังคับ) https://..."
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7DCF0] bg-[#FAF7FD] text-xs focus:outline-none focus:border-[#B185DB]"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

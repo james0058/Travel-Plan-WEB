@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { BrownBearIcon, SparkleDecor } from "@/components/cartoon/Mascots";
+import { getTopicEmoji } from "@/lib/constants/place-extra-topics";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import TripPhotosTab from "@/components/photos/TripPhotosTab";
 import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
@@ -454,16 +455,66 @@ export default function TripRightPanel({
           </p>
         )}
 
-        {place.attachmentUrls && place.attachmentUrls.length > 0 && (
-          <a
-            href={place.attachmentUrls[0]}
-            target="_blank"
-            rel="noreferrer"
+        {place.extraInfo && place.extraInfo.length > 0 ? (
+          <div
+            className="mt-2 space-y-1 bg-[#FAF7FD] px-2.5 py-2 rounded-xl border border-[#EDE2FF]"
             onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7E3AF2] underline mt-1.5"
           >
-            📎 ดูรูป/ตั๋วที่แนบไว้
-          </a>
+            {place.extraInfo.map((item) => {
+              const emoji = getTopicEmoji(item.topicKey);
+              const valIsUrl = /^https?:\/\//i.test(item.value || "");
+              return (
+                <div
+                  key={item.id}
+                  className="text-[11px] leading-relaxed text-[#4A3B52] flex flex-wrap items-baseline gap-1"
+                >
+                  <span className="font-extrabold text-[#5B328A]">
+                    {emoji} {item.label} :
+                  </span>
+                  {item.value ? (
+                    valIsUrl ? (
+                      <a
+                        href={item.value}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#7E3AF2] font-bold underline break-all"
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-[#4A3B52] break-words">
+                        {item.value}
+                      </span>
+                    )
+                  ) : null}
+                  {item.url && item.url !== item.value && (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#7E3AF2] bg-white px-1.5 py-0.5 rounded-md border border-[#D8BFFF] hover:brightness-95"
+                    >
+                      เปิดลิงก์
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          place.attachmentUrls &&
+          place.attachmentUrls.length > 0 && (
+            <a
+              href={place.attachmentUrls[0]}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7E3AF2] underline mt-1.5"
+            >
+              📎 ดูรูป/ตั๋วที่แนบไว้
+            </a>
+          )
         )}
 
         {/* Footer: Added By + Maps Link + Quick Day Switch */}

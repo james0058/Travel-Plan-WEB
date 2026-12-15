@@ -132,6 +132,28 @@ export interface TripInvite {
   createdAt: string;
 }
 
+export type PlaceExtraTopicKey =
+  | "activity_ticket"
+  | "ride_ticket"
+  | "promotion"
+  | "menu_price"
+  | "hotel_booking"
+  | "parking_transport"
+  | "booking_link"
+  | "eticket_link"
+  | "review_ref"
+  | "open_hours"
+  | "contact_info"
+  | "custom";
+
+export interface PlaceExtraInfoItem {
+  id: string;
+  topicKey: PlaceExtraTopicKey;
+  label: string;
+  value: string;
+  url?: string;
+}
+
 export interface Place {
   id: string;
   tripId: string;
@@ -151,6 +173,7 @@ export interface Place {
   endTime?: string; // HH:mm
   description?: string;
   attachmentUrls?: string[];
+  extraInfo?: PlaceExtraInfoItem[];
   iconUrl?: string;
   customEmoji?: string;
   addedBy: UserProfile;
