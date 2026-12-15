@@ -67,14 +67,240 @@ function extractLatLngFromString(input: string): {
     };
   }
 
-  // 4. ?q=LAT,LNG or ?ll=LAT,LNG or center=LAT,LNG
-  const qMatch = trimmed.match(/(?:q|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+  // 4. ?q=LAT,LNG or ?ll=LAT,LNG or center=LAT,LNG (including %2C, +, loc:)
+  const qMatch = trimmed.match(
+    /(?:q|ll|center)=(?:loc:)?(-?\d+\.\d+)(?:,|%2C|\s*\+?\s*)(-?\d+\.\d+)/i
+  );
   if (qMatch) {
     return {
       lat: parseFloat(qMatch[1]),
       lng: parseFloat(qMatch[2]),
       suggestedName,
     };
+  }
+
+  return null;
+}
+
+function cleanGoogleTitle(rawTitle: string): string {
+  const text = safeDecodeText(rawTitle).replace(/\s+/g, " ").trim();
+  if (!text || /^google\s*maps$/i.test(text)) return "";
+  return text.split(/\s+·\s+/)[0].trim();
+}
+
+function extractOgTitle(html: string): string {
+  const m = html.match(
+    /<meta[^>]+(?:property|name|itemprop)=["'](?:og:title|name)["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name|itemprop)=["'](?:og:title|name)["']/i
+  );
+  return cleanGoogleTitle(m?.[1] || m?.[2] || "");
+}
+
+function parseUrlInputAndHint(rawInput: string): {
+  targetInput: string;
+  pastedNameHint: string;
+  isMapUrl: boolean;
+} {
+  const urlMatch = rawInput.match(/https?:\/\/[^\s<>'"]+/i);
+  if (!urlMatch) {
+    return { targetInput: rawInput, pastedNameHint: "", isMapUrl: false };
+  }
+  const mapUrl = urlMatch[0];
+  const beforeUrl = rawInput.slice(0, urlMatch.index).trim();
+  const pastedNameHint = beforeUrl
+    .split(/[\r\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)[0] || "";
+  const isMapUrl =
+    /^https?:\/\/([^/]*\.)?(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|maps\.google\.|google\.[^/]+\/maps)/i.test(
+      mapUrl
+    );
+  return {
+    targetInput: mapUrl,
+    pastedNameHint,
+    isMapUrl,
+  };
+}
+
+function extractPlaceNameFromQ(qParam: string): string {
+  const clean = safeDecodeText(qParam).replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  // Strip house/street number & Thai/JP admin suffix to keep clean venue title
+  const cut = clean.split(
+    /\s+(?:\d+[/-]?\d*\s*(?:หมู่|ซ\.|ซอย|ถ\.|ถนน|ตรอก|ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด)|(?:หมู่บ้าน|ซอย|ถนน|ตรอก|ตำบล|แขวง|อำเภอ|เขต|จังหวัด)\s*|〒|\d{5}$)/
+  )[0];
+  return (cut || "").replace(/[,\s-]+$/, "").trim();
+}
+
+function parseEmbedCoords(html: string): { lat: number; lng: number } | null {
+  // Primary pin array in initEmbed: [[[scale, lng, lat],[0,0,0],null,zoom]
+  const camMatch = html.match(
+    /\[\[\[\d+(?:\.\d+)?,(-?\d{1,3}\.\d{4,}),(-?\d{1,2}\.\d{4,})\],\[0,0,0\]/
+  );
+  if (camMatch) {
+    const lng = parseFloat(camMatch[1]);
+    const lat = parseFloat(camMatch[2]);
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat, lng };
+    }
+  }
+  // Fallback E7 integer pair in entity payload: [149840540,1020852577]
+  const e7Match = html.match(/,null,\[(-?\d{8,10}),(-?\d{8,11})\],null,/);
+  if (e7Match) {
+    const lat = parseInt(e7Match[1], 10) / 1e7;
+    const lng = parseInt(e7Match[2], 10) / 1e7;
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return { lat, lng };
+    }
+  }
+  return null;
+}
+
+async function resolveCoordsByQueryFallback(
+  resolvedUrl: string,
+  ogTitle: string,
+  pastedNameHint: string
+): Promise<{ lat: number; lng: number; suggestedName?: string } | null> {
+  let qParam = "";
+  let ftidParam = "";
+  let cidParam = "";
+  try {
+    const u = new URL(resolvedUrl);
+    qParam = (u.searchParams.get("q") || u.searchParams.get("query") || "").trim();
+    ftidParam = (u.searchParams.get("ftid") || "").trim();
+    cidParam = (u.searchParams.get("cid") || "").trim();
+    if (!cidParam && ftidParam) {
+      const ftidMatch = ftidParam.match(/:0x([0-9a-f]+)/i);
+      if (ftidMatch) {
+        cidParam = BigInt(`0x${ftidMatch[1]}`).toString();
+      }
+    }
+    if (!qParam && cidParam) qParam = cidParam;
+  } catch {
+    // Non-URL input
+  }
+
+  const qPlaceName = extractPlaceNameFromQ(qParam);
+  const preferredName = ogTitle || qPlaceName || pastedNameHint || undefined;
+
+  // Layer 0: Lightweight Google Maps Embed endpoint (works cleanly on Edge/Cloudflare IPs)
+  const embedTargets: string[] = [];
+  if (cidParam) {
+    embedTargets.push(`https://maps.google.com/maps?cid=${encodeURIComponent(cidParam)}&output=embed&hl=th`);
+  }
+  if (qParam) {
+    embedTargets.push(`https://maps.google.com/maps?q=${encodeURIComponent(qParam)}&output=embed&hl=th`);
+  }
+  for (const embedUrl of embedTargets) {
+    try {
+      const embedRes = await fetch(embedUrl, {
+        signal: AbortSignal.timeout(4500),
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "th,en;q=0.9",
+        },
+      });
+      if (embedRes.ok) {
+        const embedHtml = await embedRes.text();
+        const coords = parseEmbedCoords(embedHtml);
+        if (coords) {
+          return { ...coords, suggestedName: preferredName };
+        }
+      }
+    } catch {
+      // Fall through to tbm=map / Nominatim
+    }
+  }
+
+  const candidateQueries = Array.from(
+    new Set(
+      [
+        qParam,
+        ogTitle && qParam && ogTitle !== qParam ? `${ogTitle} ${qParam.slice(-12)}` : "",
+        qPlaceName,
+        ogTitle,
+        pastedNameHint,
+      ]
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2)
+    )
+  );
+
+  for (const queryText of candidateQueries) {
+    try {
+      const tbmUrl = `https://www.google.com/search?tbm=map&hl=th&q=${encodeURIComponent(queryText)}`;
+      const res = await fetch(tbmUrl, {
+        signal: AbortSignal.timeout(5500),
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "th,en;q=0.9",
+        },
+      });
+      if (res.ok) {
+        const body = await res.text();
+        if (ftidParam) {
+          const escapedFtid = ftidParam.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const exactNearFtid = body.match(
+            new RegExp(
+              `\\[null,null,(-?\\d{1,2}\\.\\d{4,}),(-?\\d{1,3}\\.\\d{4,})\\][\\s\\S]{0,60}?${escapedFtid}"(?:,"([^"]+)")?`
+            )
+          );
+          if (exactNearFtid) {
+            return {
+              lat: parseFloat(exactNearFtid[1]),
+              lng: parseFloat(exactNearFtid[2]),
+              suggestedName: exactNearFtid[3] || preferredName,
+            };
+          }
+        }
+        const firstCoord = body.match(
+          /\[null,null,(-?\d{1,2}\.\d{4,}),(-?\d{1,3}\.\d{4,})\](?:,"0x[0-9a-f]+:0x[0-9a-f]+","([^"]+)")?/i
+        );
+        if (firstCoord) {
+          return {
+            lat: parseFloat(firstCoord[1]),
+            lng: parseFloat(firstCoord[2]),
+            suggestedName: firstCoord[3] || preferredName,
+          };
+        }
+      }
+    } catch {
+      // Try next fallback query
+    }
+  }
+
+  // Last-resort Nominatim area/name lookup (handles full queries or Thai admin suffix)
+  const adminMatch = qParam.match(/(ตำบล|แขวง|อำเภอ|เขต|จังหวัด)[^\n]+/);
+  const nomCandidates = Array.from(
+    new Set(
+      [ogTitle, qPlaceName, qParam, adminMatch?.[0] || ""]
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 2)
+    )
+  );
+  for (const nq of nomCandidates) {
+    try {
+      const nomRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(nq)}`,
+        {
+          signal: AbortSignal.timeout(4500),
+          headers: { "User-Agent": "PuffyTripPlanner/1.0" },
+        }
+      );
+      if (nomRes.ok) {
+        const items = (await nomRes.json()) as Array<{ lat?: string; lon?: string }>;
+        if (items[0]?.lat && items[0]?.lon) {
+          return {
+            lat: parseFloat(items[0].lat),
+            lng: parseFloat(items[0].lon),
+            suggestedName: preferredName,
+          };
+        }
+      }
+    } catch {
+      // Continue
+    }
   }
 
   return null;
@@ -115,6 +341,7 @@ async function fetchImageAsDataUrl(imageUrl: string): Promise<string | undefined
 async function expandMapUrlWithMeta(url: string): Promise<{
   resolvedUrl: string;
   ogImageUrl: string;
+  ogTitle: string;
 }> {
   try {
     const res = await fetch(url, {
@@ -123,20 +350,23 @@ async function expandMapUrlWithMeta(url: string): Promise<{
       signal: AbortSignal.timeout(6000),
       headers: {
         "User-Agent": "WhatsApp/2.23.20.0",
+        "Accept-Language": "th,en;q=0.9",
       },
     });
     const html = await res.text();
     const ogImageUrl = extractOgImageUrl(html);
+    const ogTitle = extractOgTitle(html);
     if (res.url && res.url !== url) {
-      return { resolvedUrl: unwrapGoogleRedirect(res.url), ogImageUrl };
+      return { resolvedUrl: unwrapGoogleRedirect(res.url), ogImageUrl, ogTitle };
     }
     const ogMatch = html.match(/https:\/\/www\.google\.com\/maps[^"'\s<>]+/);
     return {
       resolvedUrl: unwrapGoogleRedirect(ogMatch ? ogMatch[0] : res.url || url),
       ogImageUrl,
+      ogTitle,
     };
   } catch {
-    return { resolvedUrl: url, ogImageUrl: "" };
+    return { resolvedUrl: url, ogImageUrl: "", ogTitle: "" };
   }
 }
 
@@ -151,15 +381,28 @@ export async function POST(req: Request) {
       );
     }
 
-    let resolvedUrl = rawInput;
+    const { targetInput, pastedNameHint, isMapUrl } = parseUrlInputAndHint(rawInput);
+    let resolvedUrl = targetInput;
     let ogImageUrl = "";
-    if (/^https?:\/\/([^/]*\.)?(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs|google\.com\/maps)/i.test(rawInput)) {
-      const expanded = await expandMapUrlWithMeta(rawInput);
+    let ogTitle = "";
+    if (isMapUrl) {
+      const expanded = await expandMapUrlWithMeta(targetInput);
       resolvedUrl = expanded.resolvedUrl;
       ogImageUrl = expanded.ogImageUrl;
+      ogTitle = expanded.ogTitle;
     }
 
-    const coords = extractLatLngFromString(resolvedUrl) ?? extractLatLngFromString(rawInput);
+    const directCoords =
+      extractLatLngFromString(resolvedUrl) ??
+      extractLatLngFromString(targetInput) ??
+      extractLatLngFromString(rawInput);
+
+    const coords =
+      directCoords ??
+      (isMapUrl
+        ? await resolveCoordsByQueryFallback(resolvedUrl, ogTitle, pastedNameHint)
+        : null);
+
     if (!coords) {
       return NextResponse.json(
         {
@@ -181,7 +424,7 @@ export async function POST(req: Request) {
     let provinceName = "";
     let districtId = "";
     let districtName = "";
-    let osmName = coords.suggestedName || "";
+    let osmName = coords.suggestedName || ogTitle || pastedNameHint || "";
 
     try {
       const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=th,ja,en`;
