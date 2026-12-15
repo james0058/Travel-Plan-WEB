@@ -28,6 +28,7 @@ import UserActivityModal from "@/components/admin/UserActivityModal";
 import { CloudMascot, PlaneMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
 import {
   ACTIVITY_FILTER_OPTIONS,
+  MAX_ACTIVITY_LOGS_PER_USER,
   formatAdminTimestamp,
   getLogBadge,
   type ActivityFilterGroup,
@@ -40,7 +41,7 @@ import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
 } from "@/lib/utils/trip-dates";
-import type { RegisteredUser } from "@/types/trip";
+import type { ActivityLog, RegisteredUser } from "@/types/trip";
 
 interface DatabaseStorageStats {
   usedBytes: number;
@@ -52,6 +53,8 @@ interface DatabaseStorageStats {
   databases?: Array<{ name: string; bytes: number }>;
   breakdown?: {
     appStateBytes: number;
+    activityLogBytes?: number;
+    activityLogCount?: number;
     mediaBytes: number;
     mediaCount: number;
     staticBytes: number;
@@ -67,6 +70,7 @@ interface HealthStatus {
   storage?: DatabaseStorageStats;
   driveConfigured?: boolean;
   photoCount?: number;
+  activityLogCount?: number;
 }
 
 function formatBytes(bytes: number, decimal = false): string {
@@ -95,6 +99,15 @@ export default function AdminPage() {
   const [selectedAccountEmail, setSelectedAccountEmail] = useState<string | null>(null);
   const [logFilterGroup, setLogFilterGroup] = useState<ActivityFilterGroup>("all");
   const [logSearchQuery, setLogSearchQuery] = useState("");
+  const [serverLogs, setServerLogs] = useState<ActivityLog[]>([]);
+  const [userLogCounts, setUserLogCounts] = useState<Record<string, number>>({});
+  const [totalLogCount, setTotalLogCount] = useState<number | null>(null);
+  const [maxLogsPerUser, setMaxLogsPerUser] = useState<number>(MAX_ACTIVITY_LOGS_PER_USER);
+  const [confirmClearSystemMode, setConfirmClearSystemMode] = useState<
+    "7d" | "30d" | "all" | null
+  >(null);
+  const [clearingSystemLogs, setClearingSystemLogs] = useState(false);
+  const [clearSystemNotice, setClearSystemNotice] = useState<string | null>(null);
 
   const loadHealth = useCallback(async () => {
     try {
@@ -110,6 +123,18 @@ export default function AdminPage() {
     }
   }, []);
 
+  const loadActivityLogsSummary = useCallback(async () => {
+    try {
+      const res = await store.fetchActivityLogs({ limit: 300 });
+      setServerLogs(res.logs || []);
+      setUserLogCounts(res.userCounts || {});
+      setTotalLogCount(typeof res.totalCount === "number" ? res.totalCount : 0);
+      if (res.maxPerUser) setMaxLogsPerUser(res.maxPerUser);
+    } catch {
+      // Keep fallback local state if offline
+    }
+  }, [store]);
+
   useEffect(() => {
     if (store.ready && !store.currentUser) {
       router.replace("/login?next=/admin");
@@ -120,20 +145,49 @@ export default function AdminPage() {
     if (!store.ready || !store.isAdmin) return;
     let active = true;
     (async () => {
-      await loadHealth();
+      await Promise.all([loadHealth(), loadActivityLogsSummary()]);
       if (!active) return;
     })();
     return () => {
       active = false;
     };
-  }, [store.ready, store.isAdmin, loadHealth]);
+  }, [store.ready, store.isAdmin, loadHealth, loadActivityLogsSummary]);
 
   const handleRefreshAll = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([store.refreshRemoteState(), loadHealth()]);
+      await Promise.all([
+        store.refreshRemoteState(),
+        loadHealth(),
+        loadActivityLogsSummary(),
+      ]);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleConfirmClearSystemLogs = async () => {
+    if (!confirmClearSystemMode) return;
+    setClearingSystemLogs(true);
+    setClearSystemNotice(null);
+    try {
+      const payload =
+        confirmClearSystemMode === "all"
+          ? ({ mode: "all" } as const)
+          : ({
+              mode: "older_than",
+              olderThanDays: confirmClearSystemMode === "7d" ? 7 : 30,
+            } as const);
+      const res = await store.clearActivityLogs(payload);
+      setConfirmClearSystemMode(null);
+      await Promise.all([loadActivityLogsSummary(), loadHealth()]);
+      setClearSystemNotice(`ล้างบันทึกกิจกรรมออกไปแล้ว ${res.deletedCount ?? 0} รายการ`);
+    } catch (err) {
+      setClearSystemNotice(
+        err instanceof Error ? err.message : "ล้างบันทึกกิจกรรมไม่สำเร็จ"
+      );
+    } finally {
+      setClearingSystemLogs(false);
     }
   };
 
@@ -523,6 +577,12 @@ export default function AdminPage() {
                       {formatBytes(st.breakdown.staticBytes, isD1)}
                     </span>
                   )}
+                  {typeof st.breakdown.activityLogCount === "number" && (
+                    <span className="px-2.5 py-1 rounded-full bg-[#F5EEFF] border border-[#DDD6FE] text-[#5B328A]">
+                      📜 บันทึกกิจกรรม ({st.breakdown.activityLogCount.toLocaleString()} แถว):{" "}
+                      {formatBytes(st.breakdown.activityLogBytes || 0, isD1)}
+                    </span>
+                  )}
                   {typeof st.diskFreeBytes === "number" && st.diskFreeBytes > 0 && (
                     <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[#15803D]">
                       💾 พื้นที่ว่างดิสก์เครื่อง: {formatBytes(st.diskFreeBytes, false)}
@@ -588,7 +648,7 @@ export default function AdminPage() {
             }`}
           >
             <Activity className="w-4 h-4" />
-            บันทึกกิจกรรม ({(store.db.activityLogs || []).length})
+            บันทึกกิจกรรม ({totalLogCount ?? serverLogs.length})
           </button>
         </div>
 
@@ -657,9 +717,12 @@ export default function AdminPage() {
                     acc.email.toLowerCase() ===
                     store.currentUser!.email.toLowerCase();
                   const accEmailLower = acc.email.toLowerCase();
-                  const logCountForUser = (store.db.activityLogs || []).filter(
-                    (l) => l.actorEmail.toLowerCase() === accEmailLower
-                  ).length;
+                  const logCountForUser =
+                    totalLogCount !== null
+                      ? userLogCounts[accEmailLower] || 0
+                      : (store.db.activityLogs || []).filter(
+                          (l) => l.actorEmail.toLowerCase() === accEmailLower
+                        ).length;
 
                   return (
                     <div
@@ -774,7 +837,7 @@ export default function AdminPage() {
                         <span>เริ่ม: {formatAdminTimestamp(acc.firstSeenAt)}</span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5EEFF] text-[#5B328A] border border-[#DDD6FE] font-extrabold">
                           <Activity className="w-3 h-3" />
-                          กดเพื่อดูกิจกรรม{logCountForUser > 0 ? ` (${logCountForUser})` : ""}
+                          ดูกิจกรรม ({logCountForUser.toLocaleString()} / {maxLogsPerUser.toLocaleString()})
                         </span>
                         <span>ล่าสุด: {formatAdminTimestamp(acc.lastLoginAt)}</span>
                       </div>
@@ -909,6 +972,88 @@ export default function AdminPage() {
         {/* Tab 3: Activity Logs */}
         {activeTab === "logs" && (
           <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F1E8F6]">
+              <p className="text-xs font-bold text-[#5B328A]">
+                📜 เก็บประวัติกิจกรรมสูงสุด{" "}
+                <span className="font-extrabold text-[#9D2B54]">
+                  {maxLogsPerUser.toLocaleString()} รายการ / บัญชี
+                </span>{" "}
+                อัตโนมัติ (ทั้งหมดในระบบ {(totalLogCount ?? serverLogs.length).toLocaleString()} รายการ)
+              </p>
+
+              {!confirmClearSystemMode && (totalLogCount ?? serverLogs.length) > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearSystemMode("30d")}
+                    className="px-2.5 py-1 rounded-full bg-[#FFF3B0]/70 border border-[#FFD166] text-[#7A5400] text-[11px] font-bold cursor-pointer"
+                  >
+                    ล้างเก่ากว่า 30 วัน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearSystemMode("7d")}
+                    className="px-2.5 py-1 rounded-full bg-[#FFEDD5] border border-[#FDBA74] text-[#9A3412] text-[11px] font-bold cursor-pointer"
+                  >
+                    ล้างเก่ากว่า 7 วัน
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearSystemMode("all")}
+                    className="px-2.5 py-1 rounded-full bg-[#FFE3EC] border border-[#FF8FAB] text-[#9D2B54] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    ล้าง Logs ทั้งระบบ
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {confirmClearSystemMode && (
+              <div className="p-3 rounded-2xl bg-[#FFF0F5] border-2 border-[#FF8FAB] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#9D2B54]">
+                  {confirmClearSystemMode === "all"
+                    ? "⚠️ ยืนยันล้างบันทึกกิจกรรมทั้งหมดในระบบ (ทุกบัญชี) ใช่ไหม?"
+                    : confirmClearSystemMode === "7d"
+                    ? "ยืนยันล้างบันทึกกิจกรรมที่เก่ากว่า 7 วันทั้งระบบ ใช่ไหม?"
+                    : "ยืนยันล้างบันทึกกิจกรรมที่เก่ากว่า 30 วันทั้งระบบ ใช่ไหม?"}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={clearingSystemLogs}
+                    onClick={handleConfirmClearSystemLogs}
+                    className="px-3 py-1 rounded-full bg-[#FF5D8F] text-white font-extrabold cursor-pointer disabled:opacity-60"
+                  >
+                    {clearingSystemLogs ? "กำลังล้าง..." : "ยืนยันล้าง"}
+                  </button>
+                  <button
+                    type="button"
+                    data-ui-sound="cancel"
+                    disabled={clearingSystemLogs}
+                    onClick={() => setConfirmClearSystemMode(null)}
+                    className="cartoon-btn px-3 py-1 rounded-full bg-white border border-[#E5D4FF] text-[#6E5A78] font-bold cursor-pointer"
+                  >
+                    ยกเลิก
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {clearSystemNotice && (
+              <div className="px-3 py-2 rounded-2xl bg-[#E8FFF2] border border-[#6EE7B7] text-[#166534] text-xs font-bold flex items-center justify-between">
+                <span>✅ {clearSystemNotice}</span>
+                <button
+                  type="button"
+                  data-ui-sound="close"
+                  onClick={() => setClearSystemNotice(null)}
+                  className="font-bold cursor-pointer"
+                >
+                  ปิด
+                </button>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="relative flex-1 min-w-[200px] max-w-md">
                 <Search className="w-4 h-4 text-[#9A85A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -940,7 +1085,9 @@ export default function AdminPage() {
 
             {(() => {
               const q = logSearchQuery.trim().toLowerCase();
-              const filteredLogs = (store.db.activityLogs || []).filter((log) => {
+              const baseLogs =
+                totalLogCount !== null ? serverLogs : store.db.activityLogs || [];
+              const filteredLogs = baseLogs.filter((log) => {
                 const badge = getLogBadge(log.action);
                 if (logFilterGroup !== "all" && badge.group !== logFilterGroup) {
                   return false;
@@ -966,7 +1113,7 @@ export default function AdminPage() {
 
               return (
                 <div className="space-y-2">
-                  {filteredLogs.slice(0, 120).map((log) => {
+                  {filteredLogs.slice(0, 150).map((log) => {
                     const badge = getLogBadge(log.action);
                     return (
                       <div
@@ -1022,6 +1169,7 @@ export default function AdminPage() {
 
         return (
           <UserActivityModal
+            key={matchedAccount.email.toLowerCase()}
             account={matchedAccount}
             db={store.db}
             isSelf={
@@ -1031,6 +1179,18 @@ export default function AdminPage() {
             onToggleAccountStatus={(uid, nextStatus) =>
               store.setUserAccountStatus(uid, nextStatus)
             }
+            onFetchUserLogs={async (email) =>
+              store.fetchActivityLogs({ email, limit: maxLogsPerUser })
+            }
+            onClearUserLogs={async (email, olderThanDays) => {
+              const res = await store.clearActivityLogs({
+                mode: "user",
+                email,
+                olderThanDays,
+              });
+              await Promise.all([loadActivityLogsSummary(), loadHealth()]);
+              return res;
+            }}
             onClose={() => setSelectedAccountEmail(null)}
           />
         );

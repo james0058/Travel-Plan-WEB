@@ -1,5 +1,7 @@
 import type { ActivityLogAction } from "@/types/trip";
 
+export const MAX_ACTIVITY_LOGS_PER_USER = 1000;
+
 export type ActivityFilterGroup =
   | "all"
   | "auth"

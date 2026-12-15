@@ -5,6 +5,8 @@ const CORS_HEADERS = {
 };
 
 const CHUNK_CHAR_LIMIT = 700000;
+const MAX_LOGS_PER_USER = 1000;
+const ADMIN_EMAILS = ["kingofgun0058@gmail.com"];
 
 let cachedThCatalog = null;
 let cachedJpCatalog = null;
@@ -1410,29 +1412,118 @@ async function mirrorStateTablesInD1(db, state) {
     }
   }
 
-  if (Array.isArray(state.activityLogs)) {
-    stmts.push(db.prepare("DELETE FROM activity_logs"));
-    for (const log of state.activityLogs.slice(0, 200)) {
-      stmts.push(
-        db
-          .prepare(
-            "INSERT INTO activity_logs (id, action, actor_email, actor_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-          )
-          .bind(
-            String(log.id || ""),
-            String(log.action || "login"),
-            String(log.actorEmail || ""),
-            String(log.actorName || ""),
-            String(log.detail || ""),
-            String(log.createdAt || "")
-          )
-      );
-    }
-  }
+  await upsertActivityLogsAndTrimInD1(db, state.activityLogs);
 
   if (stmts.length > 0) {
     await db.batch(stmts);
   }
+}
+
+function normalizeActivityLogRow(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.id || "").trim();
+  const actorEmail = String(raw.actorEmail || raw.actor_email || "")
+    .trim()
+    .toLowerCase();
+  if (!id || !actorEmail) return null;
+  return {
+    id,
+    action: String(raw.action || "login"),
+    actorEmail,
+    actorName: String(raw.actorName || raw.actor_name || actorEmail),
+    detail: String(raw.detail || ""),
+    createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString()),
+  };
+}
+
+async function upsertActivityLogsAndTrimInD1(db, logs) {
+  if (!Array.isArray(logs) || logs.length === 0) return 0;
+  const normalized = logs.map(normalizeActivityLogRow).filter(Boolean);
+  if (normalized.length === 0) return 0;
+
+  const touchedEmails = new Set();
+  const insertStmts = [];
+  for (const log of normalized) {
+    touchedEmails.add(log.actorEmail);
+    insertStmts.push(
+      db
+        .prepare(
+          "INSERT OR IGNORE INTO activity_logs (id, action, actor_email, actor_name, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+        )
+        .bind(
+          log.id,
+          log.action,
+          log.actorEmail,
+          log.actorName,
+          log.detail,
+          log.createdAt
+        )
+    );
+  }
+
+  for (let i = 0; i < insertStmts.length; i += 80) {
+    await db.batch(insertStmts.slice(i, i + 80));
+  }
+
+  const trimStmts = Array.from(touchedEmails).map((email) =>
+    db
+      .prepare(
+        `DELETE FROM activity_logs
+         WHERE LOWER(actor_email) = ?
+           AND id NOT IN (
+             SELECT id FROM activity_logs
+             WHERE LOWER(actor_email) = ?
+             ORDER BY created_at DESC
+             LIMIT ?
+           )`
+      )
+      .bind(email, email, MAX_LOGS_PER_USER)
+  );
+  if (trimStmts.length > 0) {
+    await db.batch(trimStmts);
+  }
+  return normalized.length;
+}
+
+async function migrateLegacyStateLogsIfNeeded(db) {
+  try {
+    const row = await db
+      .prepare("SELECT revision, updated_at, state_json FROM app_state WHERE id = 'main'")
+      .first();
+    if (!row?.state_json) return;
+    const parsed = JSON.parse(row.state_json);
+    if (!parsed || !Array.isArray(parsed.activityLogs) || parsed.activityLogs.length === 0) {
+      return;
+    }
+    await upsertActivityLogsAndTrimInD1(db, parsed.activityLogs);
+    const cleaned = { ...parsed };
+    delete cleaned.activityLogs;
+    await db
+      .prepare("UPDATE app_state SET state_json = ? WHERE id = 'main'")
+      .bind(JSON.stringify(cleaned))
+      .run();
+  } catch {
+    // Ignore one-time migration edge errors
+  }
+}
+
+async function getActivityLogCountsInD1(db) {
+  const countsRes = await db
+    .prepare(
+      "SELECT LOWER(actor_email) AS email, COUNT(*) AS cnt FROM activity_logs GROUP BY LOWER(actor_email)"
+    )
+    .all();
+  const userCounts = {};
+  let totalCount = 0;
+  for (const r of countsRes?.results || []) {
+    const email = String(r.email || "").trim().toLowerCase();
+    const cnt = Number(r.cnt || 0);
+    if (email) {
+      userCounts[email] = cnt;
+    }
+    totalCount += cnt;
+  }
+  return { userCounts, totalCount };
 }
 
 async function serveStaticFromD1(request, env, pathname) {
@@ -1978,7 +2069,7 @@ const worker = {
     }
 
     if (pathname === "/api/health") {
-      const [res, weddingRes, stockRes, photoCountRes] = await Promise.all([
+      const [res, weddingRes, stockRes, photoCountRes, logStatsRes] = await Promise.all([
         env.DB.prepare(
           `SELECT
             (SELECT revision FROM app_state WHERE id = 'main') AS revision,
@@ -2000,6 +2091,11 @@ const worker = {
               .catch(() => null)
           : Promise.resolve(null),
         env.DB.prepare("SELECT COUNT(*) AS cnt FROM trip_photos")
+          .first()
+          .catch(() => null),
+        env.DB.prepare(
+          "SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(id) + LENGTH(action) + LENGTH(actor_email) + LENGTH(actor_name) + LENGTH(detail) + LENGTH(created_at)), 0) AS bytes FROM activity_logs"
+        )
           .first()
           .catch(() => null),
       ]);
@@ -2032,6 +2128,7 @@ const worker = {
             env.TOKEN_ENCRYPTION_KEY
         ),
         photoCount: Number(photoCountRes?.cnt || 0),
+        activityLogCount: Number(logStatsRes?.cnt || 0),
         storage: {
           usedBytes: puffytripBytes,
           totalUsedBytes,
@@ -2040,6 +2137,8 @@ const worker = {
           databases,
           breakdown: {
             appStateBytes: Number(row?.state_bytes || 0),
+            activityLogBytes: Number(logStatsRes?.bytes || 0),
+            activityLogCount: Number(logStatsRes?.cnt || 0),
             mediaBytes: Number(row?.media_bytes || 0),
             mediaCount: Number(row?.media_count || 0),
             staticBytes: Number(row?.static_b64_bytes || 0),
@@ -2192,13 +2291,25 @@ const worker = {
       const nextRevision = (existing ? Number(existing.revision) : 0) + 1;
       const updatedAt = new Date().toISOString();
 
+      const incomingLogs = Array.isArray(body.state.activityLogs)
+        ? body.state.activityLogs
+        : [];
+      const legacyLogs = Array.isArray(prevState?.activityLogs)
+        ? prevState.activityLogs
+        : [];
+      const stateForStorage = { ...body.state };
+      delete stateForStorage.activityLogs;
+
       await env.DB.prepare(
         "INSERT OR REPLACE INTO app_state (id, revision, updated_at, state_json) VALUES (?, ?, ?, ?)"
       )
-        .bind("main", nextRevision, updatedAt, JSON.stringify(body.state))
+        .bind("main", nextRevision, updatedAt, JSON.stringify(stateForStorage))
         .run();
 
-      await mirrorStateTablesInD1(env.DB, body.state);
+      await mirrorStateTablesInD1(env.DB, {
+        ...stateForStorage,
+        activityLogs: [...incomingLogs, ...legacyLogs],
+      });
 
       if (prevState) {
         ctx.waitUntil(
@@ -2207,6 +2318,137 @@ const worker = {
       }
 
       return jsonResponse({ ok: true, revision: nextRevision, updatedAt });
+    }
+
+    if (pathname === "/api/activity-logs") {
+      await migrateLegacyStateLogsIfNeeded(env.DB);
+
+      if (request.method === "GET") {
+        const emailFilter = (url.searchParams.get("email") || "")
+          .trim()
+          .toLowerCase();
+        const countsOnly = url.searchParams.get("countsOnly") === "1";
+        const rawLimit = Number(
+          url.searchParams.get("limit") || (emailFilter ? MAX_LOGS_PER_USER : 300)
+        );
+        const limit = Math.max(
+          1,
+          Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300)
+        );
+
+        const { userCounts, totalCount } = await getActivityLogCountsInD1(env.DB);
+        if (countsOnly) {
+          return jsonResponse({
+            ok: true,
+            logs: [],
+            userCounts,
+            totalCount,
+            maxPerUser: MAX_LOGS_PER_USER,
+          });
+        }
+
+        const rowsRes = emailFilter
+          ? await env.DB.prepare(
+              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+               FROM activity_logs
+               WHERE LOWER(actor_email) = ?
+               ORDER BY created_at DESC
+               LIMIT ?`
+            )
+              .bind(emailFilter, limit)
+              .all()
+          : await env.DB.prepare(
+              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+               FROM activity_logs
+               ORDER BY created_at DESC
+               LIMIT ?`
+            )
+              .bind(limit)
+              .all();
+
+        return jsonResponse({
+          ok: true,
+          logs: rowsRes?.results || [],
+          userCounts,
+          totalCount,
+          maxPerUser: MAX_LOGS_PER_USER,
+        });
+      }
+
+      if (request.method === "POST") {
+        const body = await request.json().catch(() => null);
+        const items = Array.isArray(body?.logs)
+          ? body.logs
+          : body?.log
+          ? [body.log]
+          : [];
+        if (items.length === 0) {
+          return jsonResponse({ error: "No logs provided" }, 400);
+        }
+        const inserted = await upsertActivityLogsAndTrimInD1(env.DB, items);
+        return jsonResponse({ ok: true, inserted });
+      }
+
+      if (request.method === "DELETE") {
+        const body = await request.json().catch(() => null);
+        const adminEmail = String(
+          body?.adminEmail || url.searchParams.get("adminEmail") || ""
+        )
+          .trim()
+          .toLowerCase();
+        if (!ADMIN_EMAILS.includes(adminEmail)) {
+          return jsonResponse({ error: "Forbidden" }, 403);
+        }
+
+        const mode = String(body?.mode || url.searchParams.get("mode") || "").trim();
+        const targetEmail = String(body?.email || url.searchParams.get("email") || "")
+          .trim()
+          .toLowerCase();
+        const olderThanDays = Number(
+          body?.olderThanDays ?? url.searchParams.get("olderThanDays") ?? 0
+        );
+        const cutoffIso =
+          Number.isFinite(olderThanDays) && olderThanDays > 0
+            ? new Date(Date.now() - olderThanDays * 86_400_000).toISOString()
+            : "";
+
+        let delResult;
+        if (mode === "all") {
+          delResult = await env.DB.prepare("DELETE FROM activity_logs").run();
+        } else if (mode === "older_than" && cutoffIso) {
+          delResult = await env.DB.prepare(
+            "DELETE FROM activity_logs WHERE created_at < ?"
+          )
+            .bind(cutoffIso)
+            .run();
+        } else if (mode === "user" && targetEmail) {
+          if (cutoffIso) {
+            delResult = await env.DB.prepare(
+              "DELETE FROM activity_logs WHERE LOWER(actor_email) = ? AND created_at < ?"
+            )
+              .bind(targetEmail, cutoffIso)
+              .run();
+          } else {
+            delResult = await env.DB.prepare(
+              "DELETE FROM activity_logs WHERE LOWER(actor_email) = ?"
+            )
+              .bind(targetEmail)
+              .run();
+          }
+        } else {
+          return jsonResponse({ error: "Invalid clear mode" }, 400);
+        }
+
+        const { userCounts, totalCount } = await getActivityLogCountsInD1(env.DB);
+        return jsonResponse({
+          ok: true,
+          deletedCount: Number(delResult?.meta?.changes || 0),
+          remainingCount: totalCount,
+          userCounts,
+          totalCount,
+          maxPerUser: MAX_LOGS_PER_USER,
+        });
+      }
     }
 
     if (request.method === "POST" && pathname === "/api/media") {

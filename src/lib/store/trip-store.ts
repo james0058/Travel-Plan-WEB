@@ -105,7 +105,7 @@ function appendLog(
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   };
-  return [next, ...logs].slice(0, 400);
+  return [next, ...logs].slice(0, 120);
 }
 
 function upsertUserRecord(
@@ -1156,6 +1156,92 @@ export function useTripAppStore() {
     [currentUser, updateDb]
   );
 
+  const fetchActivityLogs = useCallback(
+    async (opts?: { email?: string; limit?: number; countsOnly?: boolean }) => {
+      const qs = new URLSearchParams();
+      if (opts?.email) qs.set("email", opts.email.trim().toLowerCase());
+      if (typeof opts?.limit === "number") qs.set("limit", String(opts.limit));
+      if (opts?.countsOnly) qs.set("countsOnly", "1");
+      const res = await fetch(`/api/activity-logs?${qs.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error("ไม่สามารถโหลดประวัติกิจกรรมได้");
+      }
+      return (await res.json()) as {
+        ok: boolean;
+        logs: ActivityLog[];
+        userCounts: Record<string, number>;
+        totalCount: number;
+        maxPerUser: number;
+      };
+    },
+    []
+  );
+
+  const clearActivityLogs = useCallback(
+    async (opts: {
+      mode: "user" | "older_than" | "all";
+      email?: string;
+      olderThanDays?: number;
+    }) => {
+      if (!currentUser || !isAdminEmail(currentUser.email)) {
+        throw new Error("สำหรับผู้ดูแลระบบเท่านั้น");
+      }
+      const res = await fetch("/api/activity-logs", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adminEmail: currentUser.email,
+          mode: opts.mode,
+          email: opts.email,
+          olderThanDays: opts.olderThanDays,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        deletedCount?: number;
+        remainingCount?: number;
+        userCounts?: Record<string, number>;
+        totalCount?: number;
+        maxPerUser?: number;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "ล้างประวัติกิจกรรมไม่สำเร็จ");
+      }
+
+      const targetLower = opts.email?.trim().toLowerCase();
+      const cutoffIso =
+        opts.olderThanDays && opts.olderThanDays > 0
+          ? new Date(Date.now() - opts.olderThanDays * 86_400_000).toISOString()
+          : "";
+
+      setDb((prev) => {
+        let nextLogs = prev.activityLogs || [];
+        if (opts.mode === "all") {
+          nextLogs = [];
+        } else if (opts.mode === "older_than" && cutoffIso) {
+          nextLogs = nextLogs.filter((l) => (l.createdAt || "") >= cutoffIso);
+        } else if (opts.mode === "user" && targetLower) {
+          nextLogs = cutoffIso
+            ? nextLogs.filter(
+                (l) =>
+                  l.actorEmail.toLowerCase() !== targetLower ||
+                  (l.createdAt || "") >= cutoffIso
+              )
+            : nextLogs.filter((l) => l.actorEmail.toLowerCase() !== targetLower);
+        }
+        const nextDb = { ...prev, activityLogs: nextLogs };
+        saveLocalDb(nextDb);
+        return nextDb;
+      });
+
+      return data;
+    },
+    [currentUser]
+  );
+
   const isAdmin = isAdminEmail(currentUser?.email);
   const currentUserRecord = currentUser
     ? db.users.find(
@@ -1175,6 +1261,8 @@ export function useTripAppStore() {
     googleClientId,
     db,
     refreshRemoteState,
+    fetchActivityLogs,
+    clearActivityLogs,
     loginWithGoogleOAuth,
     signOut,
     createTrip,

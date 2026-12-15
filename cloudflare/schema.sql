@@ -208,6 +208,7 @@ CREATE INDEX IF NOT EXISTS idx_requests_trip_id ON trip_requests (trip_id);
 CREATE INDEX IF NOT EXISTS idx_expenses_trip_id ON trip_expenses (trip_id);
 CREATE INDEX IF NOT EXISTS idx_packing_trip_id ON packing_items (trip_id);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs (created_at);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_email_time ON activity_logs (actor_email, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_push_user_id ON push_subscriptions (user_id);
 CREATE INDEX IF NOT EXISTS idx_trip_photos_trip_time ON trip_photos (trip_id, is_hidden, taken_at);
 CREATE INDEX IF NOT EXISTS idx_trip_photos_place ON trip_photos (trip_id, place_id);
