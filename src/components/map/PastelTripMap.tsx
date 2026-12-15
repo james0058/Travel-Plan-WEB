@@ -142,7 +142,7 @@ function getDistrictInfo(
   };
 }
 
-const DARK_ACTIVE_REGION_FILLS = ["#3B82C4", "#4A94D6", "#357AB8", "#55A0E0", "#4289CB"];
+const DARK_ACTIVE_REGION_FILLS = ["#2D1017", "#33121A", "#280E14", "#36141D", "#2B1016"];
 const DARK_INACTIVE_REGION_FILLS = ["#12151B", "#161A22"];
 
 export default memo(function PastelTripMap({
@@ -1103,6 +1103,21 @@ export default memo(function PastelTripMap({
                   floodOpacity="0.34"
                 />
               </filter>
+              <filter
+                id="dark-neon-red-glow"
+                x="-35%"
+                y="-35%"
+                width="170%"
+                height="170%"
+              >
+                <feGaussianBlur in="SourceGraphic" stdDeviation="4.2" result="blurWide" />
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blurTight" />
+                <feMerge>
+                  <feMergeNode in="blurWide" />
+                  <feMergeNode in="blurTight" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
             </defs>
 
             {/* Subtle ocean waves & sea sparkles inside SVG (zooms with map) */}
@@ -1201,21 +1216,50 @@ export default memo(function PastelTripMap({
                       }
                     }}
                   >
-                    <path
-                      d={region.dPath}
-                      fill={region.fill}
-                      fillOpacity={region.hasPlaces ? 0.98 : isDark ? 0.96 : 0.9}
-                      stroke={
-                        isDark
-                          ? region.hasPlaces
-                            ? "#BAE6FD"
-                            : "rgba(255,255,255,0.12)"
-                          : region.hasPlaces
-                          ? "#FFFFFF"
-                          : "rgba(255,255,255,0.52)"
-                      }
-                      strokeWidth={region.hasPlaces ? 1.8 : isDark ? 0.75 : 0.9}
-                    />
+                    {isDark && region.hasPlaces ? (
+                      <>
+                        <path
+                          d={region.dPath}
+                          fill={region.fill}
+                          fillOpacity={0.96}
+                          stroke="#FF2A1A"
+                          strokeWidth={3.4}
+                          strokeLinejoin="round"
+                          filter="url(#dark-neon-red-glow)"
+                        />
+                        <path
+                          d={region.dPath}
+                          fill="none"
+                          stroke="#FF4D26"
+                          strokeWidth={1.8}
+                          strokeLinejoin="round"
+                          pointerEvents="none"
+                        />
+                        <path
+                          d={region.dPath}
+                          fill="none"
+                          stroke="#FFD6C2"
+                          strokeWidth={0.75}
+                          strokeOpacity={0.95}
+                          strokeLinejoin="round"
+                          pointerEvents="none"
+                        />
+                      </>
+                    ) : (
+                      <path
+                        d={region.dPath}
+                        fill={region.fill}
+                        fillOpacity={region.hasPlaces ? 0.98 : isDark ? 0.96 : 0.9}
+                        stroke={
+                          isDark
+                            ? "rgba(255,255,255,0.12)"
+                            : region.hasPlaces
+                            ? "#FFFFFF"
+                            : "rgba(255,255,255,0.52)"
+                        }
+                        strokeWidth={region.hasPlaces ? 1.8 : isDark ? 0.75 : 0.9}
+                      />
+                    )}
                     {region.hasPlaces && !isDark && (
                       <path
                         d={region.dPath}
@@ -1290,13 +1334,41 @@ export default memo(function PastelTripMap({
                   <g
                     transform={`translate(${cx}, ${cy + inTripBaseLiftY}) scale(${inTripBaseScale}) translate(${-cx}, ${-cy})`}
                   >
-                    <path
-                      d={region.dPath}
-                      fill={region.fill}
-                      fillOpacity={1}
-                      stroke={isDark ? "#E0F2FE" : "#FFFFFF"}
-                      strokeWidth={2.2}
-                    />
+                    {isDark ? (
+                      <>
+                        <path
+                          d={region.dPath}
+                          fill={region.fill}
+                          fillOpacity={0.96}
+                          stroke="#FF2A1A"
+                          strokeWidth={4.2}
+                          strokeLinejoin="round"
+                          filter="url(#dark-neon-red-glow)"
+                        />
+                        <path
+                          d={region.dPath}
+                          fill="none"
+                          stroke="#FF5226"
+                          strokeWidth={2.2}
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d={region.dPath}
+                          fill="none"
+                          stroke="#FFE0CE"
+                          strokeWidth={0.9}
+                          strokeLinejoin="round"
+                        />
+                      </>
+                    ) : (
+                      <path
+                        d={region.dPath}
+                        fill={region.fill}
+                        fillOpacity={1}
+                        stroke="#FFFFFF"
+                        strokeWidth={2.2}
+                      />
+                    )}
                     {!isDark && <path d={region.dPath} fill="url(#map-pastel-dots)" />}
                     {!isDark && <SvgMiniLandDecor kind={decorKind} x={cx - 19} y={cy + 8} />}
                     <text
@@ -1350,21 +1422,49 @@ export default memo(function PastelTripMap({
                           "transform 160ms cubic-bezier(0.22, 1.4, 0.36, 1)",
                       }}
                     >
-                      <path
-                        d={activeElevatedRegion.dPath}
-                        fill={activeElevatedRegion.fill}
-                        fillOpacity={1}
-                        stroke={
-                          isPinnedHighlight
-                            ? isDark
-                              ? "#7DD3FC"
-                              : "#FFD166"
-                            : isDark
-                            ? "#E0F2FE"
-                            : "#FFFFFF"
-                        }
-                        strokeWidth={isPinnedHighlight ? 3.2 : 2.6}
-                      />
+                      {isDark && activeElevatedRegion.hasPlaces ? (
+                        <>
+                          <path
+                            d={activeElevatedRegion.dPath}
+                            fill={activeElevatedRegion.fill}
+                            fillOpacity={0.98}
+                            stroke="#FF2A1A"
+                            strokeWidth={4.8}
+                            strokeLinejoin="round"
+                            filter="url(#dark-neon-red-glow)"
+                          />
+                          <path
+                            d={activeElevatedRegion.dPath}
+                            fill="none"
+                            stroke="#FF5226"
+                            strokeWidth={2.4}
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d={activeElevatedRegion.dPath}
+                            fill="none"
+                            stroke="#FFE6D6"
+                            strokeWidth={1}
+                            strokeLinejoin="round"
+                          />
+                        </>
+                      ) : (
+                        <path
+                          d={activeElevatedRegion.dPath}
+                          fill={activeElevatedRegion.fill}
+                          fillOpacity={1}
+                          stroke={
+                            isPinnedHighlight
+                              ? isDark
+                                ? "#94A3B8"
+                                : "#FFD166"
+                              : isDark
+                              ? "#94A3B8"
+                              : "#FFFFFF"
+                          }
+                          strokeWidth={isPinnedHighlight ? 3.2 : 2.6}
+                        />
+                      )}
                       <text
                         x={cx}
                         y={
@@ -1674,7 +1774,7 @@ export default memo(function PastelTripMap({
                         <circle
                           r={23}
                           fill="none"
-                          stroke={isDark ? "#7DD3FC" : "#FF5D8F"}
+                          stroke={isDark ? "#FF4D26" : "#FF5D8F"}
                           strokeWidth={isDark ? 2 : 3}
                           strokeDasharray="4 3"
                         />
@@ -1783,7 +1883,7 @@ export default memo(function PastelTripMap({
               <span
                 className={
                   isDark
-                    ? "w-3 h-3 rounded-full bg-gradient-to-r from-[#357AB8] via-[#4A94D6] to-[#7DD3FC] inline-block border border-[#E0F2FE]"
+                    ? "w-3 h-3 rounded-full bg-[#2D1017] inline-block border-[1.5px] border-[#FF4D26] shadow-[0_0_8px_rgba(255,42,26,0.9)]"
                     : "w-3 h-3 rounded-full bg-gradient-to-r from-[#FFB5CC] via-[#FFE699] to-[#A8DCFF] inline-block border border-white"
                 }
               />
