@@ -29,9 +29,31 @@ export interface RegisteredUser extends UserProfile {
   loginCount: number;
 }
 
+export type ActivityLogAction =
+  | "login"
+  | "create_trip"
+  | "edit_trip"
+  | "add_place"
+  | "update_place"
+  | "delete_place"
+  | "vote_place"
+  | "join_request"
+  | "approve_member"
+  | "invite_member"
+  | "member_role"
+  | "add_expense"
+  | "update_expense"
+  | "settle_expense"
+  | "delete_expense"
+  | "add_packing"
+  | "toggle_packing"
+  | "delete_packing"
+  | "account_status"
+  | "delete_trip";
+
 export interface ActivityLog {
   id: string;
-  action: "login" | "create_trip" | "add_place" | "join_request" | "approve_member" | "member_role" | "account_status" | "delete_trip";
+  action: ActivityLogAction;
   actorEmail: string;
   actorName: string;
   detail: string;

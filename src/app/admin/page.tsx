@@ -24,7 +24,14 @@ import {
   Wallet,
 } from "lucide-react";
 import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
+import UserActivityModal from "@/components/admin/UserActivityModal";
 import { CloudMascot, PlaneMascot, TravelBearMascot } from "@/components/cartoon/Mascots";
+import {
+  ACTIVITY_FILTER_OPTIONS,
+  formatAdminTimestamp,
+  getLogBadge,
+  type ActivityFilterGroup,
+} from "@/lib/constants/activity-log";
 import {
   isUserTripMember,
   useTripAppStore,
@@ -33,7 +40,7 @@ import {
   getTripTimelineStatus,
   isTripActiveOrRecent,
 } from "@/lib/utils/trip-dates";
-import type { ActivityLog, RegisteredUser } from "@/types/trip";
+import type { RegisteredUser } from "@/types/trip";
 
 interface DatabaseStorageStats {
   usedBytes: number;
@@ -75,33 +82,6 @@ function formatBytes(bytes: number, decimal = false): string {
 type AccountFilter = "all" | "active" | "suspended" | "admin";
 type AdminTab = "accounts" | "trips" | "logs";
 
-function formatTimestamp(iso?: string | null): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("th-TH", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-const LOG_BADGE: Record<
-  ActivityLog["action"],
-  { label: string; bg: string; text: string }
-> = {
-  login: { label: "เข้าสู่ระบบ", bg: "bg-[#D6EEFF]", text: "text-[#075985]" },
-  create_trip: { label: "สร้างทริป", bg: "bg-[#FFF3B0]", text: "text-[#7A5400]" },
-  add_place: { label: "เพิ่มสถานที่", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
-  join_request: { label: "ขอเข้าทริป", bg: "bg-[#EDE2FF]", text: "text-[#5B328A]" },
-  approve_member: { label: "อนุมัติสมาชิก", bg: "bg-[#D8F8E8]", text: "text-[#166534]" },
-  member_role: { label: "สิทธิ์สมาชิก", bg: "bg-[#EDE2FF]", text: "text-[#5B328A]" },
-  account_status: { label: "สถานะบัญชี", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
-  delete_trip: { label: "ลบทริป", bg: "bg-[#FFE3EC]", text: "text-[#9D2B54]" },
-};
-
 export default function AdminPage() {
   const router = useRouter();
   const store = useTripAppStore();
@@ -112,6 +92,9 @@ export default function AdminPage() {
   const [accountFilter, setAccountFilter] = useState<AccountFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState<string | null>(null);
+  const [selectedAccountEmail, setSelectedAccountEmail] = useState<string | null>(null);
+  const [logFilterGroup, setLogFilterGroup] = useState<ActivityFilterGroup>("all");
+  const [logSearchQuery, setLogSearchQuery] = useState("");
 
   const loadHealth = useCallback(async () => {
     try {
@@ -347,7 +330,7 @@ export default function AdminPage() {
             </div>
             <div className="text-[11px] text-[#7D6B88] flex items-center justify-between pt-1 border-t border-[#F1E8F6]">
               <span>Revision: #{health?.revision ?? "-"}</span>
-              <span>อัปเดต: {formatTimestamp(health?.updatedAt)}</span>
+              <span>อัปเดต: {formatAdminTimestamp(health?.updatedAt)}</span>
             </div>
             <div className="text-[11px] flex items-center justify-between gap-2 pt-1 border-t border-[#F1E8F6]">
               <span
@@ -673,11 +656,24 @@ export default function AdminPage() {
                   const isSelf =
                     acc.email.toLowerCase() ===
                     store.currentUser!.email.toLowerCase();
+                  const accEmailLower = acc.email.toLowerCase();
+                  const logCountForUser = (store.db.activityLogs || []).filter(
+                    (l) => l.actorEmail.toLowerCase() === accEmailLower
+                  ).length;
 
                   return (
                     <div
                       key={acc.id}
-                      className={`p-3.5 rounded-2xl border-2 flex flex-col gap-3 ${
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedAccountEmail(accEmailLower)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedAccountEmail(accEmailLower);
+                        }
+                      }}
+                      className={`p-3.5 rounded-2xl border-2 flex flex-col gap-3 cursor-pointer transition hover:border-[#B185DB] hover:shadow-[0_4px_0_#E7DCF0] text-left ${
                         acc.status === "suspended"
                           ? "bg-[#FFF5F7] border-[#FF8FAB]"
                           : "bg-[#FFFDF9] border-[#EFE3F7]"
@@ -689,6 +685,7 @@ export default function AdminPage() {
                           <img
                             src={acc.avatarUrl}
                             alt={acc.displayName}
+                            referrerPolicy="no-referrer"
                             className="w-11 h-11 rounded-full border-2 border-[#FFD6E8] shrink-0"
                           />
                           <div className="min-w-0">
@@ -724,12 +721,13 @@ export default function AdminPage() {
                         {!isSelf && acc.role !== "admin" && (
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               store.setUserAccountStatus(
                                 acc.id,
                                 acc.status === "active" ? "suspended" : "active"
-                              )
-                            }
+                              );
+                            }}
                             className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border ${
                               acc.status === "active"
                                 ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
@@ -773,8 +771,12 @@ export default function AdminPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7D6B88]">
-                        <span>เริ่มใช้งาน: {formatTimestamp(acc.firstSeenAt)}</span>
-                        <span>ล่าสุด: {formatTimestamp(acc.lastLoginAt)}</span>
+                        <span>เริ่ม: {formatAdminTimestamp(acc.firstSeenAt)}</span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5EEFF] text-[#5B328A] border border-[#DDD6FE] font-extrabold">
+                          <Activity className="w-3 h-3" />
+                          กดเพื่อดูกิจกรรม{logCountForUser > 0 ? ` (${logCountForUser})` : ""}
+                        </span>
+                        <span>ล่าสุด: {formatAdminTimestamp(acc.lastLoginAt)}</span>
                       </div>
                     </div>
                   );
@@ -906,46 +908,133 @@ export default function AdminPage() {
 
         {/* Tab 3: Activity Logs */}
         {activeTab === "logs" && (
-          <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-2.5">
-            {(store.db.activityLogs || []).length === 0 ? (
-              <p className="py-8 text-center text-sm font-bold text-[#7D6B88]">
-                ยังไม่มีบันทึกกิจกรรม
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {(store.db.activityLogs || []).slice(0, 60).map((log) => {
-                  const badge = LOG_BADGE[log.action] || {
-                    label: log.action,
-                    bg: "bg-[#F1E8F6]",
-                    text: "text-[#4A3B52]",
-                  };
-                  return (
-                    <div
-                      key={log.id}
-                      className="p-3 rounded-2xl bg-[#FFFDF9] border border-[#EFE3F7] flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${badge.bg} ${badge.text}`}
-                        >
-                          {badge.label}
-                        </span>
-                        <span className="font-bold text-[#4A3B52]">
-                          {log.actorName || log.actorEmail}
-                        </span>
-                        <span className="text-[#7D6B88]">{log.detail}</span>
-                      </div>
-                      <span className="text-[11px] text-[#9A85A8]">
-                        {formatTimestamp(log.createdAt)}
-                      </span>
-                    </div>
-                  );
-                })}
+          <section className="cartoon-card p-4 sm:p-5 bg-white/95 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-[200px] max-w-md">
+                <Search className="w-4 h-4 text-[#9A85A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={logSearchQuery}
+                  onChange={(e) => setLogSearchQuery(e.target.value)}
+                  placeholder="ค้นหาชื่อ, อีเมล หรือรายละเอียดกิจกรรม..."
+                  className="w-full pl-9 pr-3 py-1.5 rounded-full bg-[#FFF9F0] border-2 border-[#EDE2FF] text-xs sm:text-sm focus:outline-none focus:border-[#B185DB]"
+                />
               </div>
-            )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {ACTIVITY_FILTER_OPTIONS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setLogFilterGroup(item.key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                      logFilterGroup === item.key
+                        ? "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
+                        : "bg-white text-[#7D6B88] border-[#E7DCF0]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const q = logSearchQuery.trim().toLowerCase();
+              const filteredLogs = (store.db.activityLogs || []).filter((log) => {
+                const badge = getLogBadge(log.action);
+                if (logFilterGroup !== "all" && badge.group !== logFilterGroup) {
+                  return false;
+                }
+                if (
+                  q &&
+                  !log.actorName.toLowerCase().includes(q) &&
+                  !log.actorEmail.toLowerCase().includes(q) &&
+                  !log.detail.toLowerCase().includes(q)
+                ) {
+                  return false;
+                }
+                return true;
+              });
+
+              if (filteredLogs.length === 0) {
+                return (
+                  <p className="py-8 text-center text-sm font-bold text-[#7D6B88]">
+                    ยังไม่มีบันทึกกิจกรรมที่ตรงกับเงื่อนไข
+                  </p>
+                );
+              }
+
+              return (
+                <div className="space-y-2">
+                  {filteredLogs.slice(0, 120).map((log) => {
+                    const badge = getLogBadge(log.action);
+                    return (
+                      <div
+                        key={log.id}
+                        className="p-3 rounded-2xl bg-[#FFFDF9] border border-[#EFE3F7] flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] inline-flex items-center gap-1 ${badge.bg} ${badge.text}`}
+                          >
+                            <span>{badge.emoji}</span>
+                            <span>{badge.label}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedAccountEmail(log.actorEmail.toLowerCase())
+                            }
+                            className="font-extrabold text-[#5B328A] hover:underline cursor-pointer"
+                            title={`ดูกิจกรรมทั้งหมดของ ${log.actorEmail}`}
+                          >
+                            {log.actorName || log.actorEmail}
+                          </button>
+                          <span className="text-[#7D6B88]">{log.detail}</span>
+                        </div>
+                        <span className="text-[11px] text-[#9A85A8]">
+                          {formatAdminTimestamp(log.createdAt)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </section>
         )}
       </main>
+
+      {selectedAccountEmail && (() => {
+        const matchedAccount =
+          accounts.find((a) => a.email.toLowerCase() === selectedAccountEmail) ||
+          ({
+            id: selectedAccountEmail,
+            email: selectedAccountEmail,
+            displayName: selectedAccountEmail,
+            avatarUrl: "",
+            role: "user",
+            status: "active",
+            firstSeenAt: "",
+            lastLoginAt: "",
+            loginCount: 0,
+          } satisfies RegisteredUser);
+
+        return (
+          <UserActivityModal
+            account={matchedAccount}
+            db={store.db}
+            isSelf={
+              matchedAccount.email.toLowerCase() ===
+              store.currentUser!.email.toLowerCase()
+            }
+            onToggleAccountStatus={(uid, nextStatus) =>
+              store.setUserAccountStatus(uid, nextStatus)
+            }
+            onClose={() => setSelectedAccountEmail(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

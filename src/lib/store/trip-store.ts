@@ -105,7 +105,7 @@ function appendLog(
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
   };
-  return [next, ...logs].slice(0, 200);
+  return [next, ...logs].slice(0, 400);
 }
 
 function upsertUserRecord(
@@ -582,12 +582,25 @@ export function useTripAppStore() {
 
   const updateTrip = useCallback(
     (tripId: string, patch: Partial<Trip>) => {
-      updateDb((prev) => ({
-        ...prev,
-        trips: prev.trips.map((t) => (t.id === tripId ? { ...t, ...patch } : t)),
-      }));
+      updateDb((prev) => {
+        const target = prev.trips.find((t) => t.id === tripId);
+        if (!target) return prev;
+        const nextTitle = patch.title || target.title;
+        return {
+          ...prev,
+          trips: prev.trips.map((t) => (t.id === tripId ? { ...t, ...patch } : t)),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "edit_trip",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `แก้ไขข้อมูลทริป "${nextTitle}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const deleteTripAsAdmin = useCallback(
@@ -667,40 +680,77 @@ export function useTripAppStore() {
 
   const updatePlace = useCallback(
     (placeId: string, patch: Partial<Place>) => {
-      updateDb((prev) => ({
-        ...prev,
-        places: prev.places.map((p) => (p.id === placeId ? { ...p, ...patch } : p)),
-      }));
+      updateDb((prev) => {
+        const target = prev.places.find((p) => p.id === placeId);
+        if (!target) return prev;
+        const nextName = patch.name || target.name;
+        return {
+          ...prev,
+          places: prev.places.map((p) =>
+            p.id === placeId ? { ...p, ...patch } : p
+          ),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "update_place",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `แก้ไขสถานที่ "${nextName}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const deletePlace = useCallback(
     (placeId: string) => {
-      updateDb((prev) => ({
-        ...prev,
-        places: prev.places.filter((p) => p.id !== placeId),
-      }));
+      updateDb((prev) => {
+        const target = prev.places.find((p) => p.id === placeId);
+        if (!target) return prev;
+        return {
+          ...prev,
+          places: prev.places.filter((p) => p.id !== placeId),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "delete_place",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `ลบสถานที่ "${target.name}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const togglePlaceVote = useCallback(
     (placeId: string) => {
       if (!currentUser) return;
-      updateDb((prev) => ({
-        ...prev,
-        places: prev.places.map((p) => {
-          if (p.id !== placeId) return p;
-          const voted = p.voterIds.includes(currentUser.id);
-          return {
-            ...p,
-            voterIds: voted
-              ? p.voterIds.filter((id) => id !== currentUser.id)
-              : [...p.voterIds, currentUser.id],
-          };
-        }),
-      }));
+      updateDb((prev) => {
+        const target = prev.places.find((p) => p.id === placeId);
+        if (!target) return prev;
+        const voted = target.voterIds.includes(currentUser.id);
+        return {
+          ...prev,
+          places: prev.places.map((p) => {
+            if (p.id !== placeId) return p;
+            return {
+              ...p,
+              voterIds: voted
+                ? p.voterIds.filter((id) => id !== currentUser.id)
+                : [...p.voterIds, currentUser.id],
+            };
+          }),
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "vote_place",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `${voted ? "เอาหัวใจออก" : "กดถูกใจ"} "${target.name}"`,
+          }),
+        };
+      });
     },
     [currentUser, updateDb]
   );
@@ -903,6 +953,7 @@ export function useTripAppStore() {
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanEmail) return;
       updateDb((prev) => {
+        const trip = prev.trips.find((t) => t.id === tripId);
         const invite: TripInvite = {
           id: crypto.randomUUID(),
           tripId,
@@ -919,6 +970,12 @@ export function useTripAppStore() {
             ),
             invite,
           ],
+          activityLogs: appendLog(prev.activityLogs, {
+            action: "invite_member",
+            actorEmail: currentUser.email,
+            actorName: currentUser.displayName,
+            detail: `ส่งคำเชิญ ${cleanEmail} เข้าทริป "${trip?.title || tripId}"`,
+          }),
         };
       });
     },
@@ -932,50 +989,102 @@ export function useTripAppStore() {
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString(),
       };
-      updateDb((prev) => ({ ...prev, expenses: [exp, ...prev.expenses] }));
+      updateDb((prev) => ({
+        ...prev,
+        expenses: [exp, ...prev.expenses],
+        activityLogs: currentUser
+          ? appendLog(prev.activityLogs, {
+              action: "add_expense",
+              actorEmail: currentUser.email,
+              actorName: currentUser.displayName,
+              detail: `สร้างบิล "${exp.title}" (${exp.amount.toLocaleString()} ${exp.currency})`,
+            })
+          : prev.activityLogs,
+      }));
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const updateExpense = useCallback(
     (expenseId: string, patch: Partial<TripExpense>) => {
-      updateDb((prev) => ({
-        ...prev,
-        expenses: prev.expenses.map((e) =>
-          e.id === expenseId ? { ...e, ...patch } : e
-        ),
-      }));
+      updateDb((prev) => {
+        const target = prev.expenses.find((e) => e.id === expenseId);
+        if (!target) return prev;
+        return {
+          ...prev,
+          expenses: prev.expenses.map((e) =>
+            e.id === expenseId ? { ...e, ...patch } : e
+          ),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "update_expense",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `แก้ไขบิล "${patch.title || target.title}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const toggleExpenseSettled = useCallback(
     (expenseId: string, userId: string) => {
-      updateDb((prev) => ({
-        ...prev,
-        expenses: prev.expenses.map((e) => {
-          if (e.id !== expenseId || e.paidBy === userId) return e;
-          const current = new Set(e.settledBy || []);
-          if (current.has(userId)) {
-            current.delete(userId);
-          } else {
-            current.add(userId);
-          }
-          return { ...e, settledBy: Array.from(current) };
-        }),
-      }));
+      updateDb((prev) => {
+        const target = prev.expenses.find((e) => e.id === expenseId);
+        if (!target || target.paidBy === userId) return prev;
+        const wasSettled = (target.settledBy || []).includes(userId);
+        const actor =
+          currentUser ||
+          prev.users.find((u) => u.id === userId) ||
+          prev.members.find((m) => m.userId === userId)?.profile;
+        return {
+          ...prev,
+          expenses: prev.expenses.map((e) => {
+            if (e.id !== expenseId || e.paidBy === userId) return e;
+            const current = new Set(e.settledBy || []);
+            if (current.has(userId)) {
+              current.delete(userId);
+            } else {
+              current.add(userId);
+            }
+            return { ...e, settledBy: Array.from(current) };
+          }),
+          activityLogs: actor
+            ? appendLog(prev.activityLogs, {
+                action: "settle_expense",
+                actorEmail: actor.email,
+                actorName: actor.displayName,
+                detail: `${wasSettled ? "ยกเลิกสถานะจ่ายบิล" : "แจ้งจ่ายบิลแล้ว"} "${target.title}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const deleteExpense = useCallback(
     (expenseId: string) => {
-      updateDb((prev) => ({
-        ...prev,
-        expenses: prev.expenses.filter((e) => e.id !== expenseId),
-      }));
+      updateDb((prev) => {
+        const target = prev.expenses.find((e) => e.id === expenseId);
+        if (!target) return prev;
+        return {
+          ...prev,
+          expenses: prev.expenses.filter((e) => e.id !== expenseId),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "delete_expense",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `ลบบิล "${target.title}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const addPackingItem = useCallback(
@@ -986,31 +1095,65 @@ export function useTripAppStore() {
         id: crypto.randomUUID(),
         createdBy: currentUser.id,
       };
-      updateDb((prev) => ({ ...prev, packingItems: [...prev.packingItems, item] }));
+      updateDb((prev) => ({
+        ...prev,
+        packingItems: [...prev.packingItems, item],
+        activityLogs: appendLog(prev.activityLogs, {
+          action: "add_packing",
+          actorEmail: currentUser.email,
+          actorName: currentUser.displayName,
+          detail: `เพิ่มของเตรียม "${item.title}"`,
+        }),
+      }));
     },
     [currentUser, updateDb]
   );
 
   const togglePackingItem = useCallback(
     (itemId: string) => {
-      updateDb((prev) => ({
-        ...prev,
-        packingItems: prev.packingItems.map((i) =>
-          i.id === itemId ? { ...i, isChecked: !i.isChecked } : i
-        ),
-      }));
+      updateDb((prev) => {
+        const target = prev.packingItems.find((i) => i.id === itemId);
+        if (!target) return prev;
+        const nextChecked = !target.isChecked;
+        return {
+          ...prev,
+          packingItems: prev.packingItems.map((i) =>
+            i.id === itemId ? { ...i, isChecked: nextChecked } : i
+          ),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "toggle_packing",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `${nextChecked ? "เตรียมแล้ว" : "เอาเครื่องหมายเตรียมออก"} "${target.title}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const deletePackingItem = useCallback(
     (itemId: string) => {
-      updateDb((prev) => ({
-        ...prev,
-        packingItems: prev.packingItems.filter((i) => i.id !== itemId),
-      }));
+      updateDb((prev) => {
+        const target = prev.packingItems.find((i) => i.id === itemId);
+        if (!target) return prev;
+        return {
+          ...prev,
+          packingItems: prev.packingItems.filter((i) => i.id !== itemId),
+          activityLogs: currentUser
+            ? appendLog(prev.activityLogs, {
+                action: "delete_packing",
+                actorEmail: currentUser.email,
+                actorName: currentUser.displayName,
+                detail: `ลบของเตรียม "${target.title}"`,
+              })
+            : prev.activityLogs,
+        };
+      });
     },
-    [updateDb]
+    [currentUser, updateDb]
   );
 
   const isAdmin = isAdminEmail(currentUser?.email);
