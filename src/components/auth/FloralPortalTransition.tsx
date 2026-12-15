@@ -7,6 +7,7 @@ export type FloralPortalMode = "enter" | "exit";
 
 interface PortalTriggerDetail {
   mode: FloralPortalMode;
+  arrivalOnly?: boolean;
   onNavigate?: () => void | Promise<void>;
 }
 
@@ -214,6 +215,42 @@ export default function FloralPortalTransition() {
       setPhase("warping");
       playFloralPortalSound(detail.mode);
 
+      if (detail.arrivalOnly) {
+        const sArrival = getStage();
+        if (sArrival) {
+          sArrival.style.transition = "none";
+          sArrival.style.transform = "scale3d(0.86, 0.86, 1)";
+          sArrival.style.opacity = "0";
+        }
+
+        const revealTimer = window.setTimeout(() => {
+          stagePhaseRef.current = "revealing";
+          setPhase("revealing");
+
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              const sReveal = getStage();
+              if (sReveal) {
+                sReveal.style.willChange = "transform, opacity";
+                sReveal.style.transition =
+                  "transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 480ms ease-out";
+                sReveal.style.transform = "scale3d(1, 1, 1)";
+                sReveal.style.opacity = "1";
+              }
+            });
+          });
+
+          const doneTimer = window.setTimeout(() => {
+            resetStage();
+            setPhase("idle");
+            activePortalRunning = false;
+          }, 640);
+          timersRef.current.push(doneTimer);
+        }, 620);
+        timersRef.current.push(revealTimer);
+        return;
+      }
+
       // 1. Zoom current page out cleanly on GPU (650ms)
       const stage = getStage();
       if (stage) {
@@ -272,7 +309,29 @@ export default function FloralPortalTransition() {
     };
 
     window.addEventListener(PORTAL_EVENT_NAME, handler);
+
+    const shouldAutoWarpPath = (pathname: string) =>
+      !pathname.startsWith("/login") &&
+      !pathname.startsWith("/auth/callback") &&
+      !pathname.startsWith("/recap");
+
+    const triggerArrivalWarp = () => {
+      if (activePortalRunning) return;
+      if (!shouldAutoWarpPath(window.location.pathname)) return;
+      triggerFloralPortalNavigation({ mode: "enter", arrivalOnly: true });
+    };
+
+    const rafId = window.requestAnimationFrame(triggerArrivalWarp);
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) {
+        triggerArrivalWarp();
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+
     return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener(PORTAL_EVENT_NAME, handler);
       clearTimers();
       resetStage();
