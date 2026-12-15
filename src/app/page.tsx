@@ -450,20 +450,44 @@ function HomePageContent() {
                 ) : null}
               </div>
 
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteTrip(true)}
-                  className="cartoon-btn self-start px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>ลบทริป</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {isDark ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-[#E5E7EB] whitespace-nowrap shrink-0">
+                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#9CA3AF]" />
+                    {tripTimeline.label}
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 ${
+                      tripTimeline.kind === "upcoming"
+                        ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
+                        : tripTimeline.kind === "ongoing"
+                        ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
+                        : tripTimeline.kind === "recent"
+                        ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
+                        : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
+                    }`}
+                  >
+                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    {tripTimeline.label}
+                  </span>
+                )}
+
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteTrip(true)}
+                    className="cartoon-btn px-2.5 sm:px-3 py-1 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] border-2 border-[#FF8FAB] text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>ลบทริป</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Row 2: Below cover image — All metadata in ONE single horizontal line */}
+          {/* Row 2: Below cover image — Date + Place count in ONE single horizontal line */}
           {isDark ? (
             <div className="flex flex-nowrap items-center gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[11px] sm:text-xs text-[#9CA3AF]">
               {canEditTrip ? (
@@ -487,8 +511,6 @@ function HomePageContent() {
               )}
               <span className="text-white/25 shrink-0">·</span>
               <span className="whitespace-nowrap shrink-0">{tripPlaces.length} สถานที่</span>
-              <span className="text-white/25 shrink-0">·</span>
-              <span className="text-[#D1D5DB] font-medium whitespace-nowrap shrink-0">{tripTimeline.label}</span>
             </div>
           ) : (
             <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-[10.5px] sm:text-xs font-bold">
@@ -517,20 +539,6 @@ function HomePageContent() {
                   <span className="hidden sm:inline">ปักหมุดแล้ว </span>
                   {tripPlaces.length} สถานที่
                 </span>
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border font-extrabold whitespace-nowrap shrink-0 ${
-                  tripTimeline.kind === "upcoming"
-                    ? "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]"
-                    : tripTimeline.kind === "ongoing"
-                    ? "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]"
-                    : tripTimeline.kind === "recent"
-                    ? "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]"
-                    : "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]"
-                }`}
-              >
-                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                {tripTimeline.label}
               </span>
             </div>
           )}
