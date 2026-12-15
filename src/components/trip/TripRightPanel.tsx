@@ -530,18 +530,19 @@ export default function TripRightPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: "timeline" as SubTab, label: `🗓️ แพลน (${scheduledPlaces.length})` },
+            { id: "timeline" as SubTab, label: `แพลน (${scheduledPlaces.length})`, gifIcon: "/icons/tab-plan.gif" },
             { id: "wishlist" as SubTab, label: `รอลงแพลน (${wishlistPlaces.length})`, gifIcon: "/icons/pin-pending.gif" },
-            { id: "photos" as SubTab, label: `📷 รูปภาพ (${visiblePhotoCount})` },
+            { id: "photos" as SubTab, label: `รูปภาพ (${visiblePhotoCount})`, gifIcon: "/icons/tab-photos.gif" },
             {
               id: "budget" as SubTab,
+              gifIcon: "/icons/tab-budget.gif",
               label:
                 myUnpaidCount > 0
-                  ? `💰 งบ & หารบิล (ค้าง ${myUnpaidCount})`
-                  : `💰 งบ & หารบิล (${expenses.length})`,
+                  ? `งบ & หารบิล (ค้าง ${myUnpaidCount})`
+                  : `งบ & หารบิล (${expenses.length})`,
             },
-            { id: "packing" as SubTab, label: `🎒 กระเป๋า (${packingDoneCount}/${packingItems.length})` },
-            { id: "info" as SubTab, label: "📝 รายละเอียด" },
+            { id: "packing" as SubTab, label: `กระเป๋า (${packingDoneCount}/${packingItems.length})`, gifIcon: "/icons/tab-packing.gif" },
+            { id: "info" as SubTab, label: "รายละเอียด", gifIcon: "/icons/tab-info.gif" },
           ].map((item) => (
             <button
               key={item.id}
