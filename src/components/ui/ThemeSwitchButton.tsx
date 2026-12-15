@@ -26,8 +26,8 @@ export default function ThemeSwitchButton({
       aria-label={isDark ? "สลับเป็นโหมดพาสเทล" : "สลับเป็นโหมดมืดหรู"}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-all select-none ${
         isDark
-          ? "bg-[#1E2023] hover:bg-[#27292E] text-[#E4E4E7] border-white/10"
-          : "bg-[#161719] hover:bg-[#222326] text-[#F4F4F5] border-[#3E4145] shadow-[0_2px_0_#111213]"
+          ? "bg-gradient-to-b from-[#2A2D33] to-[#1A1C20] hover:from-[#32363E] hover:to-[#1E2025] text-[#E4E4E7] border-[#3A3E46] shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]"
+          : "bg-gradient-to-b from-[#23252A] to-[#15171A] hover:from-[#2C2F36] hover:to-[#1C1E22] text-[#F4F4F5] border-[#3E4145] shadow-[0_2px_0_#111213]"
       } ${className}`}
     >
       {isDark ? (

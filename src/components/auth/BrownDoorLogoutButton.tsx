@@ -59,24 +59,22 @@ export default function BrownDoorLogoutButton({
         onBlur={closeDoor}
         title="ออกจากระบบ"
         aria-label="ออกจากระบบ"
-        className={`group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E2023] hover:bg-[#7A0C18]/30 border border-white/10 hover:border-[#991522]/60 text-xs font-semibold text-[#D4D4D8] hover:text-white transition-all cursor-pointer select-none ${className}`}
+        className={`group inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-b from-[#2A2D33] to-[#1A1C20] hover:from-[#32363E] hover:to-[#1E2025] border border-[#383C44] shadow-[0_2px_6px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.12)] text-xs font-semibold text-[#E4E4E7] hover:text-white transition-all cursor-pointer select-none ${className}`}
       >
-        <svg
-          viewBox="0 0 24 24"
-          className="w-3.5 h-3.5 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+        <span
+          className="relative w-4 h-5 rounded-t-[3px] rounded-b-[1px] border border-[#525660] bg-gradient-to-b from-[#D4AF37] via-[#991522] to-[#1A1C20] overflow-visible flex items-center justify-center shrink-0"
+          style={{ perspective: "90px" }}
         >
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <g className={`transition-transform duration-200 ${isOpen ? "translate-x-0.5" : ""}`}>
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </g>
-        </svg>
+          <span
+            className="absolute inset-0 rounded-t-[2px] bg-gradient-to-br from-[#3E424B] via-[#25282E] to-[#15171A] border-r border-[#525660] transition-transform duration-200 ease-out"
+            style={{
+              transformOrigin: "left center",
+              transform: isOpen ? "rotateY(-62deg)" : "rotateY(0deg)",
+            }}
+          >
+            <span className="absolute right-[1.5px] top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-[#D4AF37]" />
+          </span>
+        </span>
         <span className="hidden sm:inline whitespace-nowrap">ออกจากระบบ</span>
       </button>
     );

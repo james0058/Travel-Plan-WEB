@@ -203,13 +203,12 @@ html[data-theme="dark"] {
 
 html[data-theme="dark"] body {
   font-family: var(--font-prompt), system-ui, sans-serif;
-  background-color: #111213 !important;
-  background-image: radial-gradient(
-    ellipse 60% 45% at 15% 0%,
-    rgba(15, 28, 46, 0.45) 0%,
-    transparent 70%
-  ) !important;
-  background-size: auto !important;
+  background-color: #111214 !important;
+  background-image:
+    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(56, 60, 68, 0.34) 0%, rgba(17, 18, 20, 0.72) 55%, rgba(8, 9, 10, 0.96) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='none'/%3E%3Cellipse cx='5' cy='5' rx='3.4' ry='1.25' transform='rotate(-45 5 5)' fill='%23ffffff' fill-opacity='0.055'/%3E%3Cellipse cx='15' cy='15' rx='3.4' ry='1.25' transform='rotate(45 15 15)' fill='%23ffffff' fill-opacity='0.055'/%3E%3Cellipse cx='15' cy='5' rx='3.4' ry='1.25' transform='rotate(45 15 5)' fill='%23000000' fill-opacity='0.28'/%3E%3Cellipse cx='5' cy='15' rx='3.4' ry='1.25' transform='rotate(-45 5 15)' fill='%23000000' fill-opacity='0.28'/%3E%3C/svg%3E") !important;
+  background-size: 100% 100%, 20px 20px !important;
+  background-attachment: fixed, scroll !important;
   color: #f4f4f5 !important;
 }
 
@@ -229,16 +228,17 @@ html[data-theme="dark"] .luxury-title {
 }
 
 html[data-theme="dark"] .cartoon-card {
-  background: #161719 !important;
-  border: 1px solid rgba(255, 255, 255, 0.07) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+  background: linear-gradient(180deg, #202226 0%, #15171a 100%) !important;
+  border: 1px solid #2e3138 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
 }
 
 html[data-theme="dark"] .cartoon-btn {
-  border-radius: 10px !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(0, 0, 0, 0.14) 100%);
+  border-radius: 9px !important;
   border-width: 1px !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, background-color 0.15s ease, filter 0.15s ease;
 }
 
@@ -248,10 +248,10 @@ html[data-theme="dark"] .cartoon-btn:active {
 
 /* Header & Navigation Bars */
 html[data-theme="dark"] header {
-  background: rgba(17, 18, 19, 0.92) !important;
+  background: linear-gradient(180deg, rgba(26, 28, 32, 0.95) 0%, rgba(16, 17, 20, 0.94) 100%) !important;
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
-  box-shadow: none !important;
+  border-bottom: 1px solid #2e3138 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
 }
 
 /* Clean Matte & Basalt Surfaces */
@@ -297,14 +297,15 @@ html[data-theme="dark"] [class*="bg-[#FFF3B0]"] {
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-/* Primary CTAs & Active Tabs -> solid Crimson (#7A0C18), NO gold outline */
+/* Primary CTAs & Active Tabs -> Deep Metallic Crimson */
 html[data-theme="dark"] [class*="bg-[#B185DB]"],
 html[data-theme="dark"] [class*="bg-[#FFD166]"],
 html[data-theme="dark"] [class*="bg-[#FF8FAB]"],
 html[data-theme="dark"] [class*="bg-[#FF5D8F]"] {
-  background-color: #7a0c18 !important;
+  background: linear-gradient(180deg, #9b1624 0%, #6d0a14 100%) !important;
   color: #f8fafc !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: #b42332 !important;
+  box-shadow: 0 3px 10px rgba(122, 12, 24, 0.45), inset 0 1px 0 rgba(255, 210, 210, 0.24) !important;
 }
 
 html[data-theme="dark"] [class*="bg-[#7CC6FE]"] {
