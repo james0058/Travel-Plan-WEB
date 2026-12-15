@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Cinzel, Fredoka, Mali, Prompt } from "next/font/google";
+import { Fredoka, IBM_Plex_Sans_Thai, Mali, Space_Grotesk } from "next/font/google";
 import FloralPortalTransition from "@/components/auth/FloralPortalTransition";
 import { BrownBearIcon } from "@/components/cartoon/Mascots";
 import GlobalUiSoundEffects from "@/components/ui/GlobalUiSoundEffects";
@@ -19,16 +19,16 @@ const mali = Mali({
   weight: ["400", "500", "600", "700"],
 });
 
-const prompt = Prompt({
-  variable: "--font-prompt",
+const ibmThai = IBM_Plex_Sans_Thai({
+  variable: "--font-ibm-thai",
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-const cinzel = Cinzel({
-  variable: "--font-cinzel",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -61,7 +61,7 @@ export default function RootLayout({
     <html
       lang="th"
       suppressHydrationWarning
-      className={`${fredoka.variable} ${mali.variable} ${prompt.variable} ${cinzel.variable} h-full antialiased`}
+      className={`${fredoka.variable} ${mali.variable} ${ibmThai.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
       <head>
         <script
