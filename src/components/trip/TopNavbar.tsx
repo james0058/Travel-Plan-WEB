@@ -76,7 +76,10 @@ export default function TopNavbar({
     kind: ReturnType<typeof getTripTimelineStatus>["kind"]
   ) => {
     if (kind === "upcoming") return "bg-[#FFE3EC] text-[#9D2B54] border-[#FF8FAB]";
-    if (kind === "ongoing") return "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]";
+    if (kind === "ongoing")
+      return isDark
+        ? "bg-[#D8F8E8] text-[#0B0D12] border-[#6EE7B7]"
+        : "bg-[#D8F8E8] text-[#166534] border-[#6EE7B7]";
     if (kind === "recent") return "bg-[#FFF3B0] text-[#7A5400] border-[#FFD166]";
     return "bg-[#EDE2FF] text-[#5B328A] border-[#B185DB]";
   };
