@@ -2,6 +2,7 @@
 
 let sharedAudioCtx: AudioContext | null = null;
 let sharedNoiseBuffer: AudioBuffer | null = null;
+let sharedWhiteNoiseBuffer: AudioBuffer | null = null;
 let lastHoverSoundAt = 0;
 let unlockRegistered = false;
 
@@ -47,6 +48,20 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     data[i] = Math.max(-1, Math.min(1, last * 3.4));
   }
   sharedNoiseBuffer = buffer;
+  return buffer;
+}
+
+function getWhiteNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (sharedWhiteNoiseBuffer && sharedWhiteNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return sharedWhiteNoiseBuffer;
+  }
+  const length = Math.floor(ctx.sampleRate * 1.4);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  sharedWhiteNoiseBuffer = buffer;
   return buffer;
 }
 
@@ -140,17 +155,22 @@ export function playEarthShiftSound(intensity: "hover" | "thud" = "hover"): void
 
 let lastDoorSoundAt = 0;
 
-function runWithAudioContext(fn: (ctx: AudioContext) => void): void {
+function runWithAudioContext(fn: (ctx: AudioContext) => void, maxDelayMs = 260): void {
   const ctx = getAudioContext();
   if (!ctx) return;
   if (ctx.state === "running") {
     fn(ctx);
     return;
   }
+  const requestedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   ctx
     .resume()
     .then(() => {
-      if (ctx.state === "running") fn(ctx);
+      const elapsed =
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) - requestedAt;
+      if (ctx.state === "running" && elapsed <= maxDelayMs) {
+        fn(ctx);
+      }
     })
     .catch(() => {});
 }
@@ -219,7 +239,7 @@ export function playDoorOpenSound(): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -229,6 +249,75 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
   runWithAudioContext((ctx) => {
     try {
       const t = ctx.currentTime;
+      const isDark = isDarkThemeActive();
+
+      if (isDark) {
+        // 1. High-voltage lightning crackle (white noise bursts)
+        const crackNoise = ctx.createBufferSource();
+        crackNoise.buffer = getWhiteNoiseBuffer(ctx);
+        const crackBand = ctx.createBiquadFilter();
+        crackBand.type = "bandpass";
+        crackBand.Q.value = 1.6;
+        crackBand.frequency.setValueAtTime(mode === "enter" ? 2400 : 1900, t);
+        crackBand.frequency.exponentialRampToValueAtTime(680, t + 0.16);
+        const crackGain = ctx.createGain();
+        crackGain.gain.setValueAtTime(0.001, t);
+        crackGain.gain.linearRampToValueAtTime(0.28, t + 0.008);
+        crackGain.gain.exponentialRampToValueAtTime(0.03, t + 0.038);
+        crackGain.gain.linearRampToValueAtTime(0.22, t + 0.048);
+        crackGain.gain.exponentialRampToValueAtTime(0.02, t + 0.082);
+        crackGain.gain.linearRampToValueAtTime(0.16, t + 0.095);
+        crackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        crackNoise.connect(crackBand);
+        crackBand.connect(crackGain);
+        crackGain.connect(ctx.destination);
+        crackNoise.start(t);
+        crackNoise.stop(t + 0.22);
+
+        // 2. Thunderclap sub-bass impact
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        subOsc.type = "sine";
+        subOsc.frequency.setValueAtTime(mode === "enter" ? 96 : 82, t + 0.03);
+        subOsc.frequency.exponentialRampToValueAtTime(26, t + 0.58);
+        subGain.gain.setValueAtTime(0.001, t + 0.03);
+        subGain.gain.linearRampToValueAtTime(0.32, t + 0.065);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+        subOsc.connect(subGain);
+        subGain.connect(ctx.destination);
+        subOsc.start(t + 0.03);
+        subOsc.stop(t + 0.62);
+
+        // 3. Rolling thunder rumble tail with LFO modulation
+        const rumble = ctx.createBufferSource();
+        rumble.buffer = getNoiseBuffer(ctx);
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = "lowpass";
+        lowpass.frequency.setValueAtTime(340, t + 0.08);
+        lowpass.frequency.exponentialRampToValueAtTime(80, t + 1.42);
+        const rumbleGain = ctx.createGain();
+        rumbleGain.gain.setValueAtTime(0.001, t + 0.06);
+        rumbleGain.gain.linearRampToValueAtTime(0.24, t + 0.18);
+        rumbleGain.gain.linearRampToValueAtTime(0.14, t + 0.72);
+        rumbleGain.gain.exponentialRampToValueAtTime(0.001, t + 1.44);
+
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.type = "sine";
+        lfo.frequency.setValueAtTime(6.5, t + 0.1);
+        lfoGain.gain.setValueAtTime(0.06, t + 0.1);
+        lfo.connect(lfoGain);
+        lfoGain.connect(rumbleGain.gain);
+
+        rumble.connect(lowpass);
+        lowpass.connect(rumbleGain);
+        rumbleGain.connect(ctx.destination);
+        rumble.start(t + 0.06);
+        lfo.start(t + 0.06);
+        rumble.stop(t + 1.46);
+        lfo.stop(t + 1.46);
+        return;
+      }
 
       // 1. Swirling flower-wind whoosh (bandpass noise sweep)
       const noise = ctx.createBufferSource();
@@ -278,7 +367,7 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 let lastUiSoundAt = 0;
@@ -326,7 +415,7 @@ export function playUiPressSound(): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -368,7 +457,7 @@ export function playDropdownTapSound(kind: "open" | "pick" = "open"): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -421,7 +510,7 @@ export function playTickCheckSound(checked = true): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -487,7 +576,7 @@ export function playHeartVoteSound(liked = true): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -529,7 +618,7 @@ export function playCancelBackSound(): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 /**
@@ -574,7 +663,7 @@ export function playAddPlusSound(): void {
     } catch {
       // Ignore audio errors
     }
-  });
+  }, 500);
 }
 
 function isDarkThemeActive(): boolean {
