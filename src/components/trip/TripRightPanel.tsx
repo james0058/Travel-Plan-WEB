@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
+import PlaceDetailModal from "@/components/trip/PlaceDetailModal";
 import {
   Check,
   CheckSquare,
@@ -125,6 +126,7 @@ export default function TripRightPanel({
   const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
   const [photos, setPhotos] = useState<TripPhoto[]>([]);
   const [showRecapModal, setShowRecapModal] = useState(false);
+  const [detailPlace, setDetailPlace] = useState<Place | null>(null);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -358,7 +360,10 @@ export default function TripRightPanel({
     return (
       <div
         key={place.id}
-        onClick={() => onSelectPlace(place.id)}
+        onClick={() => {
+          onSelectPlace(place.id);
+          setDetailPlace(place);
+        }}
         className={`rounded-2xl p-3 border-2 transition-all cursor-pointer ${
           isSelected
             ? "bg-[#FFF5FA] border-[#FF8FAB] shadow-[0_4px_0_#FFD6E8]"
@@ -496,8 +501,9 @@ export default function TripRightPanel({
             {place.extraInfo.map((item) => {
               const label = getCanonicalTopicLabel(item.topicKey, item.label);
               const entries = getPlaceExtraEntries(item);
-              if (entries.length === 0) return null;
-              if (entries.length === 1) {
+              const imgCount = item.imageUrls?.length || 0;
+              if (entries.length === 0 && imgCount === 0) return null;
+              if (entries.length <= 1) {
                 const entry = entries[0];
                 return (
                   <div
@@ -507,12 +513,12 @@ export default function TripRightPanel({
                     <span className="font-extrabold text-[#5B328A]">
                       {label} :
                     </span>
-                    {entry.text ? (
+                    {entry?.text ? (
                       <span className="font-semibold text-[#4A3B52] break-words">
                         {entry.text}
                       </span>
                     ) : null}
-                    {entry.url && (
+                    {entry?.url && (
                       <a
                         href={entry.url}
                         target="_blank"
@@ -522,6 +528,11 @@ export default function TripRightPanel({
                         เปิดลิงก์
                         <ExternalLink className="w-2.5 h-2.5" />
                       </a>
+                    )}
+                    {imgCount > 0 && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FFF0F6] border border-[#FFD6E8] text-[10px] font-extrabold text-[#9D2B54]">
+                        📷 {imgCount}
+                      </span>
                     )}
                   </div>
                 );
@@ -1501,6 +1512,16 @@ export default function TripRightPanel({
           }
           onClose={() => setDetailMemberId(null)}
           onOpenPayModal={(expId) => setPayingExpenseId(expId)}
+        />
+      )}
+
+      {detailPlace && (
+        <PlaceDetailModal
+          place={detailPlace}
+          trip={trip}
+          canEdit={isMember}
+          onClose={() => setDetailPlace(null)}
+          onEdit={onEditPlace}
         />
       )}
     </div>

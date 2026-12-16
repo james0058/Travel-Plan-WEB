@@ -19,6 +19,7 @@ import MembersBar from "@/components/trip/MembersBar";
 import {
   NotificationPermissionModal,
   NotificationToastStack,
+  SoundPermissionModal,
 } from "@/components/trip/NotificationCenter";
 import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
@@ -68,6 +69,14 @@ function HomePageContent() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showAddPlace, setShowAddPlace] = useState(false);
   const [showEditCover, setShowEditCover] = useState(false);
+  const [soundPromptDismissed, setSoundPromptDismissed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem("puffytrip_sound_prompted") === "1";
+    } catch {
+      return true;
+    }
+  });
   const [showEditDates, setShowEditDates] = useState(false);
   const [showManageMembers, setShowManageMembers] = useState(false);
   const [showDeleteTrip, setShowDeleteTrip] = useState(false);
@@ -812,6 +821,28 @@ function HomePageContent() {
           needsIosHomeScreenInstall={notifCenter.needsIosHomeScreenInstall}
           onAllow={notifCenter.toggleBrowserAlerts}
           onLater={notifCenter.dismissPermissionPrompt}
+        />
+      )}
+
+      {!notifCenter.shouldShowPermissionPrompt && !soundPromptDismissed && (
+        <SoundPermissionModal
+          onAllow={() => {
+            import("@/lib/utils/map-sound").then((m) => m.unlockAudioWithChime());
+            try {
+              window.localStorage.setItem("puffytrip_sound_prompted", "1");
+            } catch {
+              // Ignore storage errors
+            }
+            setSoundPromptDismissed(true);
+          }}
+          onLater={() => {
+            try {
+              window.localStorage.setItem("puffytrip_sound_prompted", "1");
+            } catch {
+              // Ignore storage errors
+            }
+            setSoundPromptDismissed(true);
+          }}
         />
       )}
     </div>

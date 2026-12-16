@@ -487,6 +487,34 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
   runWithAudioContext((readyCtx) => playWarpViaWebAudio(readyCtx, mode, isDark), 1350);
 }
 
+/**
+ * Unlocks AudioContext on explicit user gesture and plays a gentle confirmation chime.
+ */
+export function unlockAudioWithChime(): void {
+  runWithAudioContext((ctx) => {
+    try {
+      const t = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const start = t + idx * 0.06;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.08, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.24);
+      });
+    } catch {
+      // Ignore audio errors
+    }
+  }, 500);
+}
+
 let lastUiSoundAt = 0;
 
 /**

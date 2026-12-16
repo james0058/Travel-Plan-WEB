@@ -376,3 +376,54 @@ export function NotificationPermissionModal({
     </div>
   );
 }
+
+export function SoundPermissionModal({
+  onAllow,
+  onLater,
+}: {
+  onAllow: () => void;
+  onLater: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 bg-[#4A3B52]/35 flex items-center justify-center p-4">
+      <div className="cartoon-card w-full max-w-sm bg-gradient-to-b from-[#FFF7FB] via-white to-[#F2FAFF] border-2 border-[#7CC6FE] shadow-[0_14px_32px_rgba(74,59,82,0.2)] p-5 sm:p-6 text-center space-y-4 animate-pop-in relative overflow-hidden">
+        <div className="flex items-center justify-center gap-2 pt-1">
+          <PlaneMascot className="w-12 h-12" />
+          <div className="relative w-14 h-14 rounded-3xl bg-[#E0F2FE] border-2 border-[#7CC6FE] shadow-[0_4px_0_#93C5FD] flex items-center justify-center animate-wiggle-cute">
+            <span className="text-2xl" aria-hidden="true">🔊</span>
+          </div>
+          <SparkleDecor className="w-6 h-6" />
+        </div>
+
+        <div className="space-y-1.5">
+          <h3 className="text-lg font-extrabold text-[#4A3B52]">
+            เปิดเสียงเอฟเฟคด้วยน้า~ 🔊
+          </h3>
+          <p className="text-xs text-[#6E5A78] leading-relaxed">
+            ปลดล็อกเสียงประตูวาป เสียงปุ่มน่ารัก และเสียงฟ้าผ่าใน Dark Mode ให้ดังครบทุกจังหวะ!
+          </p>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <button
+            type="button"
+            onClick={onAllow}
+            className="cartoon-btn w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#7CC6FE] to-[#38BDF8] text-white border-2 border-[#0284C7] shadow-[0_4px_0_#0284C7] text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer hover:brightness-105"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>เปิดเสียงเอฟเฟคเลย!</span>
+          </button>
+
+          <button
+            type="button"
+            data-ui-sound="cancel"
+            onClick={onLater}
+            className="cartoon-btn w-full py-1.5 rounded-full text-xs font-bold text-[#6E5A78] bg-[#FFF9FC] hover:bg-[#F8EDFF] border border-[#E5D4FF] cursor-pointer"
+          >
+            ไว้คราวหลัง
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

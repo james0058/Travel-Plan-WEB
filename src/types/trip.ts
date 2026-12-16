@@ -159,6 +159,7 @@ export interface PlaceExtraInfoItem {
   value: string;
   url?: string;
   entries?: PlaceExtraEntry[];
+  imageUrls?: string[];
 }
 
 export interface Place {

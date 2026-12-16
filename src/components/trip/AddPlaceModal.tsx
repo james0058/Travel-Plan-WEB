@@ -422,15 +422,23 @@ export default function AddPlaceModal({
           }))
           .filter((e) => e.text.length > 0 || Boolean(e.url));
         const first = cleanedEntries[0];
+        const cleanedImages = (item.imageUrls || [])
+          .map((u) => u.trim())
+          .filter(Boolean)
+          .slice(0, 4);
         return {
           ...item,
           label: getCanonicalTopicLabel(item.topicKey, item.label),
           value: first?.text || "",
           url: first?.url,
           entries: cleanedEntries,
+          imageUrls: cleanedImages.length > 0 ? cleanedImages : undefined,
         };
       })
-      .filter((item) => (item.entries?.length || 0) > 0);
+      .filter(
+        (item) =>
+          (item.entries?.length || 0) > 0 || (item.imageUrls?.length || 0) > 0
+      );
 
     onSave({
       tripId: trip.id,
@@ -1416,6 +1424,125 @@ export default function AddPlaceModal({
                             </div>
                           );
                         })}
+                      </div>
+
+                      {/* Image Attachments (max 4 per topic, hidden on main day list, shown in PlaceDetailModal) */}
+                      <div className="pt-2 border-t border-dashed border-[#EDE2FF] space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-[#7D6B88]">
+                            📷 รูปภาพประกอบ ({(item.imageUrls || []).length}/4)
+                          </span>
+                          {(item.imageUrls || []).length < 4 && (
+                            <label className="cartoon-btn px-2.5 py-1 rounded-full bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#6B21A8] border border-[#D8B4FE] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1">
+                              <span>+ อัปโหลดรูป</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const files = Array.from(e.target.files || []);
+                                  e.target.value = "";
+                                  if (files.length === 0) return;
+                                  const remaining = 4 - (item.imageUrls || []).length;
+                                  const picked = files.slice(0, Math.max(0, remaining));
+                                  const uploaded: string[] = [];
+                                  for (const file of picked) {
+                                    try {
+                                      const dataUrl = await new Promise<string>((resolve, reject) => {
+                                        const reader = new FileReader();
+                                        reader.onload = () => resolve(String(reader.result || ""));
+                                        reader.onerror = reject;
+                                        reader.readAsDataURL(file);
+                                      });
+                                      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                                        const el = new Image();
+                                        el.onload = () => resolve(el);
+                                        el.onerror = reject;
+                                        el.src = dataUrl;
+                                      });
+                                      const maxDim = 1000;
+                                      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                                      const canvas = document.createElement("canvas");
+                                      canvas.width = Math.max(1, Math.round(img.width * scale));
+                                      canvas.height = Math.max(1, Math.round(img.height * scale));
+                                      const ctx = canvas.getContext("2d");
+                                      if (ctx) {
+                                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                      }
+                                      const compressed = canvas.toDataURL("image/jpeg", 0.82);
+                                      const res = await fetch("/api/media", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          dataUrl: compressed,
+                                          fileName: `${item.topicKey}_${Date.now()}.jpg`,
+                                        }),
+                                      });
+                                      const json = await res.json().catch(() => null);
+                                      if (res.ok && json?.url) {
+                                        uploaded.push(String(json.url));
+                                      }
+                                    } catch {
+                                      // Ignore individual upload errors
+                                    }
+                                  }
+                                  if (uploaded.length > 0) {
+                                    setExtraInfo((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id
+                                          ? {
+                                              ...x,
+                                              imageUrls: [...(x.imageUrls || []), ...uploaded].slice(0, 4),
+                                            }
+                                          : x
+                                      )
+                                    );
+                                  }
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+
+                        {(item.imageUrls || []).length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {(item.imageUrls || []).map((imgUrl, imgIdx) => (
+                              <div
+                                key={`${item.id}-img-${imgIdx}`}
+                                className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] shrink-0"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={imgUrl}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExtraInfo((prev) =>
+                                      prev.map((x) =>
+                                        x.id === item.id
+                                          ? {
+                                              ...x,
+                                              imageUrls: (x.imageUrls || []).filter(
+                                                (_, idx) => idx !== imgIdx
+                                              ),
+                                            }
+                                          : x
+                                      )
+                                    )
+                                  }
+                                  className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                                  title="ลบรูปนี้"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
