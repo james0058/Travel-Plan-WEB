@@ -242,132 +242,249 @@ export function playDoorOpenSound(): void {
   }, 500);
 }
 
+const warpWavUrlCache = new Map<string, string>();
+
+function encodeMonoWavBlobUrl(samples: Float32Array, sampleRate: number): string {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+}
+
+function getWarpWavUrl(mode: "enter" | "exit", isDark: boolean): string {
+  const key = `${isDark ? "dark" : "light"}:${mode}`;
+  const cached = warpWavUrlCache.get(key);
+  if (cached) return cached;
+
+  const sampleRate = 22050;
+  const duration = 1.4;
+  const len = Math.floor(sampleRate * duration);
+  const samples = new Float32Array(len);
+
+  if (isDark) {
+    let subPhase = 0;
+    let brown = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sampleRate;
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.08 * white) / 1.08;
+      // 3 sharp lightning crackle bursts (0-200ms)
+      let crackEnv = 0;
+      if (t < 0.038) crackEnv = Math.sin((t / 0.038) * Math.PI) * 0.42;
+      else if (t >= 0.045 && t < 0.085) crackEnv = Math.sin(((t - 0.045) / 0.04) * Math.PI) * 0.32;
+      else if (t >= 0.092 && t < 0.145) crackEnv = Math.sin(((t - 0.092) / 0.053) * Math.PI) * 0.24;
+
+      // Sub-bass thunderclap drop (96Hz -> 26Hz)
+      let sub = 0;
+      if (t >= 0.03 && t < 0.6) {
+        const st = (t - 0.03) / 0.57;
+        const freq = (mode === "enter" ? 96 : 82) * Math.pow(26 / 96, st);
+        subPhase += (2 * Math.PI * freq) / sampleRate;
+        const subEnv = st < 0.06 ? st / 0.06 : Math.pow(1 - st, 1.8);
+        sub = Math.sin(subPhase) * subEnv * 0.42;
+      }
+
+      // Rolling thunder tail
+      const rumbleEnv =
+        t < 0.06 ? 0 : t < 0.2 ? ((t - 0.06) / 0.14) * 0.32 : Math.max(0, 0.32 * (1 - (t - 0.2) / 1.2));
+      const lfo = 0.78 + 0.22 * Math.sin(2 * Math.PI * 6.5 * t);
+      samples[i] = white * crackEnv + sub + brown * 2.8 * rumbleEnv * lfo;
+    }
+  } else {
+    const notes =
+      mode === "enter"
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : [1046.5, 987.77, 783.99, 659.25, 523.25];
+    let brown = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sampleRate;
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.08 * white) / 1.08;
+      const windEnv = t < 0.24 ? (t / 0.24) * 0.18 : Math.max(0, 0.18 * (1 - (t - 0.24) / 1.16));
+      let chime = 0;
+      for (let n = 0; n < notes.length; n++) {
+        const start = 0.14 + n * 0.165;
+        if (t >= start && t < start + 0.45) {
+          const nt = t - start;
+          const env = nt < 0.03 ? nt / 0.03 : Math.pow(1 - nt / 0.45, 2);
+          chime += Math.sin(2 * Math.PI * notes[n] * nt) * env * 0.09;
+        }
+      }
+      samples[i] = brown * 2.2 * windEnv + chime;
+    }
+  }
+
+  const url = encodeMonoWavBlobUrl(samples, sampleRate);
+  warpWavUrlCache.set(key, url);
+  return url;
+}
+
+function playWarpViaWebAudio(ctx: AudioContext, mode: "enter" | "exit", isDark: boolean): void {
+  try {
+    const t = ctx.currentTime;
+    if (isDark) {
+      const crackNoise = ctx.createBufferSource();
+      crackNoise.buffer = getWhiteNoiseBuffer(ctx);
+      const crackBand = ctx.createBiquadFilter();
+      crackBand.type = "bandpass";
+      crackBand.Q.value = 1.6;
+      crackBand.frequency.setValueAtTime(mode === "enter" ? 2400 : 1900, t);
+      crackBand.frequency.exponentialRampToValueAtTime(680, t + 0.16);
+      const crackGain = ctx.createGain();
+      crackGain.gain.setValueAtTime(0.001, t);
+      crackGain.gain.linearRampToValueAtTime(0.38, t + 0.008);
+      crackGain.gain.exponentialRampToValueAtTime(0.04, t + 0.038);
+      crackGain.gain.linearRampToValueAtTime(0.3, t + 0.048);
+      crackGain.gain.exponentialRampToValueAtTime(0.03, t + 0.082);
+      crackGain.gain.linearRampToValueAtTime(0.22, t + 0.095);
+      crackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      crackNoise.connect(crackBand);
+      crackBand.connect(crackGain);
+      crackGain.connect(ctx.destination);
+      crackNoise.start(t);
+      crackNoise.stop(t + 0.22);
+
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = "sine";
+      subOsc.frequency.setValueAtTime(mode === "enter" ? 96 : 82, t + 0.03);
+      subOsc.frequency.exponentialRampToValueAtTime(26, t + 0.58);
+      subGain.gain.setValueAtTime(0.001, t + 0.03);
+      subGain.gain.linearRampToValueAtTime(0.42, t + 0.065);
+      subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      subOsc.connect(subGain);
+      subGain.connect(ctx.destination);
+      subOsc.start(t + 0.03);
+      subOsc.stop(t + 0.62);
+
+      const rumble = ctx.createBufferSource();
+      rumble.buffer = getNoiseBuffer(ctx);
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.setValueAtTime(340, t + 0.08);
+      lowpass.frequency.exponentialRampToValueAtTime(80, t + 1.42);
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.setValueAtTime(0.001, t + 0.06);
+      rumbleGain.gain.linearRampToValueAtTime(0.3, t + 0.18);
+      rumbleGain.gain.linearRampToValueAtTime(0.18, t + 0.72);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.001, t + 1.44);
+
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(6.5, t + 0.1);
+      lfoGain.gain.setValueAtTime(0.06, t + 0.1);
+      lfo.connect(lfoGain);
+      lfoGain.connect(rumbleGain.gain);
+
+      rumble.connect(lowpass);
+      lowpass.connect(rumbleGain);
+      rumbleGain.connect(ctx.destination);
+      rumble.start(t + 0.06);
+      lfo.start(t + 0.06);
+      rumble.stop(t + 1.46);
+      lfo.stop(t + 1.46);
+      return;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = getNoiseBuffer(ctx);
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 2.6;
+    if (mode === "enter") {
+      band.frequency.setValueAtTime(260, t);
+      band.frequency.exponentialRampToValueAtTime(1650, t + 0.72);
+      band.frequency.exponentialRampToValueAtTime(480, t + 1.42);
+    } else {
+      band.frequency.setValueAtTime(1250, t);
+      band.frequency.exponentialRampToValueAtTime(320, t + 1.38);
+    }
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.001, t);
+    noiseGain.gain.linearRampToValueAtTime(0.13, t + 0.24);
+    noiseGain.gain.linearRampToValueAtTime(0.15, t + 0.78);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 1.42);
+    noise.connect(band);
+    band.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(t);
+    noise.stop(t + 1.46);
+
+    const notes =
+      mode === "enter"
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : [1046.5, 987.77, 783.99, 659.25, 523.25];
+
+    notes.forEach((freq, idx) => {
+      const start = t + 0.16 + idx * 0.165;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.075, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.48);
+    });
+  } catch {
+    // Ignore audio errors
+  }
+}
+
 /**
- * Plays a swirling floral vortex portal whoosh + pastel chime for login/logout transitions.
+ * Plays a swirling floral vortex portal whoosh + pastel chime (Light Mode)
+ * or lightning strike + rolling thunder (Dark Mode) for login/logout/arrival transitions.
  */
 export function playFloralPortalSound(mode: "enter" | "exit"): void {
-  runWithAudioContext((ctx) => {
+  const isDark = isDarkThemeActive();
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === "running") {
+    playWarpViaWebAudio(ctx, mode, isDark);
+    return;
+  }
+
+  // On Refresh / cold open where AudioContext is suspended, try HTMLAudioElement first
+  // (browsers allow <audio> autoplay via Media Engagement Index or Site Sound permission)
+  if (typeof Audio !== "undefined") {
     try {
-      const t = ctx.currentTime;
-      const isDark = isDarkThemeActive();
-
-      if (isDark) {
-        // 1. High-voltage lightning crackle (white noise bursts)
-        const crackNoise = ctx.createBufferSource();
-        crackNoise.buffer = getWhiteNoiseBuffer(ctx);
-        const crackBand = ctx.createBiquadFilter();
-        crackBand.type = "bandpass";
-        crackBand.Q.value = 1.6;
-        crackBand.frequency.setValueAtTime(mode === "enter" ? 2400 : 1900, t);
-        crackBand.frequency.exponentialRampToValueAtTime(680, t + 0.16);
-        const crackGain = ctx.createGain();
-        crackGain.gain.setValueAtTime(0.001, t);
-        crackGain.gain.linearRampToValueAtTime(0.38, t + 0.008);
-        crackGain.gain.exponentialRampToValueAtTime(0.04, t + 0.038);
-        crackGain.gain.linearRampToValueAtTime(0.3, t + 0.048);
-        crackGain.gain.exponentialRampToValueAtTime(0.03, t + 0.082);
-        crackGain.gain.linearRampToValueAtTime(0.22, t + 0.095);
-        crackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-        crackNoise.connect(crackBand);
-        crackBand.connect(crackGain);
-        crackGain.connect(ctx.destination);
-        crackNoise.start(t);
-        crackNoise.stop(t + 0.22);
-
-        // 2. Thunderclap sub-bass impact
-        const subOsc = ctx.createOscillator();
-        const subGain = ctx.createGain();
-        subOsc.type = "sine";
-        subOsc.frequency.setValueAtTime(mode === "enter" ? 96 : 82, t + 0.03);
-        subOsc.frequency.exponentialRampToValueAtTime(26, t + 0.58);
-        subGain.gain.setValueAtTime(0.001, t + 0.03);
-        subGain.gain.linearRampToValueAtTime(0.42, t + 0.065);
-        subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-        subOsc.connect(subGain);
-        subGain.connect(ctx.destination);
-        subOsc.start(t + 0.03);
-        subOsc.stop(t + 0.62);
-
-        // 3. Rolling thunder rumble tail with LFO modulation
-        const rumble = ctx.createBufferSource();
-        rumble.buffer = getNoiseBuffer(ctx);
-        const lowpass = ctx.createBiquadFilter();
-        lowpass.type = "lowpass";
-        lowpass.frequency.setValueAtTime(340, t + 0.08);
-        lowpass.frequency.exponentialRampToValueAtTime(80, t + 1.42);
-        const rumbleGain = ctx.createGain();
-        rumbleGain.gain.setValueAtTime(0.001, t + 0.06);
-        rumbleGain.gain.linearRampToValueAtTime(0.3, t + 0.18);
-        rumbleGain.gain.linearRampToValueAtTime(0.18, t + 0.72);
-        rumbleGain.gain.exponentialRampToValueAtTime(0.001, t + 1.44);
-
-        const lfo = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfo.type = "sine";
-        lfo.frequency.setValueAtTime(6.5, t + 0.1);
-        lfoGain.gain.setValueAtTime(0.06, t + 0.1);
-        lfo.connect(lfoGain);
-        lfoGain.connect(rumbleGain.gain);
-
-        rumble.connect(lowpass);
-        lowpass.connect(rumbleGain);
-        rumbleGain.connect(ctx.destination);
-        rumble.start(t + 0.06);
-        lfo.start(t + 0.06);
-        rumble.stop(t + 1.46);
-        lfo.stop(t + 1.46);
-        return;
+      const audio = new Audio(getWarpWavUrl(mode, isDark));
+      audio.volume = 0.85;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          runWithAudioContext((readyCtx) => playWarpViaWebAudio(readyCtx, mode, isDark), 1350);
+        });
       }
-
-      // 1. Swirling flower-wind whoosh (bandpass noise sweep)
-      const noise = ctx.createBufferSource();
-      noise.buffer = getNoiseBuffer(ctx);
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.Q.value = 2.6;
-      if (mode === "enter") {
-        band.frequency.setValueAtTime(260, t);
-        band.frequency.exponentialRampToValueAtTime(1650, t + 0.72);
-        band.frequency.exponentialRampToValueAtTime(480, t + 1.42);
-      } else {
-        band.frequency.setValueAtTime(1250, t);
-        band.frequency.exponentialRampToValueAtTime(320, t + 1.38);
-      }
-      const noiseGain = ctx.createGain();
-      noiseGain.gain.setValueAtTime(0.001, t);
-      noiseGain.gain.linearRampToValueAtTime(0.13, t + 0.24);
-      noiseGain.gain.linearRampToValueAtTime(0.15, t + 0.78);
-      noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 1.42);
-      noise.connect(band);
-      band.connect(noiseGain);
-      noiseGain.connect(ctx.destination);
-      noise.start(t);
-      noise.stop(t + 1.46);
-
-      // 2. Magical warp arpeggio peaking as destination settles & zooms in
-      const notes =
-        mode === "enter"
-          ? [523.25, 659.25, 783.99, 1046.5, 1318.5] // C5 E5 G5 C6 E6
-          : [1046.5, 987.77, 783.99, 659.25, 523.25]; // C6 B5 G5 E5 C5
-
-      notes.forEach((freq, idx) => {
-        const start = t + 0.16 + idx * 0.165;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, start);
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.075, start + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.48);
-      });
+      return;
     } catch {
-      // Ignore audio errors
+      // Fall through to Web Audio unlock
     }
-  }, 1350);
+  }
+
+  runWithAudioContext((readyCtx) => playWarpViaWebAudio(readyCtx, mode, isDark), 1350);
 }
 
 let lastUiSoundAt = 0;
