@@ -254,7 +254,7 @@ function DarkCountdownIcon({ kind }: { kind: TripTimelineKind }) {
   );
 }
 
-function LightTrailingAccent() {
+function OngoingTrailingAccent() {
   return (
     <svg
       viewBox="0 0 20 20"
@@ -281,25 +281,6 @@ function LightTrailingAccent() {
   );
 }
 
-function DarkTrailingAccent() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="w-3.5 h-3.5 shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M8 2L9.3 6.7L14 8L9.3 9.3L8 14L6.7 9.3L2 8L6.7 6.7Z"
-        fill="#34D399"
-        stroke="#E5E7EB"
-        strokeWidth="0.7"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export default function TripCountdownBadge({ kind, label }: TripCountdownBadgeProps) {
   const { isDark } = useTheme();
 
@@ -308,7 +289,7 @@ export default function TripCountdownBadge({ kind, label }: TripCountdownBadgePr
       <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#E5E7EB] cursor-default select-none whitespace-nowrap shrink-0">
         <DarkCountdownIcon kind={kind} />
         <span>{label}</span>
-        {kind === "ongoing" && <DarkTrailingAccent />}
+        {kind === "ongoing" && <OngoingTrailingAccent />}
       </span>
     );
   }
@@ -319,7 +300,7 @@ export default function TripCountdownBadge({ kind, label }: TripCountdownBadgePr
     >
       <LightCountdownIcon kind={kind} />
       <span>{label}</span>
-      {kind === "ongoing" && <LightTrailingAccent />}
+      {kind === "ongoing" && <OngoingTrailingAccent />}
     </span>
   );
 }
