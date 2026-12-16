@@ -262,11 +262,11 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
         crackBand.frequency.exponentialRampToValueAtTime(680, t + 0.16);
         const crackGain = ctx.createGain();
         crackGain.gain.setValueAtTime(0.001, t);
-        crackGain.gain.linearRampToValueAtTime(0.28, t + 0.008);
-        crackGain.gain.exponentialRampToValueAtTime(0.03, t + 0.038);
-        crackGain.gain.linearRampToValueAtTime(0.22, t + 0.048);
-        crackGain.gain.exponentialRampToValueAtTime(0.02, t + 0.082);
-        crackGain.gain.linearRampToValueAtTime(0.16, t + 0.095);
+        crackGain.gain.linearRampToValueAtTime(0.38, t + 0.008);
+        crackGain.gain.exponentialRampToValueAtTime(0.04, t + 0.038);
+        crackGain.gain.linearRampToValueAtTime(0.3, t + 0.048);
+        crackGain.gain.exponentialRampToValueAtTime(0.03, t + 0.082);
+        crackGain.gain.linearRampToValueAtTime(0.22, t + 0.095);
         crackGain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
         crackNoise.connect(crackBand);
         crackBand.connect(crackGain);
@@ -281,7 +281,7 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
         subOsc.frequency.setValueAtTime(mode === "enter" ? 96 : 82, t + 0.03);
         subOsc.frequency.exponentialRampToValueAtTime(26, t + 0.58);
         subGain.gain.setValueAtTime(0.001, t + 0.03);
-        subGain.gain.linearRampToValueAtTime(0.32, t + 0.065);
+        subGain.gain.linearRampToValueAtTime(0.42, t + 0.065);
         subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
         subOsc.connect(subGain);
         subGain.connect(ctx.destination);
@@ -297,8 +297,8 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
         lowpass.frequency.exponentialRampToValueAtTime(80, t + 1.42);
         const rumbleGain = ctx.createGain();
         rumbleGain.gain.setValueAtTime(0.001, t + 0.06);
-        rumbleGain.gain.linearRampToValueAtTime(0.24, t + 0.18);
-        rumbleGain.gain.linearRampToValueAtTime(0.14, t + 0.72);
+        rumbleGain.gain.linearRampToValueAtTime(0.3, t + 0.18);
+        rumbleGain.gain.linearRampToValueAtTime(0.18, t + 0.72);
         rumbleGain.gain.exponentialRampToValueAtTime(0.001, t + 1.44);
 
         const lfo = ctx.createOscillator();
@@ -367,7 +367,7 @@ export function playFloralPortalSound(mode: "enter" | "exit"): void {
     } catch {
       // Ignore audio errors
     }
-  }, 500);
+  }, 1350);
 }
 
 let lastUiSoundAt = 0;
