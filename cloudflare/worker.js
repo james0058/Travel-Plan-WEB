@@ -2713,6 +2713,7 @@ async function handleWorkerRequest(request, env, ctx) {
           .trim()
           .toLowerCase();
         const countsOnly = url.searchParams.get("countsOnly") === "1";
+        const lite = url.searchParams.get("lite") === "1";
         const rawLimit = Number(
           url.searchParams.get("limit") || (emailFilter ? MAX_LOGS_PER_USER : 300)
         );
@@ -2721,7 +2722,9 @@ async function handleWorkerRequest(request, env, ctx) {
           Math.min(MAX_LOGS_PER_USER, Number.isFinite(rawLimit) ? rawLimit : 300)
         );
 
-        const { userCounts, totalCount } = await getActivityLogCountsInD1(env.DB);
+        const { userCounts, totalCount } = lite
+          ? { userCounts: {}, totalCount: 0 }
+          : await getActivityLogCountsInD1(env.DB);
         if (countsOnly) {
           return jsonResponse({
             ok: true,
@@ -2734,7 +2737,9 @@ async function handleWorkerRequest(request, env, ctx) {
 
         const rowsRes = emailFilter
           ? await env.DB.prepare(
-              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt,
+                      ip_address AS ipAddress, request_url AS requestUrl, http_method AS httpMethod,
+                      status_code AS statusCode, user_agent AS userAgent
                FROM activity_logs
                WHERE LOWER(actor_email) = ?
                ORDER BY created_at DESC
@@ -2743,7 +2748,9 @@ async function handleWorkerRequest(request, env, ctx) {
               .bind(emailFilter, limit)
               .all()
           : await env.DB.prepare(
-              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt
+              `SELECT id, action, actor_email AS actorEmail, actor_name AS actorName, detail, created_at AS createdAt,
+                      ip_address AS ipAddress, request_url AS requestUrl, http_method AS httpMethod,
+                      status_code AS statusCode, user_agent AS userAgent
                FROM activity_logs
                ORDER BY created_at DESC
                LIMIT ?`
@@ -2751,11 +2758,26 @@ async function handleWorkerRequest(request, env, ctx) {
               .bind(limit)
               .all();
 
+        let userTraces = {};
+        if (!lite) {
+          const tracesRes = await env.DB.prepare(
+            `SELECT LOWER(email) AS email, last_ip AS lastIp, last_url AS lastUrl,
+                    last_method AS lastMethod, last_user_agent AS lastUserAgent, last_seen_at AS lastSeenAt
+             FROM user_access_traces`
+          )
+            .all()
+            .catch(() => null);
+          for (const row of tracesRes?.results || []) {
+            if (row?.email) userTraces[row.email] = row;
+          }
+        }
+
         return jsonResponse({
           ok: true,
           logs: rowsRes?.results || [],
           userCounts,
           totalCount,
+          userTraces,
           maxPerUser: MAX_LOGS_PER_USER,
         });
       }
@@ -2767,6 +2789,8 @@ async function handleWorkerRequest(request, env, ctx) {
           : body?.log
           ? [body.log]
           : [];
+        const reqIp = request.headers.get("CF-Connecting-IP") || "";
+        const reqUa = request.headers.get("User-Agent") || "";
         const items = rawItems.map((it) => ({
           ...it,
           actorEmail: session.email,
@@ -2776,6 +2800,19 @@ async function handleWorkerRequest(request, env, ctx) {
           return jsonResponse({ error: "No logs provided" }, 400);
         }
         const inserted = await upsertActivityLogsAndTrimInD1(env.DB, items);
+        await env.DB.prepare(
+          `INSERT INTO user_access_traces (email, last_ip, last_url, last_method, last_user_agent, last_seen_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(email) DO UPDATE SET
+             last_ip = excluded.last_ip,
+             last_url = excluded.last_url,
+             last_method = excluded.last_method,
+             last_user_agent = excluded.last_user_agent,
+             last_seen_at = excluded.last_seen_at`
+        )
+          .bind(session.email.toLowerCase(), reqIp, url.pathname, request.method, reqUa, new Date().toISOString())
+          .run()
+          .catch(() => {});
         return jsonResponse({ ok: true, inserted });
       }
 
