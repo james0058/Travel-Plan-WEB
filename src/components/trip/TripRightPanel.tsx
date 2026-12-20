@@ -32,6 +32,7 @@ import TripRecapOverlay from "@/components/photos/TripRecapOverlay";
 import CoverImagePicker from "@/components/trip/CoverImagePicker";
 import DateRangePicker from "@/components/trip/DateRangePicker";
 import { ExpenseModal } from "@/components/trip/ExpenseModal";
+import ExpenseDetailModal from "@/components/trip/ExpenseDetailModal";
 import {
   MemberExpenseDetailModal,
   type BudgetSummaryView,
@@ -219,9 +220,14 @@ export default function TripRightPanel({
   const [payingFocusUserId, setPayingFocusUserId] = useState<string | undefined>(
     undefined
   );
-  const [expandedHistoryIds, setExpandedHistoryIds] = useState<
-    Record<string, boolean>
-  >({});
+  const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
+  const detailExpense = useMemo(
+    () =>
+      detailExpenseId
+        ? expenses.find((e) => e.id === detailExpenseId) ?? null
+        : null,
+    [expenses, detailExpenseId]
+  );
   const [budgetView, setBudgetView] = useState<BudgetSummaryView>("spent");
   const [detailMemberId, setDetailMemberId] = useState<string | null>(null);
 
@@ -1239,74 +1245,16 @@ export default function TripRightPanel({
                     })}
                   </div>
 
-                  {/* Collapsible Chronological Transfer History */}
-                  {(() => {
-                    const proofs = Object.values(exp.paymentProofs || {})
-                      .filter((p) => p.status !== "rejected")
-                      .sort(
-                        (a, b) =>
-                          new Date(a.uploadedAt).getTime() -
-                          new Date(b.uploadedAt).getTime()
-                      );
-                    if (proofs.length === 0) return null;
-                    const isExpanded = Boolean(expandedHistoryIds[exp.id]);
-                    return (
-                      <div className="pt-1 border-t border-dashed border-[#F0E2EC]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedHistoryIds((prev) => ({
-                              ...prev,
-                              [exp.id]: !prev[exp.id],
-                            }))
-                          }
-                          className="text-[11px] font-extrabold text-[#5B328A] hover:underline cursor-pointer"
-                        >
-                          {isExpanded ? "▾" : "▸"} ประวัติการโอน ({proofs.length})
-                        </button>
-                        {isExpanded && (
-                          <div className="mt-1.5 space-y-1">
-                            {proofs.map((p) => {
-                              const m = members.find((x) => x.userId === p.userId);
-                              const tLabel =
-                                p.transferTimeText ||
-                                new Date(p.uploadedAt).toLocaleString("th-TH", {
-                                  day: "numeric",
-                                  month: "short",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                });
-                              return (
-                                <button
-                                  key={p.userId}
-                                  type="button"
-                                  onClick={() => {
-                                    setPayingFocusUserId(p.userId);
-                                    setPayingExpenseId(exp.id);
-                                  }}
-                                  className="w-full text-left px-2.5 py-1.5 rounded-xl bg-[#FAF7FD] border border-[#EDE2FF] text-[11px] text-[#4A3B52] flex items-center justify-between gap-2 hover:border-[#C4B5FD] cursor-pointer"
-                                >
-                                  <span className="truncate">
-                                    <strong>
-                                      {m?.profile.displayName || p.senderName || "สมาชิก"}
-                                    </strong>
-                                    {p.sendingBankName ? ` • ${p.sendingBankName}` : ""}
-                                    {p.senderAccount ? ` (${p.senderAccount})` : ""}
-                                    {p.detectedAmount !== undefined
-                                      ? ` • ฿${p.detectedAmount.toLocaleString()}`
-                                      : ""}
-                                  </span>
-                                  <span className="text-[10px] text-[#7D6B88] shrink-0">
-                                    {tLabel}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                  {/* Bottom-right blue Detail button */}
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setDetailExpenseId(exp.id)}
+                      className="cartoon-btn px-3 py-1 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>รายละเอียด</span>
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -1602,6 +1550,22 @@ export default function TripRightPanel({
           }}
           onToggleSettled={onToggleExpenseSettled}
           onUpdateExpense={onUpdateExpense}
+        />
+      )}
+
+      {detailExpense && (
+        <ExpenseDetailModal
+          expense={detailExpense}
+          members={members}
+          currentUserId={currentUser.id}
+          isOwner={isOwner}
+          onClose={() => setDetailExpenseId(null)}
+          onOpenPay={(uid) => {
+            setPayingFocusUserId(uid);
+            setPayingExpenseId(detailExpense.id);
+          }}
+          onUpdateExpense={onUpdateExpense}
+          onToggleSettled={onToggleExpenseSettled}
         />
       )}
 
