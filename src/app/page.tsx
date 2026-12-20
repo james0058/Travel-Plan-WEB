@@ -25,6 +25,8 @@ import { PayExpenseModal } from "@/components/trip/PayExpenseModal";
 import TopNavbar from "@/components/trip/TopNavbar";
 import TripCountdownBadge from "@/components/trip/TripCountdownBadge";
 import TripRightPanel from "@/components/trip/TripRightPanel";
+import MiniPodiumWidget from "@/components/trip/MiniPodiumWidget";
+import { computeTripScoreboard } from "@/lib/utils/trip-scoreboard";
 import {
   useTripNotifications,
   type TripNotificationItem,
@@ -670,6 +672,11 @@ function HomePageContent() {
               tripCountries={activeTrip.countries}
               selectedPlaceId={selectedPlaceId}
               onSelectPlace={setSelectedPlaceId}
+              topLeftOverlay={
+                <MiniPodiumWidget
+                  entries={computeTripScoreboard(tripExpenses, tripMembers)}
+                />
+              }
             />
           </div>
 

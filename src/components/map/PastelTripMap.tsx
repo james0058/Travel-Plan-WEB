@@ -56,6 +56,7 @@ interface PastelTripMapProps {
   /** Highlight route trail & display photo-count Polaroid badges during Trip Recap Story. */
   recapMode?: boolean;
   recapPhotoCountByPlace?: Record<string, number>;
+  topLeftOverlay?: React.ReactNode;
 }
 
 type MapProps = Record<string, unknown>;
@@ -145,6 +146,15 @@ function getDistrictInfo(
 const DARK_ACTIVE_REGION_FILLS = ["#2D1017", "#33121A", "#280E14", "#36141D", "#2B1016"];
 const DARK_INACTIVE_REGION_FILLS = ["#12151B", "#161A22"];
 
+const DAY_BADGE_COLORS = [
+  "#FF5D8F",
+  "#0284C7",
+  "#10B981",
+  "#F59E0B",
+  "#8B5CF6",
+  "#EC4899",
+];
+
 export default memo(function PastelTripMap({
   places,
   tripCountries,
@@ -157,6 +167,7 @@ export default memo(function PastelTripMap({
   onProvinceChange,
   recapMode = false,
   recapPhotoCountByPlace,
+  topLeftOverlay,
 }: PastelTripMapProps) {
   const { isDark } = useTheme();
   const availableTabs = useMemo(() => {
@@ -818,6 +829,10 @@ export default memo(function PastelTripMap({
           <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-dashed border-white/85 z-[1]" />
         )}
 
+        {topLeftOverlay && (
+          <div className="absolute top-2.5 left-2.5 z-20">{topLeftOverlay}</div>
+        )}
+
         {isDark ? (
           <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col items-center gap-0.5 text-[10px] font-bold tracking-widest text-[#9CA3AF] opacity-75">
             <span className="text-[#D4AF37] text-xs leading-none">▲</span>
@@ -826,10 +841,12 @@ export default memo(function PastelTripMap({
         ) : (
           <>
             {/* Decorative Animated Cartoon Scenery (Clouds, Sun, Birds, Mountains, Balloon, Trees, Boat, Compass) */}
-            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
-              <CloudMascot className="w-12 h-8" />
-              <CartoonBird className="w-7 h-6 animate-fly-plane -mt-3" color="#FFD166" />
-            </div>
+            {!topLeftOverlay && (
+              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1 opacity-90">
+                <CloudMascot className="w-12 h-8" />
+                <CartoonBird className="w-7 h-6 animate-fly-plane -mt-3" color="#FFD166" />
+              </div>
+            )}
             <div className="pointer-events-none absolute top-2.5 right-3 flex items-center gap-1.5 opacity-95">
               <CartoonBird className="w-6 h-5 animate-bounce-soft mt-2" color="#FFB5CC" />
               <CartoonSun className="w-10 h-10 animate-wiggle-cute" />
@@ -1694,8 +1711,35 @@ export default memo(function PastelTripMap({
 
             {/* LAYER 2 (OR WORLD FALLBACK) PLACE PINS */}
             {(selectedProvince || activeCountry === "OTHER") &&
-              (selectedProvince ? provincePlaces : countryPlaces).map(
-                (place, i) => {
+              (() => {
+                const layerPlaces = selectedProvince
+                  ? provincePlaces
+                  : countryPlaces;
+                const plannedOrderMap = new Map<
+                  string,
+                  { order: number; dayNumber: number }
+                >();
+                if (selectedProvince) {
+                  layerPlaces
+                    .filter((p) => p.dayNumber !== null)
+                    .sort(
+                      (a, b) =>
+                        (a.dayNumber ?? 999) - (b.dayNumber ?? 999) ||
+                        (a.startTime || "99:99").localeCompare(
+                          b.startTime || "99:99"
+                        ) ||
+                        (a.createdAt || "").localeCompare(b.createdAt || "")
+                    )
+                    .forEach((p, idx) => {
+                      plannedOrderMap.set(p.id, {
+                        order: idx + 1,
+                        dayNumber: p.dayNumber!,
+                      });
+                    });
+                }
+
+                return layerPlaces.map((place, i) => {
+                  const orderInfo = plannedOrderMap.get(place.id);
                   const pt = projection([place.lng, place.lat]);
                   if (!pt) return null;
                   const cat = PLACE_CATEGORIES[place.category];
@@ -1839,6 +1883,31 @@ export default memo(function PastelTripMap({
                           {displayEmoji}
                         </text>
                       </g>
+                      {orderInfo && (
+                        <g transform="translate(-8.5, -26.5)">
+                          <circle
+                            r={6.2}
+                            fill={
+                              DAY_BADGE_COLORS[
+                                Math.max(0, orderInfo.dayNumber - 1) %
+                                  DAY_BADGE_COLORS.length
+                              ]
+                            }
+                            stroke="#FFFFFF"
+                            strokeWidth={1.5}
+                          />
+                          <text
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            y={0.5}
+                            fill="#FFFFFF"
+                            fontSize="7.5"
+                            fontWeight="800"
+                          >
+                            {orderInfo.order}
+                          </text>
+                        </g>
+                      )}
                       {placePhotoCount > 0 && (
                         <g transform="translate(12, -26)">
                           <rect
@@ -1864,8 +1933,8 @@ export default memo(function PastelTripMap({
                       )}
                     </g>
                   );
-                }
-              )}
+                });
+              })()}
           </svg>
         )}
 

@@ -49,6 +49,7 @@ function parseTlvMap(raw: string): Map<string, string> {
 
 export interface ParsedSlipQr {
   qrValid: boolean;
+  rawPayload?: string;
   sendingBankCode?: string;
   sendingBankName?: string;
   transRef?: string;
@@ -84,6 +85,7 @@ export function parseThaiSlipQrPayload(raw: string): ParsedSlipQr {
 
   return {
     qrValid: Boolean(transRef),
+    rawPayload: trimmed,
     sendingBankCode,
     sendingBankName,
     transRef,
@@ -303,6 +305,81 @@ export async function verifyThaiBankSlip(params: {
         sendingBankCode: qr.sendingBankCode,
         sendingBankName: qr.sendingBankName,
       };
+    }
+  }
+
+  if (qr.qrValid && qr.rawPayload) {
+    params.onStep?.("กำลังตรวจสอบสลิปกับ SlipOK...");
+    try {
+      const apiRes = await fetch("/api/verify-slip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          qrPayload: qr.rawPayload,
+          expectedAmount: params.expectedAmount,
+        }),
+      });
+      const apiJson = (await apiRes.json().catch(() => null)) as {
+        configured?: boolean;
+        verified?: boolean;
+        fallback?: boolean;
+        code?: number;
+        message?: string;
+        data?: {
+          transRef?: string;
+          sendingBankCode?: string;
+          senderName?: string;
+          senderAccount?: string;
+          detectedAmount?: number;
+          transferTimeText?: string;
+        };
+      } | null;
+
+      if (apiJson?.configured && apiJson.verified && apiJson.data) {
+        const d = apiJson.data;
+        const bankCode = d.sendingBankCode || qr.sendingBankCode;
+        return {
+          ok: true,
+          status: "auto_verified",
+          qrValid: true,
+          transRef: d.transRef || qr.transRef,
+          sendingBankCode: bankCode,
+          sendingBankName: bankCode
+            ? BOT_BANK_NAMES[bankCode] || qr.sendingBankName
+            : qr.sendingBankName,
+          senderName: d.senderName,
+          senderAccount: d.senderAccount,
+          detectedAmount: d.detectedAmount,
+          transferTimeText: d.transferTimeText,
+          note: "ยืนยันสลิปแท้ผ่าน SlipOK ✓",
+        };
+      }
+
+      if (apiJson?.configured && !apiJson.verified && !apiJson.fallback) {
+        if (apiJson.code === 1012) {
+          return {
+            ok: false,
+            duplicateError:
+              apiJson.message || "สลิปนี้ถูกใช้งานไปแล้วในระบบ (SlipOK)",
+            status: "rejected",
+            qrValid: true,
+            transRef: qr.transRef,
+            sendingBankCode: qr.sendingBankCode,
+            sendingBankName: qr.sendingBankName,
+          };
+        }
+        return {
+          ok: true,
+          status: "pending_review",
+          qrValid: true,
+          transRef: qr.transRef,
+          sendingBankCode: qr.sendingBankCode,
+          sendingBankName: qr.sendingBankName,
+          note: apiJson.message || "รอเจ้าของบิลตรวจสอบ (SlipOK)",
+        };
+      }
+    } catch {
+      // Fall back to local Mini-QR + OCR
     }
   }
 
