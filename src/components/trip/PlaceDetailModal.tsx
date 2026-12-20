@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   Check,
@@ -8,8 +8,11 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  Edit3,
   ExternalLink,
   Heart,
+  ImagePlus,
+  Loader2,
   MapPin,
   Receipt,
   Sparkles,
@@ -22,17 +25,34 @@ import {
   getPlaceExtraEntries,
 } from "@/lib/constants/place-extra-topics";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import { getPlacePhotoSrc } from "@/lib/utils/maps-url";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
-import type { Place, Trip, TripExpense, TripMember } from "@/types/trip";
+import {
+  connectGoogleDrivePopup,
+  uploadImageToGoogleDrive,
+} from "@/lib/utils/upload-image";
+import type {
+  Place,
+  Trip,
+  TripExpense,
+  TripMember,
+  TripPhoto,
+  UserProfile,
+} from "@/types/trip";
 
 interface PlaceDetailModalProps {
   place: Place;
   trip: Trip;
   members: TripMember[];
   expenses: TripExpense[];
-  currentUserId: string;
+  placePhotos: TripPhoto[];
+  currentUser: UserProfile;
+  googleClientId: string;
+  canEdit: boolean;
   onClose: () => void;
+  onEdit: (place: Place) => void;
   onToggleVote: (placeId: string) => void;
+  onUpdatePlace: (placeId: string, patch: Partial<Place>) => void;
 }
 
 interface LightboxState {
@@ -45,18 +65,58 @@ export default function PlaceDetailModal({
   trip,
   members,
   expenses,
-  currentUserId,
+  placePhotos,
+  currentUser,
+  googleClientId,
+  canEdit,
   onClose,
+  onEdit,
   onToggleVote,
+  onUpdatePlace,
 }: PlaceDetailModalProps) {
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
+
+  // Hero Carousel State
+  const [failedHeroUrls, setFailedHeroUrls] = useState<Record<string, boolean>>({});
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  // ExtraInfo Google Drive Upload State
+  const [uploadingTopicId, setUploadingTopicId] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const [needsDriveConnect, setNeedsDriveConnect] = useState(false);
+  const [connectingDrive, setConnectingDrive] = useState(false);
 
   const cat = PLACE_CATEGORIES[place.category];
   const dayDate =
     place.dayNumber !== null
       ? formatTripDayDate(trip.startDate, place.dayNumber, { withWeekday: true })
       : "";
+
+  // Build deduplicated Hero Carousel URLs: 1st Google Maps/cover photo + linked Drive album photos
+  const heroUrls = useMemo(() => {
+    const list: string[] = [];
+    const primary = getPlacePhotoSrc(place);
+    if (primary) list.push(primary);
+    for (const p of placePhotos) {
+      const driveUrl = `/api/drive-photo/${encodeURIComponent(p.id)}?size=w1000`;
+      if (!list.includes(driveUrl)) list.push(driveUrl);
+    }
+    return list.filter((u) => !failedHeroUrls[u]);
+  }, [place, placePhotos, failedHeroUrls]);
+
+  const activeSlideIndex =
+    heroUrls.length > 0 ? Math.min(slideIndex, heroUrls.length - 1) : 0;
+
+  useEffect(() => {
+    if (heroUrls.length <= 1 || isPaused || lightbox) return;
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % heroUrls.length);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [heroUrls.length, isPaused, lightbox]);
 
   const extraItems = useMemo(
     () =>
@@ -86,7 +146,7 @@ export default function PlaceDetailModal({
     [place.voterIds, members]
   );
 
-  const hasVoted = place.voterIds.includes(currentUserId);
+  const hasVoted = place.voterIds.includes(currentUser.id);
 
   const createdLabel = useMemo(() => {
     if (!place.createdAt) return "";
@@ -110,6 +170,78 @@ export default function PlaceDetailModal({
     }
   };
 
+  const handleUploadTopicImages = async (
+    topicId: string,
+    topicKey: string,
+    topicLabel: string,
+    files: FileList | null
+  ) => {
+    if (!files || files.length === 0 || !canEdit) return;
+    const currentList = place.extraInfo || [];
+    const target = currentList.find((x) => x.id === topicId);
+    if (!target) return;
+
+    const existing = target.imageUrls || [];
+    const remaining = Math.max(0, 4 - existing.length);
+    if (remaining === 0) return;
+
+    const picked = Array.from(files).slice(0, remaining);
+    setUploadError("");
+    setNeedsDriveConnect(false);
+    setUploadingTopicId(topicId);
+    try {
+      const results = await Promise.all(
+        picked.map((file) =>
+          uploadImageToGoogleDrive({
+            file,
+            tripId: trip.id,
+            tripTitle: trip.title,
+            placeId: place.id,
+            uploaderName: currentUser.displayName,
+            uploaderAvatarUrl: currentUser.avatarUrl,
+            prefix: topicKey,
+            caption: topicLabel,
+          })
+        )
+      );
+      const uploaded = results
+        .map((r) => r.url)
+        .filter((u): u is string => Boolean(u));
+      const needDrive = results.some((r) => r.driveNotConnected);
+      const firstError = results.find((r) => !r.url && r.error)?.error;
+
+      if (needDrive) setNeedsDriveConnect(true);
+      if (firstError) setUploadError(firstError);
+
+      if (uploaded.length > 0) {
+        const nextExtraInfo = currentList.map((item) =>
+          item.id === topicId
+            ? {
+                ...item,
+                imageUrls: [...(item.imageUrls || []), ...uploaded].slice(0, 4),
+              }
+            : item
+        );
+        onUpdatePlace(place.id, { extraInfo: nextExtraInfo });
+      }
+    } finally {
+      setUploadingTopicId(null);
+    }
+  };
+
+  const handleRemoveTopicImage = (topicId: string, imgIdx: number) => {
+    if (!canEdit) return;
+    const nextExtraInfo = (place.extraInfo || []).map((item) =>
+      item.id === topicId
+        ? {
+            ...item,
+            imageUrls: (item.imageUrls || []).filter((_, i) => i !== imgIdx),
+          }
+        : item
+    );
+    onUpdatePlace(place.id, { extraInfo: nextExtraInfo });
+  };
+
   const locationText = [
     place.districtName,
     place.provinceName || place.countryName,
@@ -119,20 +251,15 @@ export default function PlaceDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[1px] flex items-end md:items-stretch md:justify-end"
+      className="fixed inset-0 z-50 bg-[#4A3B52]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="cartoon-card w-full md:w-[460px] lg:w-[500px] max-h-[90vh] md:max-h-none md:h-full flex flex-col overflow-hidden bg-[#FFFDF9] border-t-2 md:border-t-0 md:border-l-2 border-[#FFD6E8] rounded-t-3xl md:rounded-none md:rounded-l-3xl shadow-2xl animate-pop-in"
+        className="cartoon-card w-full max-w-lg sm:max-w-xl max-h-[90vh] flex flex-col overflow-hidden bg-[#FFFDF9] border-2 border-[#FFD6E8] rounded-3xl shadow-2xl animate-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Mobile drag handle */}
-        <div className="md:hidden pt-2 pb-0.5 flex justify-center shrink-0">
-          <div className="w-10 h-1 rounded-full bg-[#E8D5E5]" />
-        </div>
-
-        {/* Sticky Header */}
-        <div className="px-4 sm:px-5 py-3 border-b border-[#F5D0E2] flex items-center justify-between gap-3 shrink-0 bg-[#FFFDF9]">
+        {/* Sticky Header: Title + tiny category on left, Blue Edit + Close X on right */}
+        <div className="px-4 sm:px-5 py-3 border-b border-[#F5D0E2] flex items-center justify-between gap-2 shrink-0 bg-[#FFFDF9]">
           <div className="min-w-0">
             <h3 className="text-base sm:text-lg font-extrabold text-[#4A3B52] truncate">
               {safeDecodeText(place.name)}
@@ -141,31 +268,124 @@ export default function PlaceDetailModal({
               {cat.labelTh}
             </span>
           </div>
-          <button
-            type="button"
-            data-ui-sound="close"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="ปิด"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(place);
+                }}
+                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>แก้ไข</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-ui-sound="close"
+              onClick={onClose}
+              className="w-8 h-8 rounded-full bg-[#FFE3EC] hover:bg-[#FFD6E8] text-[#9D2B54] flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="ปิด"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Single-Column Read-Only Scrollable Body */}
+        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {/* Cover Banner (only if iconUrl exists) */}
-          {place.iconUrl && (
-            <div className="w-full h-40 sm:h-44 rounded-2xl overflow-hidden border border-[#FFD6E8] bg-[#FFF3B0]">
+          {/* Auto-Sliding Hero Photo Carousel */}
+          {heroUrls.length > 0 && (
+            <div
+              className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-[#FFD6E8] bg-[#FFF3B0] select-none"
+              onMouseEnter={() => setIsPaused(true)}
+              onMouseLeave={() => setIsPaused(false)}
+              onTouchStart={(e) => {
+                touchStartX.current = e.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartX.current === null || heroUrls.length <= 1) return;
+                const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+                const diff = endX - touchStartX.current;
+                touchStartX.current = null;
+                if (Math.abs(diff) < 35) return;
+                if (diff < 0) {
+                  setSlideIndex((prev) => (prev + 1) % heroUrls.length);
+                } else {
+                  setSlideIndex(
+                    (prev) => (prev - 1 + heroUrls.length) % heroUrls.length
+                  );
+                }
+              }}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={place.iconUrl}
+                src={heroUrls[activeSlideIndex]}
                 alt={safeDecodeText(place.name)}
-                className="w-full h-full object-cover cursor-zoom-in hover:scale-[1.02] transition-transform"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  const badUrl = heroUrls[activeSlideIndex];
+                  if (badUrl) {
+                    setFailedHeroUrls((prev) => ({ ...prev, [badUrl]: true }));
+                  }
+                }}
+                className="w-full h-full object-cover cursor-zoom-in transition-opacity duration-300"
                 onClick={() =>
-                  setLightbox({ urls: [place.iconUrl!], index: 0 })
+                  setLightbox({ urls: heroUrls, index: activeSlideIndex })
                 }
               />
+
+              {heroUrls.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSlideIndex(
+                        (prev) => (prev - 1 + heroUrls.length) % heroUrls.length
+                      );
+                    }}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center cursor-pointer"
+                    aria-label="รูปก่อนหน้า"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSlideIndex((prev) => (prev + 1) % heroUrls.length);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center cursor-pointer"
+                    aria-label="รูปถัดไป"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  {/* Centered Dot Indicators */}
+                  <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-xs">
+                    {heroUrls.map((_, idx) => (
+                      <button
+                        key={`hero-dot-${idx}`}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSlideIndex(idx);
+                        }}
+                        aria-label={`รูปที่ ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          idx === activeSlideIndex
+                            ? "w-4 bg-white"
+                            : "w-1.5 bg-white/55 hover:bg-white/80"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -268,25 +488,112 @@ export default function PlaceDetailModal({
             </div>
           )}
 
-          {/* Extra Info Items (read-only) */}
+          {/* Extra Info Items with "+ เพิ่มรูป" inline on Topic Title */}
           {extraItems.length > 0 && (
             <div className="space-y-2.5">
               <p className="text-xs font-extrabold text-[#5B328A] flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5 text-[#A855F7]" />
                 <span>ข้อมูลเพิ่มเติม</span>
               </p>
+
+              {uploadError && (
+                <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#991B1B]">
+                  <span>{uploadError}</span>
+                  <div className="flex items-center gap-2">
+                    {needsDriveConnect && (
+                      <button
+                        type="button"
+                        disabled={connectingDrive}
+                        onClick={async () => {
+                          setConnectingDrive(true);
+                          const res = await connectGoogleDrivePopup({
+                            googleClientId,
+                            userId: currentUser.id,
+                            userEmail: currentUser.email,
+                          });
+                          setConnectingDrive(false);
+                          if (res.ok) {
+                            setNeedsDriveConnect(false);
+                            setUploadError("");
+                          } else if (res.error) {
+                            setUploadError(res.error);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-[#6B21A8] hover:bg-[#581C87] text-white font-extrabold cursor-pointer disabled:opacity-60"
+                      >
+                        {connectingDrive
+                          ? "กำลังเชื่อมต่อ..."
+                          : "เชื่อมต่อ Google Drive"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setUploadError("")}
+                      className="font-bold hover:underline cursor-pointer"
+                    >
+                      ปิด
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-3">
                 {extraItems.map((item) => {
                   const entries = getPlaceExtraEntries(item);
                   const images = item.imageUrls || [];
+                  const topicLabel = getCanonicalTopicLabel(
+                    item.topicKey,
+                    item.label
+                  );
+                  const isUploading = uploadingTopicId === item.id;
                   return (
                     <div
                       key={item.id}
                       className="rounded-2xl border border-[#EDE2FF] bg-white p-3.5 space-y-2.5 shadow-xs"
                     >
-                      <p className="text-xs sm:text-sm font-extrabold text-[#5B328A]">
-                        {getCanonicalTopicLabel(item.topicKey, item.label)}
-                      </p>
+                      {/* Topic Header with inline "+ เพิ่มรูป" */}
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs sm:text-sm font-extrabold text-[#5B328A] truncate">
+                          {topicLabel}
+                        </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[11px] font-bold text-[#7D6B88]">
+                            📷 {images.length}/4
+                          </span>
+                          {canEdit && images.length < 4 && (
+                            <label className="cartoon-btn px-2.5 py-1 rounded-full bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#6B21A8] border border-[#D8B4FE] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1">
+                              {isUploading ? (
+                                <>
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <span>อัปโหลด...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ImagePlus className="w-3 h-3" />
+                                  <span>+ เพิ่มรูป</span>
+                                </>
+                              )}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                disabled={isUploading}
+                                className="hidden"
+                                onChange={(e) => {
+                                  const files = e.target.files;
+                                  void handleUploadTopicImages(
+                                    item.id,
+                                    item.topicKey,
+                                    topicLabel,
+                                    files
+                                  );
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
 
                       {entries.length > 0 && (
                         <div className="space-y-1.5">
@@ -317,21 +624,34 @@ export default function PlaceDetailModal({
                       {images.length > 0 && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
                           {images.map((imgUrl, idx) => (
-                            <button
+                            <div
                               key={`${item.id}-detail-img-${idx}`}
-                              type="button"
-                              onClick={() =>
-                                setLightbox({ urls: images, index: idx })
-                              }
-                              className="aspect-square rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] cursor-zoom-in group"
+                              className="relative aspect-square rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] group"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={imgUrl}
                                 alt=""
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform"
+                                onClick={() =>
+                                  setLightbox({ urls: images, index: idx })
+                                }
                               />
-                            </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRemoveTopicImage(item.id, idx);
+                                  }}
+                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-black/90 text-white text-xs font-bold flex items-center justify-center cursor-pointer opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                  title="ลบรูปนี้"
+                                  aria-label="ลบรูปนี้"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
                           ))}
                         </div>
                       )}
@@ -429,6 +749,7 @@ export default function PlaceDetailModal({
           <img
             src={lightbox.urls[lightbox.index]}
             alt=""
+            referrerPolicy="no-referrer"
             className="max-w-full max-h-[88vh] rounded-2xl object-contain"
             onClick={(e) => e.stopPropagation()}
           />

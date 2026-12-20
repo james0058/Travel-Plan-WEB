@@ -82,6 +82,7 @@ interface TripRightPanelProps {
   onDeletePlace: (placeId: string) => void;
   onToggleVote: (placeId: string) => void;
   onMovePlaceToDay: (placeId: string, day: number | null) => void;
+  onUpdatePlace: (placeId: string, patch: Partial<Place>) => void;
   onAddExpense: (exp: Omit<TripExpense, "id" | "createdAt">) => void;
   onUpdateExpense: (id: string, patch: Partial<TripExpense>) => void;
   onToggleExpenseSettled: (expenseId: string, userId: string) => void;
@@ -113,6 +114,7 @@ export default function TripRightPanel({
   onDeletePlace,
   onToggleVote,
   onMovePlaceToDay,
+  onUpdatePlace,
   onAddExpense,
   onUpdateExpense,
   onToggleExpenseSettled,
@@ -1525,9 +1527,14 @@ export default function TripRightPanel({
           trip={trip}
           members={members}
           expenses={expenses}
-          currentUserId={currentUser.id}
+          placePhotos={photos.filter((p) => !p.isHidden && p.placeId === detailPlace.id)}
+          currentUser={currentUser}
+          googleClientId={googleClientId}
+          canEdit={isMember}
           onClose={() => setDetailPlaceId(null)}
+          onEdit={onEditPlace}
           onToggleVote={onToggleVote}
+          onUpdatePlace={onUpdatePlace}
         />
       )}
     </div>
