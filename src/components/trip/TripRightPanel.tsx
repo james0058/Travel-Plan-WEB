@@ -5,7 +5,6 @@ import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
 import PlaceDetailModal from "@/components/trip/PlaceDetailModal";
 import {
-  Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
@@ -1158,99 +1157,137 @@ export default function TripRightPanel({
                     </button>
                   )}
 
-                  {/* Per-member split status chips (skip 0-share members) */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeSplitUsers.map((uid) => {
-                      const mem = members.find((m) => m.userId === uid);
-                      const share = getExpenseMemberShare(exp, uid);
-                      const isPayer = uid === exp.paidBy;
-                      const settled = isExpenseMemberSettled(exp, uid);
-                      const proof = exp.paymentProofs?.[uid];
-                      const isPendingReview = !settled && proof?.status === "pending_review";
-                      const canOpenPay =
-                        !isPayer &&
-                        (uid === currentUser.id ||
+                  {/* Per-member split status chips (exclude payer, ranked by payment time) + inline Detail button */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(() => {
+                      const debtorUsers = activeSplitUsers.filter(
+                        (uid) => uid !== exp.paidBy
+                      );
+                      const getPaidMs = (uid: string): number => {
+                        const ts =
+                          exp.paymentProofs?.[uid]?.uploadedAt ||
+                          exp.paymentProofs?.[uid]?.reviewedAt ||
+                          exp.settledAt?.[uid];
+                        if (!ts) return Number.MAX_SAFE_INTEGER;
+                        const ms = new Date(ts).getTime();
+                        return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
+                      };
+                      const settledDebtors = debtorUsers
+                        .filter((uid) => isExpenseMemberSettled(exp, uid))
+                        .sort((a, b) => getPaidMs(a) - getPaidMs(b));
+                      const pendingDebtors = debtorUsers.filter(
+                        (uid) =>
+                          !isExpenseMemberSettled(exp, uid) &&
+                          exp.paymentProofs?.[uid]?.status === "pending_review"
+                      );
+                      const unpaidDebtors = debtorUsers.filter(
+                        (uid) =>
+                          !isExpenseMemberSettled(exp, uid) &&
+                          exp.paymentProofs?.[uid]?.status !== "pending_review"
+                      );
+                      const orderedDebtors = [
+                        ...settledDebtors,
+                        ...pendingDebtors,
+                        ...unpaidDebtors,
+                      ];
+
+                      return orderedDebtors.map((uid) => {
+                        const mem = members.find((m) => m.userId === uid);
+                        const share = getExpenseMemberShare(exp, uid);
+                        const settled = isExpenseMemberSettled(exp, uid);
+                        const proof = exp.paymentProofs?.[uid];
+                        const isPendingReview =
+                          !settled && proof?.status === "pending_review";
+                        const canOpenPay =
+                          uid === currentUser.id ||
                           currentUser.id === exp.paidBy ||
-                          isOwner);
-                      const shareLabel = share.toFixed(2).replace(/\.00$/, "");
+                          isOwner;
+                        const shareLabel = share.toFixed(2).replace(/\.00$/, "");
 
-                      if (isPayer) {
-                        return (
-                          <span
-                            key={uid}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF9DB] border border-[#FFE082] text-[11px] font-bold text-[#7A4E00]"
-                          >
-                            👑 {mem?.profile.displayName || "เพื่อน"} • {shareLabel}
-                          </span>
-                        );
-                      }
+                        if (settled) {
+                          const rank = settledDebtors.indexOf(uid) + 1;
+                          const rankBadge =
+                            rank === 1
+                              ? "🥇"
+                              : rank === 2
+                                ? "🥈"
+                                : rank === 3
+                                  ? "🥉"
+                                  : `#${rank}`;
+                          const chipStyle =
+                            rank === 1
+                              ? "bg-[#FFF8DC] border-[#F4A900] text-[#7A4E00]"
+                              : rank === 2
+                                ? "bg-[#F1F5F9] border-[#94A3B8] text-[#334155]"
+                                : rank === 3
+                                  ? "bg-[#FFF4EB] border-[#E08E52] text-[#7A3E12]"
+                                  : "bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]";
 
-                      if (settled) {
-                        return (
-                          <button
-                            key={uid}
-                            type="button"
-                            onClick={() => {
-                              setPayingFocusUserId(uid);
-                              setPayingExpenseId(exp.id);
-                            }}
-                            title="กดเพื่อดูสลิป / จัดการสถานะ"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D] cursor-pointer hover:brightness-95"
-                          >
-                            <Check className="w-3 h-3" />
-                            {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) จ่ายแล้ว
-                            {proof?.status === "auto_verified" ? " (Auto)" : ""}
-                          </button>
-                        );
-                      }
-
-                      if (isPendingReview) {
-                        return (
-                          <button
-                            key={uid}
-                            type="button"
-                            onClick={() => {
-                              setPayingFocusUserId(uid);
-                              setPayingExpenseId(exp.id);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#FCD34D] text-[11px] font-bold text-[#92400E] cursor-pointer hover:brightness-95"
-                          >
-                            ⏳ {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) รอตรวจสอบ
-                          </button>
-                        );
-                      }
-
-                      return (
-                        <span
-                          key={uid}
-                          className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-full bg-[#FFF0F6] border border-[#FFB5CC] text-[11px] font-bold text-[#9D2B54]"
-                        >
-                          <span>
-                            {mem?.profile.displayName || "เพื่อน"}: {shareLabel}
-                          </span>
-                          {canOpenPay && (
+                          return (
                             <button
+                              key={uid}
                               type="button"
                               onClick={() => {
                                 setPayingFocusUserId(uid);
                                 setPayingExpenseId(exp.id);
                               }}
-                              className="px-2 py-0.5 rounded-full bg-[#EDE2FF] border border-[#C4B5FD] text-[#5B328A] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
+                              title="กดเพื่อดูสลิป / จัดการสถานะ"
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer hover:brightness-95 ${chipStyle}`}
                             >
-                              จ่าย / แนบสลิป
+                              <span>{rankBadge}</span>
+                              <span>
+                                {mem?.profile.displayName || "เพื่อน"} ({shareLabel})
+                              </span>
+                              {proof?.status === "auto_verified" ? " Auto" : ""}
                             </button>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
+                          );
+                        }
 
-                  {/* Bottom-right blue Detail button */}
-                  <div className="flex justify-end pt-1">
+                        if (isPendingReview) {
+                          return (
+                            <button
+                              key={uid}
+                              type="button"
+                              onClick={() => {
+                                setPayingFocusUserId(uid);
+                                setPayingExpenseId(exp.id);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#FCD34D] text-[11px] font-bold text-[#92400E] cursor-pointer hover:brightness-95"
+                            >
+                              ⏳ {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) รอตรวจสอบ
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <span
+                            key={uid}
+                            className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 rounded-full bg-[#FFF0F6] border border-[#FFB5CC] text-[11px] font-bold text-[#9D2B54]"
+                          >
+                            <span>
+                              {mem?.profile.displayName || "เพื่อน"}: {shareLabel}
+                            </span>
+                            {canOpenPay && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPayingFocusUserId(uid);
+                                  setPayingExpenseId(exp.id);
+                                }}
+                                className="px-2 py-0.5 rounded-full bg-[#EDE2FF] border border-[#C4B5FD] text-[#5B328A] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
+                              >
+                                จ่าย / แนบสลิป
+                              </button>
+                            )}
+                          </span>
+                        );
+                      });
+                    })()}
+
                     <button
                       type="button"
                       onClick={() => setDetailExpenseId(exp.id)}
-                      className="cartoon-btn px-3 py-1 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                      className="cartoon-btn ml-auto px-3 py-1 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <span>รายละเอียด</span>
                     </button>
