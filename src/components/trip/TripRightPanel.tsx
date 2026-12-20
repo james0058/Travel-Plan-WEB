@@ -220,6 +220,7 @@ export default function TripRightPanel({
     undefined
   );
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
+  const [showScoreRules, setShowScoreRules] = useState(false);
   const detailExpense = useMemo(
     () =>
       detailExpenseId
@@ -354,6 +355,53 @@ export default function TripRightPanel({
   const detailMember = detailMemberId
     ? members.find((m) => m.userId === detailMemberId) || null
     : null;
+
+  const tripScoreboard = useMemo(() => {
+    const pointsByUser = new Map<string, number>();
+    const addPts = (uid: string, pts: number) => {
+      if (!uid || pts <= 0) return;
+      pointsByUser.set(uid, (pointsByUser.get(uid) || 0) + pts);
+    };
+    const getPaidMs = (exp: TripExpense, uid: string): number => {
+      const ts =
+        exp.paymentProofs?.[uid]?.uploadedAt ||
+        exp.paymentProofs?.[uid]?.reviewedAt ||
+        exp.settledAt?.[uid];
+      if (!ts) return Number.MAX_SAFE_INTEGER;
+      const ms = new Date(ts).getTime();
+      return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
+    };
+
+    for (const exp of expenses) {
+      addPts(exp.paidBy, 4);
+      const settledDebtors = (exp.splitAmong || [])
+        .filter(
+          (uid) =>
+            uid !== exp.paidBy &&
+            getExpenseMemberShare(exp, uid) > 0 &&
+            isExpenseMemberSettled(exp, uid)
+        )
+        .sort((a, b) => getPaidMs(exp, a) - getPaidMs(exp, b));
+
+      if (settledDebtors[0]) addPts(settledDebtors[0], 3);
+      if (settledDebtors[1]) addPts(settledDebtors[1], 2);
+      if (settledDebtors[2]) addPts(settledDebtors[2], 1);
+    }
+
+    return members
+      .map((m) => ({
+        member: m,
+        points: pointsByUser.get(m.userId) || 0,
+        amount: Math.round(budgetSummary.spentByMember.get(m.userId) || 0),
+      }))
+      .filter((x) => x.points > 0 || x.amount > 0)
+      .sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.amount - a.amount ||
+          a.member.profile.displayName.localeCompare(b.member.profile.displayName)
+      );
+  }, [expenses, members, budgetSummary.spentByMember]);
 
   const visibleBudgetMembers = useMemo(() => {
     return members
@@ -983,8 +1031,86 @@ export default function TripRightPanel({
               </div>
             </div>
 
-            {/* Per-member pills (only show > 0, clickable to open itemized list) */}
-            {visibleBudgetMembers.length > 0 ? (
+            {/* Per-member pills: Leaderboard in spent view, unpaid pills in unpaid view */}
+            {budgetView === "spent" ? (
+              tripScoreboard.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-[#7A4B2C]">
+                      🏆 อันดับสายเปย์ประจำทริป
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowScoreRules((v) => !v)}
+                      aria-label="กติกาคะแนน"
+                      title="ดูกติกาคะแนน"
+                      className="w-5 h-5 rounded-full bg-white/90 border border-[#CFA076] text-[#7A4B2C] text-[11px] font-extrabold flex items-center justify-center cursor-pointer hover:bg-[#FFF8F0]"
+                    >
+                      ?
+                    </button>
+                  </div>
+
+                  {showScoreRules && (
+                    <div className="px-3 py-2 rounded-2xl bg-white/90 border border-[#E6C7A8] text-[11px] font-bold text-[#6E4526]">
+                      👑 ออกเงินก่อน +4 • 🥇 จ่ายคนที่ 1 +3 • 🥈 คนที่ 2 +2 • 🥉 คนที่ 3 +1 • อื่นๆ 0 แต้ม
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {tripScoreboard.map(({ member: m, points, amount }, idx) => {
+                      const isSelf = m.userId === currentUser.id;
+                      const rank = idx + 1;
+                      const hasMedal = points > 0 && rank <= 3;
+                      const rankBadge =
+                        hasMedal && rank === 1
+                          ? "🥇"
+                          : hasMedal && rank === 2
+                            ? "🥈"
+                            : hasMedal && rank === 3
+                              ? "🥉"
+                              : `#${rank}`;
+                      const pillClass =
+                        hasMedal && rank === 1
+                          ? "rank-card-gold text-[#7A4E00]"
+                          : hasMedal && rank === 2
+                            ? "rank-card-silver text-[#334155]"
+                            : hasMedal && rank === 3
+                              ? "rank-card-bronze text-[#7A3E12]"
+                              : isSelf
+                                ? "bg-gradient-to-r from-[#FFF7EC] to-[#FFE7D0] border-2 border-[#B67B52] shadow-[0_2px_0_#C88A56] text-[#5C361B]"
+                                : "bg-white/95 border-2 border-[#E6C7A8] hover:border-[#B67B52] shadow-[0_2px_0_#E6C7A8] text-[#4A3B52]";
+
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setDetailMemberId(m.userId)}
+                          title="กดเพื่อดูรายการของคนนี้"
+                          className={`px-2.5 py-1.5 rounded-2xl text-[11px] flex items-center gap-1.5 transition-transform cursor-pointer hover:-translate-y-0.5 ${pillClass}`}
+                        >
+                          <span className="font-extrabold">{rankBadge}</span>
+                          <span className="font-bold">
+                            {m.profile.displayName}
+                            {isSelf ? " (ฉัน)" : ""}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-full bg-white/80 text-[10px] font-extrabold text-[#92400E]">
+                            ⭐ {points} แต้ม
+                          </span>
+                          <span className="font-extrabold text-[#8C522B]">
+                            {amount.toLocaleString()} {trip.currency}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[10px] font-bold text-[#8A5A36] flex items-center gap-1">
+                    <BrownBearIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>กดที่ชื่อตัวเองหรือเพื่อนเพื่อดูรายการบิลได้เลย ✨</span>
+                  </p>
+                </div>
+              ) : null
+            ) : visibleBudgetMembers.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="flex flex-wrap gap-1.5">
                   {visibleBudgetMembers.map(({ member: m, amount }) => {
@@ -1006,13 +1132,7 @@ export default function TripRightPanel({
                           {m.profile.displayName}
                           {isSelf ? " (ฉัน)" : ""}:
                         </span>
-                        <span
-                          className={`font-extrabold ${
-                            budgetView === "spent"
-                              ? "text-[#8C522B]"
-                              : "text-[#D6336C]"
-                          }`}
-                        >
+                        <span className="font-extrabold text-[#D6336C]">
                           {amount.toLocaleString()} {trip.currency}
                         </span>
                       </button>
@@ -1024,7 +1144,7 @@ export default function TripRightPanel({
                   <span>กดที่ชื่อตัวเองหรือเพื่อนเพื่อดูรายการบิลได้เลย ✨</span>
                 </p>
               </div>
-            ) : budgetView === "unpaid" && expenses.length > 0 ? (
+            ) : expenses.length > 0 ? (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D]">
                 <BrownBearIcon className="w-4 h-4" />
                 <span>✓ ไม่มีใครค้างจ่ายเลย เคลียร์ครบแล้ว!</span>
