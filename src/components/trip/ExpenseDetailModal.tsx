@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Check,
   Clock,
@@ -159,31 +159,6 @@ export default function ExpenseDetailModal({
 
   const totalDebtors = settledRows.length + waitingRows.length;
 
-  useEffect(() => {
-    if (settledRows.length === 0) return;
-    let active = true;
-    import("canvas-confetti")
-      .then((mod) => {
-        if (!active) return;
-        const confetti = mod.default;
-        confetti({
-          particleCount: 28,
-          spread: 58,
-          origin: { y: 0.32 },
-          colors: ["#F59E0B", "#FDE68A", "#FF8FAB", "#E2E8F0"],
-          disableForReducedMotion: true,
-        });
-      })
-      .catch(() => {
-        // Ignore confetti errors
-      });
-    return () => {
-      active = false;
-    };
-    // Run once when modal opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const handleApproveProof = (uid: string) => {
     if (!canApprove) return;
     const existing = expense.paymentProofs?.[uid];
@@ -294,7 +269,7 @@ export default function ExpenseDetailModal({
         {row ? (
           <div className="flex flex-col items-center gap-1 mb-1.5 min-w-0 w-full">
             {slotRank === 1 && (
-              <Crown className="w-4 h-4 text-[#F59E0B] animate-crown-float" />
+              <Crown className="w-4 h-4 text-[#F59E0B]" />
             )}
             {mem?.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -340,11 +315,11 @@ export default function ExpenseDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#4A3B52]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="cartoon-card w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden bg-[#FFFDF9] border-2 border-[#FFD6E8] rounded-3xl shadow-2xl animate-pop-in"
+        className="cartoon-card w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden bg-[#FFFDF9] border-2 border-[#FFD6E8] rounded-3xl animate-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -387,7 +362,7 @@ export default function ExpenseDetailModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
           {totalDebtors === 0 ? (
             <p className="text-xs text-center text-[#7D6B88] py-6">
               ไม่มีรายการผู้ค้างจ่ายในบิลนี้
@@ -545,7 +520,7 @@ export default function ExpenseDetailModal({
                               <img
                                 src={mem.avatarUrl}
                                 alt=""
-                                className="w-5 h-5 rounded-full object-cover border border-white shrink-0 grayscale-[35%]"
+                                className="w-5 h-5 rounded-full object-cover border border-white shrink-0"
                               />
                             ) : (
                               <User className="w-4 h-4 text-[#64748B] shrink-0" />

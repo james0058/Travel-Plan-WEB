@@ -295,7 +295,7 @@ export default function PlaceDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#4A3B52]/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -410,7 +410,7 @@ export default function PlaceDetailModal({
                   </button>
 
                   {/* Centered Dot Indicators */}
-                  <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-xs">
+                  <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55">
                     {heroUrls.map((_, idx) => (
                       <button
                         key={`hero-dot-${idx}`}
