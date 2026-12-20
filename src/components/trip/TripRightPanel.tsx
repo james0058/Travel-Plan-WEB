@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
 import PlaceDetailModal from "@/components/trip/PlaceDetailModal";
+import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import {
   CheckSquare,
   ChevronLeft,
@@ -225,6 +226,11 @@ export default function TripRightPanel({
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [showPackingForm, setShowPackingForm] = useState(false);
   const packInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => void;
+  } | null>(null);
   const detailExpense = useMemo(
     () =>
       detailExpenseId
@@ -503,7 +509,13 @@ export default function TripRightPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDeletePlace(place.id)}
+                  onClick={() =>
+                    setPendingDelete({
+                      title: "ลบสถานที่?",
+                      description: `คุณต้องการลบสถานที่ "${safeDecodeText(place.name)}" ออกจากทริปใช่ไหม?`,
+                      onConfirm: () => onDeletePlace(place.id),
+                    })
+                  }
                   className="p-1.5 rounded-xl bg-[#FFE3EC] text-[#9D2B54] hover:brightness-95 cursor-pointer"
                   title="ลบ"
                 >
@@ -1202,7 +1214,13 @@ export default function TripRightPanel({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDeleteExpense(exp.id)}
+                            onClick={() =>
+                              setPendingDelete({
+                                title: "ลบบิลค่าใช้จ่าย?",
+                                description: `คุณต้องการลบบิล "${exp.title}" (${exp.amount.toLocaleString()} ${exp.currency}) ใช่ไหม?`,
+                                onConfirm: () => onDeleteExpense(exp.id),
+                              })
+                            }
                             className="p-1.5 rounded-xl text-[#9D2B54] hover:bg-[#FFE3EC] cursor-pointer"
                             title="ลบบิล"
                           >
@@ -1496,7 +1514,13 @@ export default function TripRightPanel({
                 {isMember && (
                   <button
                     type="button"
-                    onClick={() => onDeletePacking(item.id)}
+                    onClick={() =>
+                      setPendingDelete({
+                        title: "ลบรายการจัดกระเป๋า?",
+                        description: `คุณต้องการลบ "${item.title}" ออกจากรายการจัดกระเป๋าใช่ไหม?`,
+                        onConfirm: () => onDeletePacking(item.id),
+                      })
+                    }
                     className="p-1 text-[#9D2B54] hover:bg-[#FFE3EC] rounded-lg cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1743,6 +1767,18 @@ export default function TripRightPanel({
           onEdit={onEditPlace}
           onToggleVote={onToggleVote}
           onUpdatePlace={onUpdatePlace}
+        />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDeleteModal
+          title={pendingDelete.title}
+          description={pendingDelete.description}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            pendingDelete.onConfirm();
+            setPendingDelete(null);
+          }}
         />
       )}
     </div>
