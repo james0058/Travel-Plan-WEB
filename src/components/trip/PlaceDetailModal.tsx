@@ -8,11 +8,8 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  Edit3,
   ExternalLink,
   Heart,
-  ImagePlus,
-  Loader2,
   MapPin,
   Receipt,
   Sparkles,
@@ -26,7 +23,6 @@ import {
 } from "@/lib/constants/place-extra-topics";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
-import { compressAndUploadImage } from "@/lib/utils/upload-image";
 import type { Place, Trip, TripExpense, TripMember } from "@/types/trip";
 
 interface PlaceDetailModalProps {
@@ -35,11 +31,8 @@ interface PlaceDetailModalProps {
   members: TripMember[];
   expenses: TripExpense[];
   currentUserId: string;
-  canEdit: boolean;
   onClose: () => void;
-  onEdit: (place: Place) => void;
   onToggleVote: (placeId: string) => void;
-  onUpdatePlace: (placeId: string, patch: Partial<Place>) => void;
 }
 
 interface LightboxState {
@@ -53,15 +46,10 @@ export default function PlaceDetailModal({
   members,
   expenses,
   currentUserId,
-  canEdit,
   onClose,
-  onEdit,
   onToggleVote,
-  onUpdatePlace,
 }: PlaceDetailModalProps) {
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
-  const [uploadingTopicId, setUploadingTopicId] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
 
   const cat = PLACE_CATEGORIES[place.category];
@@ -122,64 +110,6 @@ export default function PlaceDetailModal({
     }
   };
 
-  const handleUploadTopicImages = async (
-    topicId: string,
-    topicKey: string,
-    files: FileList | null
-  ) => {
-    if (!files || files.length === 0 || !canEdit) return;
-    const currentList = place.extraInfo || [];
-    const target = currentList.find((x) => x.id === topicId);
-    if (!target) return;
-
-    const existing = target.imageUrls || [];
-    const remaining = Math.max(0, 4 - existing.length);
-    if (remaining === 0) return;
-
-    const picked = Array.from(files).slice(0, remaining);
-    setUploadError(null);
-    setUploadingTopicId(topicId);
-    try {
-      const results = await Promise.all(
-        picked.map((file) => compressAndUploadImage(file, topicKey))
-      );
-      const uploaded = results
-        .map((r) => r.url)
-        .filter((u): u is string => Boolean(u));
-      const firstError = results.find((r) => !r.url && r.error)?.error;
-
-      if (uploaded.length > 0) {
-        const nextExtraInfo = currentList.map((item) =>
-          item.id === topicId
-            ? {
-                ...item,
-                imageUrls: [...(item.imageUrls || []), ...uploaded].slice(0, 4),
-              }
-            : item
-        );
-        onUpdatePlace(place.id, { extraInfo: nextExtraInfo });
-      }
-      if (firstError) {
-        setUploadError(firstError);
-      }
-    } finally {
-      setUploadingTopicId(null);
-    }
-  };
-
-  const handleRemoveTopicImage = (topicId: string, imgIdx: number) => {
-    if (!canEdit) return;
-    const nextExtraInfo = (place.extraInfo || []).map((item) =>
-      item.id === topicId
-        ? {
-            ...item,
-            imageUrls: (item.imageUrls || []).filter((_, i) => i !== imgIdx),
-          }
-        : item
-    );
-    onUpdatePlace(place.id, { extraInfo: nextExtraInfo });
-  };
-
   const locationText = [
     place.districtName,
     place.provinceName || place.countryName,
@@ -222,7 +152,7 @@ export default function PlaceDetailModal({
           </button>
         </div>
 
-        {/* Single-Column Scrollable Body */}
+        {/* Single-Column Read-Only Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {/* Cover Banner (only if iconUrl exists) */}
           {place.iconUrl && (
@@ -338,80 +268,26 @@ export default function PlaceDetailModal({
             </div>
           )}
 
-          {/* Extra Info Items + Unified 4-Slot Image Grid */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          {/* Extra Info Items (read-only) */}
+          {extraItems.length > 0 && (
+            <div className="space-y-2.5">
               <p className="text-xs font-extrabold text-[#5B328A] flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5 text-[#A855F7]" />
-                <span>ข้อมูลเพิ่มเติม & รูปประกอบ</span>
+                <span>ข้อมูลเพิ่มเติม</span>
               </p>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onEdit(place);
-                  }}
-                  className="text-[11px] font-extrabold text-[#6B21A8] hover:underline cursor-pointer"
-                >
-                  + เพิ่มหัวข้อใหม่
-                </button>
-              )}
-            </div>
-
-            {uploadError && (
-              <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[#991B1B]">
-                <span>{uploadError}</span>
-                <button
-                  type="button"
-                  onClick={() => setUploadError(null)}
-                  className="font-bold hover:underline shrink-0 cursor-pointer"
-                >
-                  ปิด
-                </button>
-              </div>
-            )}
-
-            {extraItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#D8B4FE] bg-[#FAF5FF]/60 p-4 text-center space-y-2">
-                <p className="text-xs text-[#7D6B88]">
-                  ยังไม่มีหัวข้อข้อมูลเพิ่มเติม (เช่น ราคาตั๋ว, โปรโมชัน, ลิงก์จอง, รูปประกอบ)
-                </p>
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onEdit(place);
-                    }}
-                    className="cartoon-btn px-3 py-1.5 rounded-full bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#6B21A8] border border-[#D8B4FE] text-xs font-extrabold cursor-pointer"
-                  >
-                    + เพิ่มหัวข้อใหม่
-                  </button>
-                )}
-              </div>
-            ) : (
               <div className="space-y-3">
                 {extraItems.map((item) => {
                   const entries = getPlaceExtraEntries(item);
                   const images = item.imageUrls || [];
-                  const isUploading = uploadingTopicId === item.id;
                   return (
                     <div
                       key={item.id}
                       className="rounded-2xl border border-[#EDE2FF] bg-white p-3.5 space-y-2.5 shadow-xs"
                     >
-                      {/* Topic Header */}
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs sm:text-sm font-extrabold text-[#5B328A]">
-                          {getCanonicalTopicLabel(item.topicKey, item.label)}
-                        </p>
-                        <span className="text-[11px] font-bold text-[#7D6B88]">
-                          📷 {images.length}/4
-                        </span>
-                      </div>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#5B328A]">
+                        {getCanonicalTopicLabel(item.topicKey, item.label)}
+                      </p>
 
-                      {/* Topic Text & URL Entries */}
                       {entries.length > 0 && (
                         <div className="space-y-1.5">
                           {entries.map((en) => (
@@ -438,83 +314,33 @@ export default function PlaceDetailModal({
                         </div>
                       )}
 
-                      {/* Unified 4-Slot Image Grid (2x2 mobile / 4-in-a-row desktop) */}
-                      {(images.length > 0 || canEdit) && (
+                      {images.length > 0 && (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
                           {images.map((imgUrl, idx) => (
-                            <div
+                            <button
                               key={`${item.id}-detail-img-${idx}`}
-                              className="relative aspect-square rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] group"
+                              type="button"
+                              onClick={() =>
+                                setLightbox({ urls: images, index: idx })
+                              }
+                              className="aspect-square rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] cursor-zoom-in group"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={imgUrl}
                                 alt=""
-                                className="w-full h-full object-cover cursor-zoom-in group-hover:scale-105 transition-transform"
-                                onClick={() =>
-                                  setLightbox({ urls: images, index: idx })
-                                }
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
-                              {canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRemoveTopicImage(item.id, idx);
-                                  }}
-                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-black/90 text-white text-xs font-bold flex items-center justify-center cursor-pointer"
-                                  title="ลบรูปนี้"
-                                  aria-label="ลบรูปนี้"
-                                >
-                                  ×
-                                </button>
-                              )}
-                            </div>
+                            </button>
                           ))}
-
-                          {canEdit && images.length < 4 && (
-                            <label className="aspect-square rounded-xl border-2 border-dashed border-[#D8B4FE] bg-[#FAF5FF] hover:bg-[#F3E8FF] text-[#6B21A8] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors">
-                              {isUploading ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                  <span className="text-[10px] font-bold">
-                                    อัปโหลด...
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <ImagePlus className="w-4 h-4" />
-                                  <span className="text-[11px] font-extrabold">
-                                    + เพิ่มรูป
-                                  </span>
-                                </>
-                              )}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                multiple
-                                disabled={isUploading}
-                                className="hidden"
-                                onChange={(e) => {
-                                  const files = e.target.files;
-                                  void handleUploadTopicImages(
-                                    item.id,
-                                    item.topicKey,
-                                    files
-                                  );
-                                  e.target.value = "";
-                                }}
-                              />
-                            </label>
-                          )}
                         </div>
                       )}
                     </div>
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Quiet Bottom Meta & Vote Strip */}
           <div className="border-t border-dashed border-[#F0E2EC] pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7D6B88]">
@@ -559,23 +385,6 @@ export default function PlaceDetailModal({
             </div>
           </div>
         </div>
-
-        {/* Sticky Bottom Footer */}
-        {canEdit && (
-          <div className="px-4 sm:px-5 py-3 border-t border-[#F5D0E2] bg-[#FFFDF9] flex items-center justify-end shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onEdit(place);
-              }}
-              className="cartoon-btn px-4 py-2 rounded-full bg-[#FFF3B0] hover:bg-[#FDE68A] text-[#7A5400] border border-[#FFD166] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>แก้ไขข้อมูลสถานที่</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Fullscreen Image Lightbox with Prev / Next */}

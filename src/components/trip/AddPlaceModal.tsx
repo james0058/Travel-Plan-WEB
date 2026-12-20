@@ -22,7 +22,10 @@ import {
   compressRealPhotoAndUpload,
 } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
-import { compressAndUploadImage } from "@/lib/utils/upload-image";
+import {
+  connectGoogleDrivePopup,
+  uploadImageToGoogleDrive,
+} from "@/lib/utils/upload-image";
 import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import type {
@@ -32,6 +35,7 @@ import type {
   PlaceSearchCandidate,
   ResolvedMapLocation,
   Trip,
+  UserProfile,
 } from "@/types/trip";
 
 function isLinkOrCoordsInput(raw: string): boolean {
@@ -45,6 +49,8 @@ interface AddPlaceModalProps {
   trip: Trip;
   dayCount: number;
   initialPlace?: Place | null;
+  currentUser?: UserProfile | null;
+  googleClientId?: string;
   onClose: () => void;
   onSave: (data: Omit<Place, "id" | "addedBy" | "voterIds" | "createdAt">) => void;
 }
@@ -59,9 +65,15 @@ export default function AddPlaceModal({
   trip,
   dayCount,
   initialPlace,
+  currentUser,
+  googleClientId = "",
   onClose,
   onSave,
 }: AddPlaceModalProps) {
+  const [uploadingExtraTopicId, setUploadingExtraTopicId] = useState<string | null>(null);
+  const [extraUploadError, setExtraUploadError] = useState("");
+  const [needsDriveConnect, setNeedsDriveConnect] = useState(false);
+  const [connectingDrive, setConnectingDrive] = useState(false);
   const [mapsInput, setMapsInput] = useState(initialPlace?.mapsUrl || "");
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState("");
@@ -1435,11 +1447,19 @@ export default function AddPlaceModal({
                           </span>
                           {(item.imageUrls || []).length < 4 && (
                             <label className="cartoon-btn px-2.5 py-1 rounded-full bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#6B21A8] border border-[#D8B4FE] text-[11px] font-extrabold cursor-pointer inline-flex items-center gap-1">
-                              <span>+ อัปโหลดรูป</span>
+                              {uploadingExtraTopicId === item.id ? (
+                                <>
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  <span>กำลังอัปโหลด...</span>
+                                </>
+                              ) : (
+                                <span>+ อัปโหลดรูป (Google Drive)</span>
+                              )}
                               <input
                                 type="file"
                                 accept="image/*"
                                 multiple
+                                disabled={uploadingExtraTopicId === item.id}
                                 className="hidden"
                                 onChange={async (e) => {
                                   const files = Array.from(e.target.files || []);
@@ -1447,31 +1467,80 @@ export default function AddPlaceModal({
                                   if (files.length === 0) return;
                                   const remaining = 4 - (item.imageUrls || []).length;
                                   const picked = files.slice(0, Math.max(0, remaining));
-                                  const results = await Promise.all(
-                                    picked.map((file) =>
-                                      compressAndUploadImage(file, item.topicKey)
-                                    )
-                                  );
-                                  const uploaded = results
-                                    .map((r) => r.url)
-                                    .filter((url): url is string => Boolean(url));
-                                  if (uploaded.length > 0) {
-                                    setExtraInfo((prev) =>
-                                      prev.map((x) =>
-                                        x.id === item.id
-                                          ? {
-                                              ...x,
-                                              imageUrls: [...(x.imageUrls || []), ...uploaded].slice(0, 4),
-                                            }
-                                          : x
+                                  setExtraUploadError("");
+                                  setNeedsDriveConnect(false);
+                                  setUploadingExtraTopicId(item.id);
+                                  try {
+                                    const results = await Promise.all(
+                                      picked.map((file) =>
+                                        uploadImageToGoogleDrive({
+                                          file,
+                                          tripId: trip.id,
+                                          tripTitle: trip.title,
+                                          placeId: initialPlace?.id || null,
+                                          uploaderName: currentUser?.displayName || "",
+                                          uploaderAvatarUrl: currentUser?.avatarUrl || "",
+                                          prefix: item.topicKey,
+                                          caption: getCanonicalTopicLabel(item.topicKey, item.label),
+                                        })
                                       )
                                     );
+                                    const uploaded = results
+                                      .map((r) => r.url)
+                                      .filter((url): url is string => Boolean(url));
+                                    const needDrive = results.some((r) => r.driveNotConnected);
+                                    const firstErr = results.find((r) => !r.url && r.error)?.error;
+                                    if (needDrive) setNeedsDriveConnect(true);
+                                    if (firstErr) setExtraUploadError(firstErr);
+                                    if (uploaded.length > 0) {
+                                      setExtraInfo((prev) =>
+                                        prev.map((x) =>
+                                          x.id === item.id
+                                            ? {
+                                                ...x,
+                                                imageUrls: [...(x.imageUrls || []), ...uploaded].slice(0, 4),
+                                              }
+                                            : x
+                                        )
+                                      );
+                                    }
+                                  } finally {
+                                    setUploadingExtraTopicId(null);
                                   }
                                 }}
                               />
                             </label>
                           )}
                         </div>
+                        {extraUploadError && (
+                          <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#991B1B]">
+                            <span>{extraUploadError}</span>
+                            {needsDriveConnect && currentUser && (
+                              <button
+                                type="button"
+                                disabled={connectingDrive}
+                                onClick={async () => {
+                                  setConnectingDrive(true);
+                                  const res = await connectGoogleDrivePopup({
+                                    googleClientId,
+                                    userId: currentUser.id,
+                                    userEmail: currentUser.email,
+                                  });
+                                  setConnectingDrive(false);
+                                  if (res.ok) {
+                                    setNeedsDriveConnect(false);
+                                    setExtraUploadError("");
+                                  } else if (res.error) {
+                                    setExtraUploadError(res.error);
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-full bg-[#6B21A8] hover:bg-[#581C87] text-white font-extrabold cursor-pointer disabled:opacity-60"
+                              >
+                                {connectingDrive ? "กำลังเชื่อมต่อ..." : "เชื่อมต่อ Google Drive"}
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {(item.imageUrls || []).length > 0 && (
                           <div className="grid grid-cols-4 gap-2 max-w-xs">
