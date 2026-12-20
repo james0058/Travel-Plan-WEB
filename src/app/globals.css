@@ -694,26 +694,27 @@ html[data-arrival-pending="1"] footer {
 }
 
 .rank-card-gold {
-  border: 2px solid #f59e0b;
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 55%, #fde68a 100%);
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.28);
+  border: 2px solid #f4a900;
+  background: linear-gradient(135deg, #fffdf0 0%, #fff3b8 60%, #ffe680 100%);
+  box-shadow: 0 3px 0 #e59800;
 }
 
 .rank-card-silver {
-  border: 2px solid #94a3b8;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 60%, #cbd5e1 100%);
-  box-shadow: 0 2px 6px rgba(100, 116, 139, 0.2);
+  border: 2px solid #a8b9cf;
+  background: linear-gradient(135deg, #ffffff 0%, #eef4fb 60%, #dce7f5 100%);
+  box-shadow: 0 3px 0 #94a8c2;
 }
 
 .rank-card-bronze {
-  border: 2px solid #cd7f32;
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 60%, #fed7aa 100%);
-  box-shadow: 0 2px 6px rgba(205, 127, 50, 0.2);
+  border: 2px solid #e08e52;
+  background: linear-gradient(135deg, #fff9f4 0%, #ffe8d6 60%, #ffd5b5 100%);
+  box-shadow: 0 3px 0 #c9783e;
 }
 
 .rank-card-gray {
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  border: 2px solid #dfd8e8;
+  background: #f8f6fb;
+  box-shadow: 0 2px 0 #e7e1f0;
 }
 
 html[data-theme="dark"] .rank-card-gold {
