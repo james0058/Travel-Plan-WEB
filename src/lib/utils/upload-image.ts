@@ -1,11 +1,16 @@
+export interface UploadImageResult {
+  url: string | null;
+  error?: string;
+}
+
 /**
  * Compress an image file client-side (max 1000px, JPEG 0.82) and upload to /api/media.
- * Returns the uploaded URL or null if the upload fails.
+ * Returns { url, error }.
  */
 export async function compressAndUploadImage(
   file: File,
   prefix = "place"
-): Promise<string | null> {
+): Promise<UploadImageResult> {
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -36,16 +41,27 @@ export async function compressAndUploadImage(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        dataUrl: compressed,
-        fileName: `${prefix}_${Date.now()}.jpg`,
+        filename: `${prefix}_${Date.now()}.jpg`,
+        mimeType: "image/jpeg",
+        dataBase64: compressed,
       }),
     });
-    const json = await res.json().catch(() => null);
+    const json = (await res.json().catch(() => null)) as {
+      url?: string;
+      error?: string;
+    } | null;
+
     if (res.ok && json?.url) {
-      return String(json.url);
+      return { url: String(json.url) };
     }
-    return null;
+    return {
+      url: null,
+      error: String(json?.error || "อัปโหลดรูปไม่สำเร็จ"),
+    };
   } catch {
-    return null;
+    return {
+      url: null,
+      error: "ไม่สามารถประมวลผลหรืออัปโหลดรูปได้",
+    };
   }
 }

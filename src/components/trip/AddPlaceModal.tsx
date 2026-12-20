@@ -1452,9 +1452,9 @@ export default function AddPlaceModal({
                                       compressAndUploadImage(file, item.topicKey)
                                     )
                                   );
-                                  const uploaded = results.filter(
-                                    (url): url is string => Boolean(url)
-                                  );
+                                  const uploaded = results
+                                    .map((r) => r.url)
+                                    .filter((url): url is string => Boolean(url));
                                   if (uploaded.length > 0) {
                                     setExtraInfo((prev) =>
                                       prev.map((x) =>
