@@ -2485,6 +2485,187 @@ async function handleWorkerRequest(request, env, ctx) {
       return handleSearchPlaces(request);
     }
 
+    if (request.method === "POST" && pathname === "/api/verify-slip") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+      const apiKey = String(env.SLIPOK_API_KEY || "").trim();
+      const branchId = String(env.SLIPOK_BRANCH_ID || "").trim();
+      if (!apiKey || !branchId) {
+        return jsonResponse({ ok: true, configured: false });
+      }
+      try {
+        const body = await request.json().catch(() => ({}));
+        const qrPayload = String(body.qrPayload || "").trim();
+        if (!qrPayload) {
+          return jsonResponse({ ok: false, error: "Missing qrPayload" }, 400);
+        }
+        const expected =
+          typeof body.expectedAmount === "number" && body.expectedAmount > 0
+            ? body.expectedAmount
+            : 0;
+        const res = await fetch(
+          `https://api.slipok.com/api/line/apikey/${encodeURIComponent(branchId)}`,
+          {
+            method: "POST",
+            headers: {
+              "x-authorization": apiKey,
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.timeout(7000),
+            body: JSON.stringify({
+              data: qrPayload,
+              amount: expected > 0 ? expected : undefined,
+              log: true,
+            }),
+          }
+        );
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json.data) {
+          const d = json.data;
+          return jsonResponse({
+            ok: true,
+            configured: true,
+            verified: true,
+            data: {
+              transRef: d.transRef,
+              sendingBankCode: d.sendingBank,
+              senderName: d.sender?.displayName || d.sender?.name,
+              senderAccount: d.sender?.account?.value,
+              detectedAmount: typeof d.amount === "number" ? d.amount : undefined,
+              transferTimeText: [d.transDate, d.transTime]
+                .filter(Boolean)
+                .join(" "),
+            },
+          });
+        }
+        const code = Number(json?.code || 0);
+        if (code === 1014 && json?.data) {
+          const d = json.data;
+          const amountMatches =
+            expected <= 0 ||
+            (typeof d.amount === "number" && Math.abs(d.amount - expected) <= 1);
+          if (amountMatches) {
+            return jsonResponse({
+              ok: true,
+              configured: true,
+              verified: true,
+              data: {
+                transRef: d.transRef,
+                sendingBankCode: d.sendingBank,
+                senderName: d.sender?.displayName || d.sender?.name,
+                senderAccount: d.sender?.account?.value,
+                detectedAmount:
+                  typeof d.amount === "number" ? d.amount : undefined,
+                transferTimeText: [d.transDate, d.transTime]
+                  .filter(Boolean)
+                  .join(" "),
+              },
+            });
+          }
+        }
+        if (code === 1012 || code === 1013 || code === 1014) {
+          return jsonResponse({
+            ok: true,
+            configured: true,
+            verified: false,
+            code,
+            message: json?.message || "สลิปไม่ผ่านเงื่อนไขการตรวจสอบ",
+          });
+        }
+        return jsonResponse({
+          ok: true,
+          configured: true,
+          verified: false,
+          fallback: true,
+          code,
+          message: json?.message || "SlipOK ไม่พร้อมใช้งานชั่วคราว",
+        });
+      } catch {
+        return jsonResponse({
+          ok: true,
+          configured: true,
+          verified: false,
+          fallback: true,
+          message: "ไม่สามารถเชื่อมต่อ SlipOK ได้ชั่วคราว",
+        });
+      }
+    }
+
+    if (request.method === "GET" && pathname === "/api/place-photos") {
+      const session = await getVerifiedSession(request, env);
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+      const mapsUrl = String(url.searchParams.get("mapsUrl") || "").trim();
+      const name = String(url.searchParams.get("name") || "").trim();
+      const province = String(url.searchParams.get("province") || "").trim();
+      const photos = [];
+      const seen = new Set();
+      const normalizePhoto = (raw) => {
+        const cleaned = String(raw || "").replace(/&amp;/g, "&").trim();
+        if (!cleaned || cleaned.includes("default-user") || cleaned.includes("photo.jpg")) {
+          return "";
+        }
+        const base = cleaned.replace(/=[whs]\d+[^"'\s\\]*$/i, "");
+        return `${base}=w900-h600-k-no`;
+      };
+      const extractFromHtml = (html) => {
+        if (!html) return;
+        const unescaped = html
+          .replace(/\\u003d/gi, "=")
+          .replace(/\\u0026/gi, "&")
+          .replace(/\\\//g, "/");
+        const ogMatch = unescaped.match(
+          /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i
+        );
+        const ogUrl = (ogMatch?.[1] || ogMatch?.[2] || "").trim();
+        if (ogUrl && /googleusercontent\.com|ggpht\.com/i.test(ogUrl)) {
+          const n = normalizePhoto(ogUrl);
+          if (n && !seen.has(n) && photos.length < 6) {
+            seen.add(n);
+            photos.push(n);
+          }
+        }
+        const matches =
+          unescaped.match(
+            /https:\/\/lh[0-9]\.googleusercontent\.com\/(?:p|gps-cs-s|gps-proxy)\/[A-Za-z0-9_-]+(?:=[A-Za-z0-9_-]+)?/g
+          ) || [];
+        for (const m of matches) {
+          if (photos.length >= 6) break;
+          const n = normalizePhoto(m);
+          if (n && !seen.has(n)) {
+            seen.add(n);
+            photos.push(n);
+          }
+        }
+      };
+      const fetchHtml = async (targetUrl) => {
+        try {
+          const res = await fetch(targetUrl, {
+            method: "GET",
+            redirect: "follow",
+            signal: AbortSignal.timeout(5500),
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+              "Accept-Language": "th,en;q=0.9",
+            },
+          });
+          return res.ok ? await res.text() : "";
+        } catch {
+          return "";
+        }
+      };
+      if (/^https?:\/\//i.test(mapsUrl)) {
+        extractFromHtml(await fetchHtml(mapsUrl));
+      }
+      if (photos.length < 2 && name) {
+        const q = [name, province].filter(Boolean).join(" ");
+        extractFromHtml(
+          await fetchHtml(`https://www.google.com/maps/search/${encodeURIComponent(q)}`)
+        );
+      }
+      return jsonResponse({ photos }, 200);
+    }
+
     if (request.method === "GET" && pathname === "/api/push/config") {
       const publicKey = env.VAPID_PUBLIC_KEY || "";
       return jsonResponse({ enabled: Boolean(publicKey && env.VAPID_PRIVATE_JWK), publicKey });
