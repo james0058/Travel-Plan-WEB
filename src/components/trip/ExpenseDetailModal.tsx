@@ -551,6 +551,9 @@ export default function ExpenseDetailModal({
                             <span className="text-xs font-extrabold text-[#D6336C]">
                               ฿{row.share.toFixed(2).replace(/\.00$/, "")}
                             </span>
+                            <span className="text-xs font-extrabold text-[#15803D]">
+                              จ่ายแล้ว
+                            </span>
                           </div>
 
                           {/* Timestamp & Speed */}
@@ -571,17 +574,25 @@ export default function ExpenseDetailModal({
                           </div>
 
                           {hasActiveProof && (
-                            <p className="text-[11px] text-[#6E5A78] truncate">
-                              {[
-                                proof.sendingBankName,
-                                proof.senderAccount,
-                                proof.detectedAmount !== undefined
-                                  ? `ยอดในสลิป ฿${proof.detectedAmount.toLocaleString()}`
-                                  : undefined,
-                              ]
-                                .filter(Boolean)
-                                .join(" • ") || "แนบสลิปแล้ว"}
-                            </p>
+                            <>
+                              {(proof.senderName || proof.receiverName) && (
+                                <p className="text-[11px] text-[#6E5A78] truncate">
+                                  {proof.senderName || mem?.displayName || "ผู้โอน"} →{" "}
+                                  {proof.receiverName || payer?.displayName || "ผู้รับ"}
+                                </p>
+                              )}
+                              <p className="text-[11px] text-[#6E5A78] truncate">
+                                {[
+                                  proof.sendingBankName,
+                                  proof.senderAccount,
+                                  proof.detectedAmount !== undefined
+                                    ? `ยอดในสลิป ฿${proof.detectedAmount.toLocaleString()}`
+                                    : undefined,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" • ") || "แนบสลิปแล้ว"}
+                              </p>
+                            </>
                           )}
 
                           {canApprove && (

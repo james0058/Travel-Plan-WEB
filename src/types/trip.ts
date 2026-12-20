@@ -204,6 +204,7 @@ export interface ExpensePaymentProof {
   sendingBankCode?: string;
   sendingBankName?: string;
   senderName?: string;
+  receiverName?: string;
   senderAccount?: string;
   detectedAmount?: number;
   transferTimeText?: string;

@@ -2530,6 +2530,7 @@ async function handleWorkerRequest(request, env, ctx) {
               transRef: d.transRef,
               sendingBankCode: d.sendingBank,
               senderName: d.sender?.displayName || d.sender?.name,
+              receiverName: d.receiver?.displayName || d.receiver?.name,
               senderAccount: d.sender?.account?.value,
               detectedAmount: typeof d.amount === "number" ? d.amount : undefined,
               transferTimeText: [d.transDate, d.transTime]
@@ -2553,6 +2554,7 @@ async function handleWorkerRequest(request, env, ctx) {
                 transRef: d.transRef,
                 sendingBankCode: d.sendingBank,
                 senderName: d.sender?.displayName || d.sender?.name,
+                receiverName: d.receiver?.displayName || d.receiver?.name,
                 senderAccount: d.sender?.account?.value,
                 detectedAmount:
                   typeof d.amount === "number" ? d.amount : undefined,

@@ -1327,7 +1327,9 @@ export default function TripRightPanel({
                               <span>
                                 {mem?.profile.displayName || "เพื่อน"} ({shareLabel})
                               </span>
-                              {proof?.status === "auto_verified" ? " Auto" : ""}
+                              <span className="text-[#15803D] font-extrabold">
+                                จ่ายแล้ว
+                              </span>
                             </button>
                           );
                         }

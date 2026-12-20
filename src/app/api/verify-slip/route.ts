@@ -63,6 +63,10 @@ export async function POST(request: Request) {
           name?: string;
           account?: { value?: string };
         };
+        receiver?: {
+          displayName?: string;
+          name?: string;
+        };
       };
     } | null;
 
@@ -76,6 +80,7 @@ export async function POST(request: Request) {
           transRef: d.transRef,
           sendingBankCode: d.sendingBank,
           senderName: d.sender?.displayName || d.sender?.name,
+          receiverName: d.receiver?.displayName || d.receiver?.name,
           senderAccount: d.sender?.account?.value,
           detectedAmount: typeof d.amount === "number" ? d.amount : undefined,
           transferTimeText: [d.transDate, d.transTime]
@@ -102,6 +107,7 @@ export async function POST(request: Request) {
             transRef: d.transRef,
             sendingBankCode: d.sendingBank,
             senderName: d.sender?.displayName || d.sender?.name,
+            receiverName: d.receiver?.displayName || d.receiver?.name,
             senderAccount: d.sender?.account?.value,
             detectedAmount: typeof d.amount === "number" ? d.amount : undefined,
             transferTimeText: [d.transDate, d.transTime]

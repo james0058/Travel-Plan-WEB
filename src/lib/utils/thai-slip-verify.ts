@@ -155,6 +155,7 @@ export async function scanQrFromSlipImage(file: File): Promise<ParsedSlipQr> {
 
 export interface SlipOcrFields {
   senderName?: string;
+  receiverName?: string;
   senderAccount?: string;
   detectedAmount?: number;
   transferTimeText?: string;
@@ -271,6 +272,7 @@ export interface VerifySlipResult {
   sendingBankCode?: string;
   sendingBankName?: string;
   senderName?: string;
+  receiverName?: string;
   senderAccount?: string;
   detectedAmount?: number;
   transferTimeText?: string;
@@ -329,6 +331,7 @@ export async function verifyThaiBankSlip(params: {
           transRef?: string;
           sendingBankCode?: string;
           senderName?: string;
+          receiverName?: string;
           senderAccount?: string;
           detectedAmount?: number;
           transferTimeText?: string;
@@ -348,6 +351,7 @@ export async function verifyThaiBankSlip(params: {
             ? BOT_BANK_NAMES[bankCode] || qr.sendingBankName
             : qr.sendingBankName,
           senderName: d.senderName,
+          receiverName: d.receiverName,
           senderAccount: d.senderAccount,
           detectedAmount: d.detectedAmount,
           transferTimeText: d.transferTimeText,

@@ -799,3 +799,8 @@ html[data-theme="dark"] .rank-card-gray [class*="text-[#8C7A96]"] {
   animation: miniPodiumWiggle 2.2s ease-in-out 0.6s infinite;
   will-change: transform;
 }
+html[data-theme="dark"] .rank-card-gold [class*="text-[#15803D]"],
+html[data-theme="dark"] .rank-card-silver [class*="text-[#15803D]"],
+html[data-theme="dark"] .rank-card-bronze [class*="text-[#15803D]"] {
+  color: #4ade80 !important;
+}

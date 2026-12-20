@@ -189,6 +189,7 @@ export function PayExpenseModal({
         sendingBankCode: verify.sendingBankCode,
         sendingBankName: verify.sendingBankName,
         senderName: verify.senderName,
+        receiverName: verify.receiverName,
         senderAccount: verify.senderAccount,
         detectedAmount: verify.detectedAmount,
         transferTimeText: verify.transferTimeText,
@@ -360,9 +361,7 @@ export function PayExpenseModal({
             }`}
           >
             {focusSettled
-              ? focusProof?.status === "auto_verified"
-                ? "✓ จ่ายแล้ว (Auto)"
-                : "✓ จ่ายแล้ว"
+              ? "✓ จ่ายแล้ว"
               : focusProof?.status === "pending_review"
                 ? "⏳ รอเจ้าของบิลตรวจ"
                 : "รอโอน"}
@@ -632,7 +631,7 @@ export function PayExpenseModal({
                               : "bg-[#FEF3C7] text-[#92400E]"
                           }`}
                         >
-                          {isAuto ? "Auto ✓" : isApproved ? "ยืนยันแล้ว ✓" : "รอตรวจ ⏳"}
+                          {isAuto || isApproved ? "จ่ายแล้ว" : "รอตรวจ ⏳"}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6E5A78] truncate">
