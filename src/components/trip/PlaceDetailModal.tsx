@@ -60,6 +60,8 @@ interface LightboxState {
   index: number;
 }
 
+const placeMapsPhotosCache = new Map<string, string[]>();
+
 export default function PlaceDetailModal({
   place,
   trip,
@@ -78,10 +80,37 @@ export default function PlaceDetailModal({
   const [copiedCoords, setCopiedCoords] = useState(false);
 
   // Hero Carousel State
+  const [mapsPhotos, setMapsPhotos] = useState<string[]>(
+    () => placeMapsPhotosCache.get(place.id) || []
+  );
   const [failedHeroUrls, setFailedHeroUrls] = useState<Record<string, boolean>>({});
   const [slideIndex, setSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (placeMapsPhotosCache.has(place.id)) return;
+    let active = true;
+    const params = new URLSearchParams();
+    if (place.mapsUrl) params.set("mapsUrl", place.mapsUrl);
+    if (place.name) params.set("name", safeDecodeText(place.name));
+    if (place.provinceName) params.set("province", place.provinceName);
+
+    fetch(`/api/place-photos?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { photos?: string[] } | null) => {
+        if (!active) return;
+        const list = Array.isArray(data?.photos) ? data.photos : [];
+        placeMapsPhotosCache.set(place.id, list);
+        setMapsPhotos(list);
+      })
+      .catch(() => {
+        // Ignore network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [place.id, place.mapsUrl, place.name, place.provinceName]);
 
   // ExtraInfo Google Drive Upload State
   const [uploadingTopicId, setUploadingTopicId] = useState<string | null>(null);
@@ -95,17 +124,32 @@ export default function PlaceDetailModal({
       ? formatTripDayDate(trip.startDate, place.dayNumber, { withWeekday: true })
       : "";
 
-  // Build deduplicated Hero Carousel URLs: 1st Google Maps/cover photo + linked Drive album photos
+  // Build deduplicated Hero Carousel URLs: custom cover / fetched Google Maps photos + linked Drive album photos
   const heroUrls = useMemo(() => {
     const list: string[] = [];
-    const primary = getPlacePhotoSrc(place);
-    if (primary) list.push(primary);
+    const isCustomUploadedCover =
+      Boolean(place.iconUrl) &&
+      (place.iconUrl!.startsWith("/api/media/") ||
+        place.iconUrl!.startsWith("/api/drive-photo/"));
+
+    if (mapsPhotos.length > 0) {
+      if (isCustomUploadedCover && place.iconUrl) {
+        list.push(place.iconUrl);
+      }
+      for (const u of mapsPhotos) {
+        if (!list.includes(u)) list.push(u);
+      }
+    } else {
+      const primary = getPlacePhotoSrc(place);
+      if (primary) list.push(primary);
+    }
+
     for (const p of placePhotos) {
       const driveUrl = `/api/drive-photo/${encodeURIComponent(p.id)}?size=w1000`;
       if (!list.includes(driveUrl)) list.push(driveUrl);
     }
     return list.filter((u) => !failedHeroUrls[u]);
-  }, [place, placePhotos, failedHeroUrls]);
+  }, [place, mapsPhotos, placePhotos, failedHeroUrls]);
 
   const activeSlideIndex =
     heroUrls.length > 0 ? Math.min(slideIndex, heroUrls.length - 1) : 0;
@@ -277,7 +321,7 @@ export default function PlaceDetailModal({
                   onClose();
                   onEdit(place);
                 }}
-                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FFF3B0] hover:bg-[#FDE68A] text-[#7A5400] border border-[#FFD166] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>แก้ไข</span>
@@ -386,6 +430,15 @@ export default function PlaceDetailModal({
                   </div>
                 </>
               )}
+
+              {/* Place Icon in bottom-right corner */}
+              <span
+                style={{ borderColor: cat.borderHex }}
+                className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border-2 flex items-center justify-center text-base leading-none shadow-md pointer-events-none"
+                title={cat.labelTh}
+              >
+                {place.customEmoji || cat.emoji}
+              </span>
             </div>
           )}
 
@@ -622,7 +675,7 @@ export default function PlaceDetailModal({
                       )}
 
                       {images.length > 0 && (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 pt-0.5">
                           {images.map((imgUrl, idx) => (
                             <div
                               key={`${item.id}-detail-img-${idx}`}
