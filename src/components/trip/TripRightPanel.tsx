@@ -82,6 +82,7 @@ interface TripRightPanelProps {
   onDeletePlace: (placeId: string) => void;
   onToggleVote: (placeId: string) => void;
   onMovePlaceToDay: (placeId: string, day: number | null) => void;
+  onUpdatePlace: (placeId: string, patch: Partial<Place>) => void;
   onAddExpense: (exp: Omit<TripExpense, "id" | "createdAt">) => void;
   onUpdateExpense: (id: string, patch: Partial<TripExpense>) => void;
   onToggleExpenseSettled: (expenseId: string, userId: string) => void;
@@ -113,6 +114,7 @@ export default function TripRightPanel({
   onDeletePlace,
   onToggleVote,
   onMovePlaceToDay,
+  onUpdatePlace,
   onAddExpense,
   onUpdateExpense,
   onToggleExpenseSettled,
@@ -126,7 +128,11 @@ export default function TripRightPanel({
   const [activeDayFilter, setActiveDayFilter] = useState<number | "all">("all");
   const [photos, setPhotos] = useState<TripPhoto[]>([]);
   const [showRecapModal, setShowRecapModal] = useState(false);
-  const [detailPlace, setDetailPlace] = useState<Place | null>(null);
+  const [detailPlaceId, setDetailPlaceId] = useState<string | null>(null);
+  const detailPlace = useMemo(
+    () => (detailPlaceId ? places.find((p) => p.id === detailPlaceId) ?? null : null),
+    [places, detailPlaceId]
+  );
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -362,7 +368,7 @@ export default function TripRightPanel({
         key={place.id}
         onClick={() => {
           onSelectPlace(place.id);
-          setDetailPlace(place);
+          setDetailPlaceId(place.id);
         }}
         className={`rounded-2xl p-3 border-2 transition-all cursor-pointer ${
           isSelected
@@ -1519,9 +1525,14 @@ export default function TripRightPanel({
         <PlaceDetailModal
           place={detailPlace}
           trip={trip}
+          members={members}
+          expenses={expenses}
+          currentUserId={currentUser.id}
           canEdit={isMember}
-          onClose={() => setDetailPlace(null)}
+          onClose={() => setDetailPlaceId(null)}
           onEdit={onEditPlace}
+          onToggleVote={onToggleVote}
+          onUpdatePlace={onUpdatePlace}
         />
       )}
     </div>

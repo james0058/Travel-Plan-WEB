@@ -22,6 +22,7 @@ import {
   compressRealPhotoAndUpload,
 } from "@/lib/utils/cartoonize-icon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
+import { compressAndUploadImage } from "@/lib/utils/upload-image";
 import { buildGoogleMapsPinUrl } from "@/lib/utils/maps-url";
 import { formatTripDayDate } from "@/lib/utils/trip-dates";
 import type {
@@ -1446,47 +1447,14 @@ export default function AddPlaceModal({
                                   if (files.length === 0) return;
                                   const remaining = 4 - (item.imageUrls || []).length;
                                   const picked = files.slice(0, Math.max(0, remaining));
-                                  const uploaded: string[] = [];
-                                  for (const file of picked) {
-                                    try {
-                                      const dataUrl = await new Promise<string>((resolve, reject) => {
-                                        const reader = new FileReader();
-                                        reader.onload = () => resolve(String(reader.result || ""));
-                                        reader.onerror = reject;
-                                        reader.readAsDataURL(file);
-                                      });
-                                      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-                                        const el = new Image();
-                                        el.onload = () => resolve(el);
-                                        el.onerror = reject;
-                                        el.src = dataUrl;
-                                      });
-                                      const maxDim = 1000;
-                                      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-                                      const canvas = document.createElement("canvas");
-                                      canvas.width = Math.max(1, Math.round(img.width * scale));
-                                      canvas.height = Math.max(1, Math.round(img.height * scale));
-                                      const ctx = canvas.getContext("2d");
-                                      if (ctx) {
-                                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                                      }
-                                      const compressed = canvas.toDataURL("image/jpeg", 0.82);
-                                      const res = await fetch("/api/media", {
-                                        method: "POST",
-                                        headers: { "Content-Type": "application/json" },
-                                        body: JSON.stringify({
-                                          dataUrl: compressed,
-                                          fileName: `${item.topicKey}_${Date.now()}.jpg`,
-                                        }),
-                                      });
-                                      const json = await res.json().catch(() => null);
-                                      if (res.ok && json?.url) {
-                                        uploaded.push(String(json.url));
-                                      }
-                                    } catch {
-                                      // Ignore individual upload errors
-                                    }
-                                  }
+                                  const results = await Promise.all(
+                                    picked.map((file) =>
+                                      compressAndUploadImage(file, item.topicKey)
+                                    )
+                                  );
+                                  const uploaded = results.filter(
+                                    (url): url is string => Boolean(url)
+                                  );
                                   if (uploaded.length > 0) {
                                     setExtraInfo((prev) =>
                                       prev.map((x) =>
@@ -1506,11 +1474,11 @@ export default function AddPlaceModal({
                         </div>
 
                         {(item.imageUrls || []).length > 0 && (
-                          <div className="flex flex-wrap gap-2">
+                          <div className="grid grid-cols-4 gap-2 max-w-xs">
                             {(item.imageUrls || []).map((imgUrl, imgIdx) => (
                               <div
                                 key={`${item.id}-img-${imgIdx}`}
-                                className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9] shrink-0"
+                                className="relative aspect-square rounded-xl overflow-hidden border border-[#FFD6E8] bg-[#FFFDF9]"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
