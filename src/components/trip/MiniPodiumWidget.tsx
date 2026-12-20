@@ -66,7 +66,7 @@ export default function MiniPodiumWidget({ entries }: MiniPodiumWidgetProps) {
   };
 
   return (
-    <div className="px-2 py-1.5 pb-0 rounded-2xl border-2 border-[#FFD6E8] bg-white/85 shadow-sm flex items-end gap-1 select-none">
+    <div className="px-2 py-1.5 pb-0 rounded-2xl border-2 border-[#FFD6E8] bg-white/85 shadow-sm flex items-end gap-1 select-none scale-[0.8] origin-top-left sm:scale-100">
       {renderSlot(second, 2, "h-3.5", "animate-mini-wiggle-2")}
       {renderSlot(first, 1, "h-5", "animate-mini-wiggle-1")}
       {renderSlot(third, 3, "h-2.5", "animate-mini-wiggle-3")}

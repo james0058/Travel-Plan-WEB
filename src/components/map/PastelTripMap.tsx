@@ -146,15 +146,6 @@ function getDistrictInfo(
 const DARK_ACTIVE_REGION_FILLS = ["#2D1017", "#33121A", "#280E14", "#36141D", "#2B1016"];
 const DARK_INACTIVE_REGION_FILLS = ["#12151B", "#161A22"];
 
-const DAY_BADGE_COLORS = [
-  "#FF5D8F",
-  "#0284C7",
-  "#10B981",
-  "#F59E0B",
-  "#8B5CF6",
-  "#EC4899",
-];
-
 export default memo(function PastelTripMap({
   places,
   tripCountries,
@@ -1884,15 +1875,10 @@ export default memo(function PastelTripMap({
                         </text>
                       </g>
                       {orderInfo && (
-                        <g transform="translate(-8.5, -26.5)">
+                        <g transform="translate(8.5, -26.5)">
                           <circle
                             r={6.2}
-                            fill={
-                              DAY_BADGE_COLORS[
-                                Math.max(0, orderInfo.dayNumber - 1) %
-                                  DAY_BADGE_COLORS.length
-                              ]
-                            }
+                            fill="#10B981"
                             stroke="#FFFFFF"
                             strokeWidth={1.5}
                           />
