@@ -47,6 +47,9 @@ interface TripPhotosTabProps {
   photos: TripPhoto[];
   onPhotosChange: (next: TripPhoto[]) => void;
   onOpenRecap: () => void;
+  controlledShowUpload?: boolean;
+  onControlledShowUploadChange?: (open: boolean) => void;
+  hideHeaderUploadButton?: boolean;
 }
 
 type PhotoFilterMode = "all" | "top" | "mine" | "hidden";
@@ -62,6 +65,9 @@ export default function TripPhotosTab({
   photos,
   onPhotosChange,
   onOpenRecap,
+  controlledShowUpload,
+  onControlledShowUploadChange,
+  hideHeaderUploadButton = false,
 }: TripPhotosTabProps) {
   const [driveStatus, setDriveStatus] = useState<DriveConnectionStatus>({
     configured: false,
@@ -74,6 +80,15 @@ export default function TripPhotosTab({
   const [filterPlaceId, setFilterPlaceId] = useState<string>("all");
   const [filterUploaderId, setFilterUploaderId] = useState<string>("all");
   const [showUpload, setShowUpload] = useState(false);
+  const isUploadOpen =
+    controlledShowUpload !== undefined ? controlledShowUpload : showUpload;
+  const setUploadOpen = (open: boolean) => {
+    if (onControlledShowUploadChange) {
+      onControlledShowUploadChange(open);
+    } else {
+      setShowUpload(open);
+    }
+  };
   const [showShareBox, setShowShareBox] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [lightboxPhotoId, setLightboxPhotoId] = useState<string | null>(null);
@@ -338,11 +353,11 @@ export default function TripPhotosTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {canEdit && (
+          {canEdit && !hideHeaderUploadButton && (
             <button
               type="button"
               data-ui-sound="add"
-              onClick={() => setShowUpload(true)}
+              onClick={() => setUploadOpen(true)}
               className="cartoon-btn px-3 py-1.5 rounded-full bg-[#FF8FAB] text-white border-2 border-[#E05780] shadow-[0_3px_0_#E05780] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -669,7 +684,7 @@ export default function TripPhotosTab({
             <button
               type="button"
               data-ui-sound="add"
-              onClick={() => setShowUpload(true)}
+              onClick={() => setUploadOpen(true)}
               className="cartoon-btn px-4 py-2 rounded-full bg-[#FF8FAB] text-white border-2 border-[#E05780] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <CloudUpload className="w-4 h-4" />
@@ -832,7 +847,7 @@ export default function TripPhotosTab({
         </div>
       )}
 
-      {showUpload && (
+      {isUploadOpen && (
         <PhotoUploadModal
           trip={trip}
           places={places}
@@ -843,7 +858,7 @@ export default function TripPhotosTab({
           onUploaded={(created) => {
             onPhotosChange([...photos, ...created]);
           }}
-          onClose={() => setShowUpload(false)}
+          onClose={() => setUploadOpen(false)}
         />
       )}
 

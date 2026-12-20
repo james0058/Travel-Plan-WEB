@@ -222,6 +222,9 @@ export default function TripRightPanel({
   );
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
   const [showScoreRules, setShowScoreRules] = useState(false);
+  const [showPhotoUpload, setShowPhotoUpload] = useState(false);
+  const [showPackingForm, setShowPackingForm] = useState(false);
+  const packInputRef = useRef<HTMLInputElement | null>(null);
   const detailExpense = useMemo(
     () =>
       detailExpenseId
@@ -773,17 +776,39 @@ export default function TripRightPanel({
           )}
         </div>
 
-        {isMember && (
-          <button
-            type="button"
-            data-ui-sound="add"
-            onClick={onOpenAddPlace}
-            className="cartoon-btn px-3.5 py-1.5 rounded-full bg-[#FF8FAB] text-white text-xs sm:text-sm font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] flex items-center gap-1 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            เพิ่มสถานที่
-          </button>
-        )}
+        {isMember && tab !== "info" && (() => {
+          const ctaConfig =
+            tab === "photos"
+              ? { label: "อัปโหลดรูป", onClick: () => setShowPhotoUpload(true) }
+              : tab === "budget"
+                ? {
+                    label: "เพิ่มบิลใหม่",
+                    onClick: () => {
+                      setEditingExpense(null);
+                      setShowExpenseModal(true);
+                    },
+                  }
+                : tab === "packing"
+                  ? {
+                      label: "เพิ่มของในกระเป๋า",
+                      onClick: () => {
+                        setShowPackingForm(true);
+                        window.setTimeout(() => packInputRef.current?.focus(), 30);
+                      },
+                    }
+                  : { label: "เพิ่มสถานที่", onClick: onOpenAddPlace };
+          return (
+            <button
+              type="button"
+              data-ui-sound="add"
+              onClick={ctaConfig.onClick}
+              className="cartoon-btn px-3.5 py-1.5 rounded-full bg-[#FF8FAB] text-white text-xs sm:text-sm font-bold border-2 border-[#E05780] shadow-[0_3px_0_#E05780] flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              {ctaConfig.label}
+            </button>
+          );
+        })()}
       </div>
 
       {/* TAB 1: TIMELINE */}
@@ -972,21 +997,6 @@ export default function TripRightPanel({
                     )}
                   </button>
                 </div>
-
-                {isMember && (
-                  <button
-                    type="button"
-                    data-ui-sound="add"
-                    onClick={() => {
-                      setEditingExpense(null);
-                      setShowExpenseModal(true);
-                    }}
-                    className="cartoon-btn px-4 py-2 rounded-full bg-[#FF8FAB] text-white text-xs font-extrabold border-2 border-[#E05780] flex items-center gap-1.5 cursor-pointer shadow-[0_3px_0_#E05780]"
-                  >
-                    <Plus className="w-4 h-4" />
-                    เพิ่มบิลใหม่
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1402,7 +1412,7 @@ export default function TripRightPanel({
             </div>
           </div>
 
-          {isMember && (
+          {isMember && showPackingForm && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1415,15 +1425,16 @@ export default function TripRightPanel({
                 });
                 setPackTitle("");
               }}
-              className="flex gap-2"
+              className="flex flex-wrap sm:flex-nowrap gap-2 items-center"
             >
               <input
+                ref={packInputRef}
                 type="text"
                 required
                 value={packTitle}
                 onChange={(e) => setPackTitle(e.target.value)}
                 placeholder="เพิ่มของที่ต้องเตรียม เช่น ครีมกันแดด, พาสปอร์ต..."
-                className="flex-1 px-3 py-1.5 rounded-xl bg-white border-2 border-[#EDE2FF] text-xs"
+                className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-white border-2 border-[#EDE2FF] text-xs"
               />
               <select
                 value={packCat}
@@ -1443,6 +1454,14 @@ export default function TripRightPanel({
                 className="cartoon-btn px-3.5 py-1.5 rounded-xl bg-[#B185DB] text-white text-xs font-bold border-2 border-[#8A56C2] cursor-pointer"
               >
                 + เพิ่ม
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPackingForm(false)}
+                className="w-7 h-7 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-xs font-bold flex items-center justify-center cursor-pointer"
+                title="ซ่อนช่องเพิ่มของ"
+              >
+                ×
               </button>
             </form>
           )}
@@ -1596,6 +1615,9 @@ export default function TripRightPanel({
           photos={photos}
           onPhotosChange={setPhotos}
           onOpenRecap={() => setShowRecapModal(true)}
+          controlledShowUpload={showPhotoUpload}
+          onControlledShowUploadChange={setShowPhotoUpload}
+          hideHeaderUploadButton
         />
       )}
 
