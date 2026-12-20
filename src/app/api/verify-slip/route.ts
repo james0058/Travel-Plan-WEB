@@ -86,7 +86,33 @@ export async function POST(request: Request) {
     }
 
     const code = Number(json?.code || 0);
-    // Validation errors from SlipOK (1012 duplicate, 1013 amount mismatch, 1014 receiver mismatch)
+    if (code === 1014 && json?.data) {
+      const d = json.data;
+      const expected =
+        typeof body.expectedAmount === "number" ? body.expectedAmount : 0;
+      const amountMatches =
+        expected <= 0 ||
+        (typeof d.amount === "number" && Math.abs(d.amount - expected) <= 1);
+      if (amountMatches) {
+        return NextResponse.json({
+          ok: true,
+          configured: true,
+          verified: true,
+          data: {
+            transRef: d.transRef,
+            sendingBankCode: d.sendingBank,
+            senderName: d.sender?.displayName || d.sender?.name,
+            senderAccount: d.sender?.account?.value,
+            detectedAmount: typeof d.amount === "number" ? d.amount : undefined,
+            transferTimeText: [d.transDate, d.transTime]
+              .filter(Boolean)
+              .join(" "),
+          },
+        });
+      }
+    }
+
+    // Validation errors from SlipOK (1012 duplicate, 1013 amount mismatch, 1014 receiver/amount mismatch)
     if (code === 1012 || code === 1013 || code === 1014) {
       return NextResponse.json({
         ok: true,
