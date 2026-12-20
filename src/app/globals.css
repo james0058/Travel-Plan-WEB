@@ -637,3 +637,122 @@ footer {
 html[data-arrival-pending="1"] footer {
   opacity: 0 !important;
 }
+
+/* ===== Expense Leaderboard Podium & Metallic Shimmer ===== */
+@keyframes rankShimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes crownFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes podiumRise {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scaleY(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+.animate-crown-float {
+  animation: crownFloat 2.4s ease-in-out infinite;
+}
+
+.animate-podium-rise {
+  animation: podiumRise 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rank-card-gold,
+.rank-card-silver,
+.rank-card-bronze {
+  position: relative;
+  overflow: hidden;
+}
+
+.rank-card-gold::after,
+.rank-card-silver::after,
+.rank-card-bronze::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: rankShimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.rank-card-gold {
+  border: 2px solid #f59e0b;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 55%, #fde68a 100%);
+  box-shadow: 0 6px 20px -6px rgba(245, 158, 11, 0.45);
+}
+
+.rank-card-silver {
+  border: 2px solid #94a3b8;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 60%, #cbd5e1 100%);
+  box-shadow: 0 4px 14px -6px rgba(100, 116, 139, 0.35);
+}
+
+.rank-card-bronze {
+  border: 2px solid #cd7f32;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 60%, #fed7aa 100%);
+  box-shadow: 0 4px 14px -6px rgba(205, 127, 50, 0.35);
+}
+
+.rank-card-gray {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+html[data-theme="dark"] .rank-card-gold {
+  border: 2px solid #fbbf24;
+  background: linear-gradient(135deg, #2b2108 0%, #3d2c0a 55%, #231a06 100%);
+  box-shadow: 0 6px 22px -6px rgba(251, 191, 36, 0.35);
+}
+
+html[data-theme="dark"] .rank-card-silver {
+  border: 2px solid #cbd5e1;
+  background: linear-gradient(135deg, #1e2430 0%, #2b3444 60%, #1a202c 100%);
+  box-shadow: 0 4px 16px -6px rgba(203, 213, 225, 0.25);
+}
+
+html[data-theme="dark"] .rank-card-bronze {
+  border: 2px solid #d97706;
+  background: linear-gradient(135deg, #29180d 0%, #3b2212 60%, #21130a 100%);
+  box-shadow: 0 4px 16px -6px rgba(217, 119, 6, 0.28);
+}
+
+html[data-theme="dark"] .rank-card-gray {
+  border: 1px solid #334155;
+  background: #141923;
+}
+
+html[data-theme="dark"] .rank-card-gold::after,
+html[data-theme="dark"] .rank-card-silver::after,
+html[data-theme="dark"] .rank-card-bronze::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 100%
+  );
+}

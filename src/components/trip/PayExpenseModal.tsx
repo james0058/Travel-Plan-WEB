@@ -201,15 +201,19 @@ export function PayExpenseModal({
         [focusUserId]: proof,
       };
       const nextSettled = new Set(expense.settledBy || []);
+      const nextSettledAt = { ...(expense.settledAt || {}) };
       if (verify.status === "auto_verified") {
         nextSettled.add(focusUserId);
+        nextSettledAt[focusUserId] = proof.uploadedAt;
       } else {
         nextSettled.delete(focusUserId);
+        delete nextSettledAt[focusUserId];
       }
 
       onUpdateExpense(expense.id, {
         paymentProofs: nextProofs,
         settledBy: Array.from(nextSettled),
+        settledAt: nextSettledAt,
       });
     } finally {
       setVerifyingStep(null);
@@ -221,6 +225,8 @@ export function PayExpenseModal({
     const existing = expense.paymentProofs?.[uid];
     const nextSettled = new Set(expense.settledBy || []);
     nextSettled.add(uid);
+    const nowIso = new Date().toISOString();
+    const nextSettledAt = { ...(expense.settledAt || {}), [uid]: nowIso };
 
     if (existing) {
       onUpdateExpense(expense.id, {
@@ -229,12 +235,13 @@ export function PayExpenseModal({
           [uid]: {
             ...existing,
             status: "approved",
-            reviewedAt: new Date().toISOString(),
+            reviewedAt: nowIso,
             reviewedBy: currentUserId,
             note: "เจ้าของบิลยืนยันรับเงินแล้ว",
           },
         },
         settledBy: Array.from(nextSettled),
+        settledAt: nextSettledAt,
       });
     } else {
       onToggleSettled(expense.id, uid);
@@ -246,6 +253,8 @@ export function PayExpenseModal({
     const existing = expense.paymentProofs?.[uid];
     const nextSettled = new Set(expense.settledBy || []);
     nextSettled.delete(uid);
+    const nextSettledAt = { ...(expense.settledAt || {}) };
+    delete nextSettledAt[uid];
 
     if (existing) {
       onUpdateExpense(expense.id, {
@@ -260,6 +269,7 @@ export function PayExpenseModal({
           },
         },
         settledBy: Array.from(nextSettled),
+        settledAt: nextSettledAt,
       });
     } else {
       onToggleSettled(expense.id, uid);

@@ -231,6 +231,7 @@ export interface TripExpense {
   bankAccountName?: string;
   qrCodeUrl?: string;
   paymentProofs?: Record<string, ExpensePaymentProof>;
+  settledAt?: Record<string, string>;
   createdAt: string;
 }
 

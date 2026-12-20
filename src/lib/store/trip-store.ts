@@ -1131,12 +1131,15 @@ export function useTripAppStore() {
           expenses: prev.expenses.map((e) => {
             if (e.id !== expenseId || e.paidBy === userId) return e;
             const current = new Set(e.settledBy || []);
+            const nextSettledAt = { ...(e.settledAt || {}) };
             if (current.has(userId)) {
               current.delete(userId);
+              delete nextSettledAt[userId];
             } else {
               current.add(userId);
+              nextSettledAt[userId] = new Date().toISOString();
             }
-            return { ...e, settledBy: Array.from(current) };
+            return { ...e, settledBy: Array.from(current), settledAt: nextSettledAt };
           }),
           activityLogs: actor
             ? appendLog(prev.activityLogs, {
