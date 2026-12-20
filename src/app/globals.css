@@ -748,3 +748,26 @@ html[data-theme="dark"] .rank-card-gold::after {
     transparent 100%
   );
 }
+
+html[data-theme="dark"] .rank-card-gold {
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .rank-card-gold [class*="text-[#7A4E00]"] {
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .rank-card-silver {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .rank-card-bronze {
+  color: #fdba74 !important;
+}
+html[data-theme="dark"] .rank-card-bronze [class*="text-[#7A3E12]"] {
+  color: #fdba74 !important;
+}
+html[data-theme="dark"] .rank-card-gold [class*="text-[#6E5A78]"],
+html[data-theme="dark"] .rank-card-silver [class*="text-[#6E5A78]"],
+html[data-theme="dark"] .rank-card-bronze [class*="text-[#6E5A78]"],
+html[data-theme="dark"] .rank-card-gray [class*="text-[#6E5A78]"],
+html[data-theme="dark"] .rank-card-gray [class*="text-[#8C7A96]"] {
+  color: #cbd5e1 !important;
+}
