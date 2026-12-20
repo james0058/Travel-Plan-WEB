@@ -216,6 +216,12 @@ export default function TripRightPanel({
   const [showExpenseModal, setShowExpenseModal] = useState(false);
   const [editingExpense, setEditingExpense] = useState<TripExpense | null>(null);
   const [payingExpenseId, setPayingExpenseId] = useState<string | null>(null);
+  const [payingFocusUserId, setPayingFocusUserId] = useState<string | undefined>(
+    undefined
+  );
+  const [expandedHistoryIds, setExpandedHistoryIds] = useState<
+    Record<string, boolean>
+  >({});
   const [budgetView, setBudgetView] = useState<BudgetSummaryView>("spent");
   const [detailMemberId, setDetailMemberId] = useState<string | null>(null);
 
@@ -1153,7 +1159,9 @@ export default function TripRightPanel({
                       const share = getExpenseMemberShare(exp, uid);
                       const isPayer = uid === exp.paidBy;
                       const settled = isExpenseMemberSettled(exp, uid);
-                      const canToggle =
+                      const proof = exp.paymentProofs?.[uid];
+                      const isPendingReview = !settled && proof?.status === "pending_review";
+                      const canOpenPay =
                         !isPayer &&
                         (uid === currentUser.id ||
                           currentUser.id === exp.paidBy ||
@@ -1176,16 +1184,32 @@ export default function TripRightPanel({
                           <button
                             key={uid}
                             type="button"
-                            data-ui-sound="tick-off"
-                            disabled={!canToggle}
-                            onClick={() => canToggle && onToggleExpenseSettled(exp.id, uid)}
-                            title={canToggle ? "กดเพื่อเปลี่ยนกลับเป็นค้างจ่าย" : undefined}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D] ${
-                              canToggle ? "cursor-pointer hover:brightness-95" : ""
-                            }`}
+                            onClick={() => {
+                              setPayingFocusUserId(uid);
+                              setPayingExpenseId(exp.id);
+                            }}
+                            title="กดเพื่อดูสลิป / จัดการสถานะ"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#DCFCE7] border border-[#86EFAC] text-[11px] font-bold text-[#15803D] cursor-pointer hover:brightness-95"
                           >
                             <Check className="w-3 h-3" />
                             {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) จ่ายแล้ว
+                            {proof?.status === "auto_verified" ? " (Auto)" : ""}
+                          </button>
+                        );
+                      }
+
+                      if (isPendingReview) {
+                        return (
+                          <button
+                            key={uid}
+                            type="button"
+                            onClick={() => {
+                              setPayingFocusUserId(uid);
+                              setPayingExpenseId(exp.id);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#FCD34D] text-[11px] font-bold text-[#92400E] cursor-pointer hover:brightness-95"
+                          >
+                            ⏳ {mem?.profile.displayName || "เพื่อน"} ({shareLabel}) รอตรวจสอบ
                           </button>
                         );
                       }
@@ -1198,20 +1222,91 @@ export default function TripRightPanel({
                           <span>
                             {mem?.profile.displayName || "เพื่อน"}: {shareLabel}
                           </span>
-                          {canToggle && (
+                          {canOpenPay && (
                             <button
                               type="button"
-                              data-ui-sound="tick-on"
-                              onClick={() => onToggleExpenseSettled(exp.id, uid)}
-                              className="px-2 py-0.5 rounded-full bg-[#B8F2E6] border border-[#10B981] text-[#065F46] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
+                              onClick={() => {
+                                setPayingFocusUserId(uid);
+                                setPayingExpenseId(exp.id);
+                              }}
+                              className="px-2 py-0.5 rounded-full bg-[#EDE2FF] border border-[#C4B5FD] text-[#5B328A] text-[10px] font-extrabold cursor-pointer hover:brightness-95"
                             >
-                              จ่ายแล้ว ✓
+                              จ่าย / แนบสลิป
                             </button>
                           )}
                         </span>
                       );
                     })}
                   </div>
+
+                  {/* Collapsible Chronological Transfer History */}
+                  {(() => {
+                    const proofs = Object.values(exp.paymentProofs || {})
+                      .filter((p) => p.status !== "rejected")
+                      .sort(
+                        (a, b) =>
+                          new Date(a.uploadedAt).getTime() -
+                          new Date(b.uploadedAt).getTime()
+                      );
+                    if (proofs.length === 0) return null;
+                    const isExpanded = Boolean(expandedHistoryIds[exp.id]);
+                    return (
+                      <div className="pt-1 border-t border-dashed border-[#F0E2EC]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedHistoryIds((prev) => ({
+                              ...prev,
+                              [exp.id]: !prev[exp.id],
+                            }))
+                          }
+                          className="text-[11px] font-extrabold text-[#5B328A] hover:underline cursor-pointer"
+                        >
+                          {isExpanded ? "▾" : "▸"} ประวัติการโอน ({proofs.length})
+                        </button>
+                        {isExpanded && (
+                          <div className="mt-1.5 space-y-1">
+                            {proofs.map((p) => {
+                              const m = members.find((x) => x.userId === p.userId);
+                              const tLabel =
+                                p.transferTimeText ||
+                                new Date(p.uploadedAt).toLocaleString("th-TH", {
+                                  day: "numeric",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                });
+                              return (
+                                <button
+                                  key={p.userId}
+                                  type="button"
+                                  onClick={() => {
+                                    setPayingFocusUserId(p.userId);
+                                    setPayingExpenseId(exp.id);
+                                  }}
+                                  className="w-full text-left px-2.5 py-1.5 rounded-xl bg-[#FAF7FD] border border-[#EDE2FF] text-[11px] text-[#4A3B52] flex items-center justify-between gap-2 hover:border-[#C4B5FD] cursor-pointer"
+                                >
+                                  <span className="truncate">
+                                    <strong>
+                                      {m?.profile.displayName || p.senderName || "สมาชิก"}
+                                    </strong>
+                                    {p.sendingBankName ? ` • ${p.sendingBankName}` : ""}
+                                    {p.senderAccount ? ` (${p.senderAccount})` : ""}
+                                    {p.detectedAmount !== undefined
+                                      ? ` • ฿${p.detectedAmount.toLocaleString()}`
+                                      : ""}
+                                  </span>
+                                  <span className="text-[10px] text-[#7D6B88] shrink-0">
+                                    {tLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -1492,12 +1587,21 @@ export default function TripRightPanel({
 
       {payingExpense && (
         <PayExpenseModal
+          trip={trip}
           expense={payingExpense}
+          expenses={expenses}
           members={members}
+          currentUser={currentUser}
           currentUserId={currentUser.id}
+          googleClientId={googleClientId}
           canManageAll={isOwner}
-          onClose={() => setPayingExpenseId(null)}
+          initialUserId={payingFocusUserId}
+          onClose={() => {
+            setPayingExpenseId(null);
+            setPayingFocusUserId(undefined);
+          }}
           onToggleSettled={onToggleExpenseSettled}
+          onUpdateExpense={onUpdateExpense}
         />
       )}
 

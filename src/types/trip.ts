@@ -189,6 +189,30 @@ export interface Place {
   createdAt: string;
 }
 
+export type ExpensePaymentProofStatus =
+  | "auto_verified"
+  | "pending_review"
+  | "approved"
+  | "rejected";
+
+export interface ExpensePaymentProof {
+  userId: string;
+  slipImageUrl: string;
+  status: ExpensePaymentProofStatus;
+  qrValid: boolean;
+  transRef?: string;
+  sendingBankCode?: string;
+  sendingBankName?: string;
+  senderName?: string;
+  senderAccount?: string;
+  detectedAmount?: number;
+  transferTimeText?: string;
+  note?: string;
+  uploadedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
 export interface TripExpense {
   id: string;
   tripId: string;
@@ -206,6 +230,7 @@ export interface TripExpense {
   bankAccountNumber?: string;
   bankAccountName?: string;
   qrCodeUrl?: string;
+  paymentProofs?: Record<string, ExpensePaymentProof>;
   createdAt: string;
 }
 

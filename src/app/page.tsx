@@ -810,12 +810,17 @@ function HomePageContent() {
 
       {quickPayExpense && store.currentUser && (
         <PayExpenseModal
+          trip={activeTrip}
           expense={quickPayExpense}
+          expenses={tripExpenses}
           members={tripMembers}
+          currentUser={store.currentUser}
           currentUserId={store.currentUser.id}
+          googleClientId={store.googleClientId}
           canManageAll={isOwner}
           onClose={() => setQuickPayExpenseId(null)}
           onToggleSettled={store.toggleExpenseSettled}
+          onUpdateExpense={store.updateExpense}
         />
       )}
 
