@@ -7,6 +7,7 @@ import type { Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { ArrowLeft, Minus, Plus, Sparkles } from "lucide-react";
 import { CloudMascot } from "@/components/cartoon/Mascots";
+import { PlaceIcon, PlaceIconSvg } from "@/components/ui/PlaceIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
 import {
   CartoonBalloon,
@@ -936,14 +937,14 @@ export default memo(function PastelTripMap({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          place.customEmoji || cat.emoji
+                          <PlaceIcon value={place.customEmoji} category={place.category} className="w-6 h-6" />
                         )}
                       </div>
                       <span
                         style={{ borderColor: cat.borderHex }}
-                        className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white border flex items-center justify-center text-[9px] leading-none shadow-xs"
+                        className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white border flex items-center justify-center shadow-xs"
                       >
-                        {place.customEmoji || cat.emoji}
+                        <PlaceIcon value={place.customEmoji} category={place.category} className="w-3 h-3" />
                       </span>
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1631,14 +1632,7 @@ export default memo(function PastelTripMap({
                         />
                       </>
                     ) : (
-                      <text
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        y={-1}
-                        fontSize="14"
-                      >
-                        {iconPlace.customEmoji || topCategory.emoji}
-                      </text>
+                      <PlaceIconSvg value={iconPlace.customEmoji} category={topCategory.id} cx={0} cy={-1} size={17} />
                     )}
                     <g transform="translate(11, 11)">
                       <circle
@@ -1647,14 +1641,7 @@ export default memo(function PastelTripMap({
                         stroke={topCategory.borderHex}
                         strokeWidth={1.5}
                       />
-                      <text
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        y={0.5}
-                        fontSize="8.5"
-                      >
-                        {iconPlace.customEmoji || topCategory.emoji}
-                      </text>
+                      <PlaceIconSvg value={iconPlace.customEmoji} category={topCategory.id} cx={0} cy={0} size={10} />
                     </g>
                     <g transform="translate(11, -12)">
                       <circle
@@ -1741,7 +1728,6 @@ export default memo(function PastelTripMap({
                     /[^a-zA-Z0-9_-]/g,
                     "_"
                   );
-                  const displayEmoji = place.customEmoji || cat.emoji;
 
                   const parentRegion = regions.find(
                     (r) =>
@@ -1848,15 +1834,7 @@ export default memo(function PastelTripMap({
                           />
                         </>
                       ) : (
-                        <text
-                          x={0}
-                          y={-17}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          fontSize="12"
-                        >
-                          {displayEmoji}
-                        </text>
+                        <PlaceIconSvg value={place.customEmoji} category={place.category} cx={0} cy={-18} size={15} />
                       )}
                       <g transform="translate(7.5, -10.5)">
                         <circle
@@ -1865,14 +1843,7 @@ export default memo(function PastelTripMap({
                           stroke={cat.borderHex}
                           strokeWidth={1.3}
                         />
-                        <text
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          y={0.5}
-                          fontSize="7.5"
-                        >
-                          {displayEmoji}
-                        </text>
+                        <PlaceIconSvg value={place.customEmoji} category={place.category} cx={0} cy={0} size={8.5} />
                       </g>
                       {orderInfo && (
                         <g transform="translate(8.5, -26.5)">

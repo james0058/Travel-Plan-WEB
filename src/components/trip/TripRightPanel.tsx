@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ThemedIcon, { type ThemedIconName } from "@/components/ui/ThemedIcon";
+import { PlaceIcon } from "@/components/ui/PlaceIcon";
 import { useTheme } from "@/lib/theme/theme-provider";
 import PlaceDetailModal from "@/components/trip/PlaceDetailModal";
 import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
@@ -422,15 +423,15 @@ export default function TripRightPanel({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  place.customEmoji || cat.emoji
+                  <PlaceIcon value={place.customEmoji} category={place.category} className="w-7 h-7" />
                 )}
               </div>
               <span
                 style={{ borderColor: cat.borderHex }}
-                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center text-[11px] leading-none shadow-xs"
+                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center shadow-xs"
                 title={cat.labelTh}
               >
-                {place.customEmoji || cat.emoji}
+                <PlaceIcon value={place.customEmoji} category={place.category} className="w-3.5 h-3.5" />
               </span>
             </div>
             <div className="min-w-0">

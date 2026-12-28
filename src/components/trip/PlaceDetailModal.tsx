@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
+import { PlaceIcon } from "@/components/ui/PlaceIcon";
 import {
   getCanonicalTopicLabel,
   getPlaceExtraEntries,
@@ -456,10 +457,10 @@ export default function PlaceDetailModal({
               {/* Place Icon in bottom-right corner */}
               <span
                 style={{ borderColor: cat.borderHex }}
-                className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border-2 flex items-center justify-center text-base leading-none shadow-md pointer-events-none"
+                className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border-2 flex items-center justify-center shadow-md pointer-events-none"
                 title={cat.labelTh}
               >
-                {place.customEmoji || cat.emoji}
+                <PlaceIcon value={place.customEmoji} category={place.category} className="w-5 h-5" />
               </span>
             </div>
           )}

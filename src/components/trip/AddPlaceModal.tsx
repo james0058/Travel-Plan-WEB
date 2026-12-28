@@ -3,6 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ImagePlus, Loader2, MapPin, Palette, RefreshCw, Search, Smile, Sparkles, X } from "lucide-react";
 import FormModalShell from "@/components/ui/FormModalShell";
+import {
+  PLACE_CUSTOM_ICONS,
+  PlaceIcon,
+  resolvePlaceIconId,
+} from "@/components/ui/PlaceIcon";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
   PLACE_EXTRA_TOPICS,
@@ -70,12 +75,6 @@ interface PendingMapSuggestion {
 }
 
 type SuggestionSectionKey = "name" | "category" | "photo" | "location" | "coords";
-
-const CUSTOM_ICON_EMOJIS = [
-  "🧁", "☕", "🧋", "🍰", "🥐", "🍜", "🍕", "🍹",
-  "🏕️", "🏔️", "🏖️", "🌊", "🌸", "⛩️", "📸", "🛍️",
-  "🎡", "🐾", "🚲", "🏨",
-];
 
 export default function AddPlaceModal({
   trip,
@@ -859,16 +858,16 @@ export default function AddPlaceModal({
                                 />
                                 <span
                                   style={{ display: "none" }}
-                                  className="w-full h-full items-center justify-center text-xl"
+                                  className="w-full h-full items-center justify-center"
                                 >
-                                  {catMeta?.emoji || "📍"}
+                                  <PlaceIcon category={item.category || "photo"} className="w-6 h-6" />
                                 </span>
-                                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#FFD6E8] flex items-center justify-center text-[11px] shadow-xs">
-                                  {catMeta?.emoji || "📍"}
+                                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#FFD6E8] flex items-center justify-center shadow-xs">
+                                  <PlaceIcon category={item.category || "photo"} className="w-3.5 h-3.5" />
                                 </span>
                               </>
                             ) : (
-                              <span>{catMeta?.emoji || "📍"}</span>
+                              <PlaceIcon category={item.category || "photo"} className="w-6 h-6" />
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
@@ -1024,7 +1023,7 @@ export default function AddPlaceModal({
                       active ? "scale-[1.03] shadow-sm" : "hover:bg-[#FFF5F9]"
                     }`}
                   >
-                    <span className="text-lg">{cat.emoji}</span>
+                    <PlaceIcon category={cat.id} className="w-7 h-7" />
                     <span className="truncate w-full text-center text-[11px]">
                       {cat.labelTh}
                     </span>
@@ -1109,17 +1108,15 @@ export default function AddPlaceModal({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-2xl">
-                      {customEmoji || activeCategoryMeta.emoji}
-                    </span>
+                    <PlaceIcon value={customEmoji} category={category} className="w-9 h-9" />
                   )}
                 </div>
                 {iconUrl && (
                   <span
                     style={{ borderColor: activeCategoryMeta.borderHex }}
-                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border flex items-center justify-center text-[11px] shadow-xs"
+                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border flex items-center justify-center shadow-xs"
                   >
-                    {customEmoji || activeCategoryMeta.emoji}
+                    <PlaceIcon value={customEmoji} category={category} className="w-3.5 h-3.5" />
                   </span>
                 )}
               </div>
@@ -1160,7 +1157,7 @@ export default function AddPlaceModal({
                   className="cartoon-btn px-2.5 py-1.5 rounded-xl bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Smile className="w-3.5 h-3.5" />
-                  เลือก Emoji
+                  เลือกไอคอน
                 </button>
 
                 <button
@@ -1176,25 +1173,30 @@ export default function AddPlaceModal({
             </div>
 
             {showEmojiPicker && (
-              <div className="grid grid-cols-10 gap-1 pt-1">
-                {CUSTOM_ICON_EMOJIS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => {
-                      setCustomEmoji(em);
-                      setIconUrl("");
-                      setShowEmojiPicker(false);
-                    }}
-                    className={`h-8 rounded-lg text-base flex items-center justify-center cursor-pointer border ${
-                      customEmoji === em
-                        ? "bg-[#FFE3EC] border-[#FF8FAB]"
-                        : "bg-white border-[#F0E2EC] hover:bg-[#FFF5FA]"
-                    }`}
-                  >
-                    {em}
-                  </button>
-                ))}
+              <div className="grid grid-cols-7 gap-1.5 pt-1">
+                {PLACE_CUSTOM_ICONS.map((ic) => {
+                  const isActive = resolvePlaceIconId(customEmoji) === ic.id;
+                  return (
+                    <button
+                      key={ic.id}
+                      type="button"
+                      title={ic.label}
+                      aria-label={ic.label}
+                      onClick={() => {
+                        setCustomEmoji(`icon:${ic.id}`);
+                        setIconUrl("");
+                        setShowEmojiPicker(false);
+                      }}
+                      className={`h-9 rounded-xl flex items-center justify-center cursor-pointer border transition-transform hover:scale-105 ${
+                        isActive
+                          ? "bg-[#FFE3EC] border-[#FF8FAB] shadow-xs"
+                          : "bg-white border-[#F0E2EC] hover:bg-[#FFF5FA]"
+                      }`}
+                    >
+                      <PlaceIcon value={`icon:${ic.id}`} className="w-6 h-6" />
+                    </button>
+                  );
+                })}
               </div>
             )}
 

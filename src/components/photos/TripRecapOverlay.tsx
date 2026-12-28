@@ -6,6 +6,7 @@ import { TravelBearMascot } from "@/components/cartoon/Mascots";
 import PastelTripMap from "@/components/map/PastelTripMap";
 import PhotoLightboxModal from "@/components/photos/PhotoLightboxModal";
 import { PLACE_CATEGORIES } from "@/lib/constants/categories";
+import { PlaceIcon } from "@/components/ui/PlaceIcon";
 import { safeDecodeText } from "@/lib/utils/decode-text";
 import { getPlacePhotoSrc } from "@/lib/utils/maps-url";
 import type {
@@ -385,7 +386,7 @@ export default function TripRecapOverlay({
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (
-                                      place.customEmoji || cat.emoji
+                                      <PlaceIcon value={place.customEmoji} category={place.category} className="w-6 h-6" />
                                     )}
                                   </div>
                                   <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#FF8FAB] border-2 border-white text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">
@@ -393,10 +394,10 @@ export default function TripRecapOverlay({
                                   </span>
                                   <span
                                     style={{ borderColor: cat.borderHex }}
-                                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center text-[11px] leading-none shadow-xs"
+                                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border-[1.5px] flex items-center justify-center shadow-xs"
                                     title={cat.labelTh}
                                   >
-                                    {place.customEmoji || cat.emoji}
+                                    <PlaceIcon value={place.customEmoji} category={place.category} className="w-3.5 h-3.5" />
                                   </span>
                                 </div>
                                 <div className="min-w-0">
