@@ -6,7 +6,6 @@ import { Check, ChevronDown, Clock } from "lucide-react";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
 import ThemedIcon from "@/components/ui/ThemedIcon";
-import ThemeSwitchButton from "@/components/ui/ThemeSwitchButton";
 import { useTheme } from "@/lib/theme/theme-provider";
 import type { TripNotificationItem } from "@/lib/hooks/useTripNotifications";
 import {
@@ -29,7 +28,6 @@ export interface TopNavbarNotificationsProps {
 
 interface TopNavbarProps {
   currentUser: UserProfile;
-  isAdmin?: boolean;
   trips: Trip[];
   todayUtcMs: number | null;
   activeTripId: string;
@@ -40,7 +38,6 @@ interface TopNavbarProps {
 
 export default function TopNavbar({
   currentUser,
-  isAdmin = false,
   trips,
   todayUtcMs,
   activeTripId,
@@ -232,24 +229,9 @@ export default function TopNavbar({
           </button>
         </div>
 
-        {/* Theme, Notifications, Admin & Profile */}
+        {/* Notifications & Profile */}
         <div className="order-2 lg:order-3 ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
-          <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
-
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className={
-                isDark
-                  ? "px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                  : "cartoon-btn px-2 sm:px-3 py-1.5 rounded-full bg-[#FFF3B0] text-[#7A5400] border-2 border-[#FFD166] shadow-[0_3px_0_#FFD166] text-xs font-bold flex items-center gap-1.5"
-              }
-            >
-              <ThemedIcon name="nav-admin" className="w-4 h-4 object-contain shrink-0" />
-              <span className="hidden sm:inline">Admin</span>
-            </Link>
-          )}
 
           <Link
             href="/profile"
@@ -272,12 +254,8 @@ export default function TopNavbar({
               }
             />
             <span
-              className={`text-[11px] sm:text-xs truncate ${
+              className={`text-[11px] sm:text-xs truncate max-w-[155px] sm:max-w-[180px] ${
                 isDark ? "font-semibold" : "font-extrabold"
-              } ${
-                isAdmin
-                  ? "max-w-[72px] min-[400px]:max-w-[96px] sm:max-w-[148px]"
-                  : "max-w-[96px] min-[400px]:max-w-[124px] sm:max-w-[148px]"
               }`}
             >
               {currentUser.displayName}

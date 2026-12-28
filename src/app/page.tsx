@@ -237,7 +237,6 @@ function HomePageContent() {
       <div className="flex flex-col pb-3">
         <TopNavbar
           currentUser={store.currentUser}
-          isAdmin={store.isAdmin}
           trips={myTrips}
           todayUtcMs={store.todayUtcMs}
           activeTripId=""
@@ -328,7 +327,6 @@ function HomePageContent() {
     <div className="flex flex-col pb-2">
       <TopNavbar
         currentUser={store.currentUser}
-        isAdmin={store.isAdmin}
         trips={myTrips}
         todayUtcMs={store.todayUtcMs}
         activeTripId={activeTrip.id}
