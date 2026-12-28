@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Clock } from "lucide-react";
-import BrownDoorLogoutButton from "@/components/auth/BrownDoorLogoutButton";
 import { CloudMascot, PlaneMascot } from "@/components/cartoon/Mascots";
 import { NotificationBell } from "@/components/trip/NotificationCenter";
 import ThemedIcon from "@/components/ui/ThemedIcon";
@@ -36,7 +35,6 @@ interface TopNavbarProps {
   activeTripId: string;
   onSelectTrip: (id: string) => void;
   onOpenCreateTrip: () => void;
-  onSignOut: () => void | Promise<void>;
   notificationProps?: TopNavbarNotificationsProps;
 }
 
@@ -48,7 +46,6 @@ export default function TopNavbar({
   activeTripId,
   onSelectTrip,
   onOpenCreateTrip,
-  onSignOut,
   notificationProps,
 }: TopNavbarProps) {
   const visibleTrips = trips.filter((t) => isTripActiveOrRecent(t, todayUtcMs));
@@ -235,7 +232,7 @@ export default function TopNavbar({
           </button>
         </div>
 
-        {/* Profile, Notifications, Admin & Logout */}
+        {/* Theme, Notifications, Admin & Profile */}
         <div className="order-2 lg:order-3 ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
           <ThemeSwitchButton />
           {notificationProps && <NotificationBell {...notificationProps} />}
@@ -256,29 +253,36 @@ export default function TopNavbar({
 
           <Link
             href="/profile"
+            title={`${currentUser.displayName} — ดูโปรไฟล์`}
+            aria-label={`โปรไฟล์ของ ${currentUser.displayName}`}
             className={
               isDark
-                ? "px-1.5 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#D4D4D8] hover:text-white hover:bg-white/[0.06] flex items-center gap-1.5 transition"
-                : "cartoon-btn px-2 sm:px-3 py-1.5 rounded-full bg-[#EDE2FF] text-[#5B328A] border-2 border-[#B185DB] shadow-[0_3px_0_#B185DB] text-xs font-bold flex items-center gap-1.5"
+                ? "flex items-center gap-1.5 pl-1 pr-2 sm:pl-1.5 sm:pr-2.5 py-0.5 sm:py-1 rounded-full bg-[#161920] hover:bg-[#1E232E] border border-white/15 hover:border-white/35 shadow-[0_2px_10px_rgba(0,0,0,0.45)] text-white/90 hover:text-white transition-all duration-150 shrink-0"
+                : "cartoon-btn flex items-center gap-1.5 pl-1 pr-2 sm:pl-1.5 sm:pr-2.5 py-0.5 sm:py-1 rounded-full bg-white hover:bg-[#FFF5FA] border-2 border-[#FFD6E8] hover:border-[#FF8FAB] shadow-[0_3px_0_#F2DCE9] text-[#4A3B52] transition-colors shrink-0"
             }
           >
-            <ThemedIcon name="nav-profile" className="w-4 h-4 object-contain shrink-0" />
-            <span className="hidden sm:inline">Profile</span>
-          </Link>
-
-          <div className="hidden xl:flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-full border-2 border-[#FFD6E8]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={currentUser.avatarUrl}
               alt={currentUser.displayName}
-              className="w-6 h-6 rounded-full"
+              className={
+                isDark
+                  ? "w-6 h-6 rounded-full object-cover border border-white/25 shrink-0"
+                  : "w-6 h-6 rounded-full object-cover border border-[#FFD6E8] shrink-0"
+              }
             />
-            <span className="text-xs font-bold hidden sm:inline max-w-[140px] truncate">
+            <span
+              className={`text-[11px] sm:text-xs truncate ${
+                isDark ? "font-semibold" : "font-extrabold"
+              } ${
+                isAdmin
+                  ? "max-w-[72px] min-[400px]:max-w-[96px] sm:max-w-[148px]"
+                  : "max-w-[96px] min-[400px]:max-w-[124px] sm:max-w-[148px]"
+              }`}
+            >
               {currentUser.displayName}
             </span>
-          </div>
-
-          <BrownDoorLogoutButton onSignOut={onSignOut} />
+          </Link>
         </div>
       </div>
     </header>

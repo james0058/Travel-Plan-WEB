@@ -243,10 +243,6 @@ function HomePageContent() {
           activeTripId=""
           onSelectTrip={(id) => setSelectedTripId(id)}
           onOpenCreateTrip={() => setShowCreateTrip(true)}
-          onSignOut={async () => {
-            await store.signOut();
-            router.replace("/login");
-          }}
           notificationProps={navbarNotificationProps}
         />
         <NotificationToastStack
@@ -341,10 +337,6 @@ function HomePageContent() {
           setSelectedPlaceId(null);
         }}
         onOpenCreateTrip={() => setShowCreateTrip(true)}
-        onSignOut={async () => {
-          await store.signOut();
-          router.replace("/login");
-        }}
         notificationProps={navbarNotificationProps}
       />
 
