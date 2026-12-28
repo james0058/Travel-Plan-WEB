@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ImagePlus, Loader2, MapPin, Palette, Search, Smile, Sparkles, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, MapPin, Palette, RefreshCw, Search, Smile, Sparkles, X } from "lucide-react";
 import FormModalShell from "@/components/ui/FormModalShell";
 import { CATEGORY_LIST, PLACE_CATEGORIES } from "@/lib/constants/categories";
 import {
@@ -55,6 +55,22 @@ interface AddPlaceModalProps {
   onSave: (data: Omit<Place, "id" | "addedBy" | "voterIds" | "createdAt">) => void;
 }
 
+interface PendingMapSuggestion {
+  name?: string;
+  category?: PlaceCategory;
+  photoDataUrl?: string;
+  countryCode?: string;
+  countryName?: string;
+  provinceId?: string;
+  provinceName?: string;
+  districtId?: string;
+  districtName?: string;
+  lat: number;
+  lng: number;
+}
+
+type SuggestionSectionKey = "name" | "category" | "photo" | "location" | "coords";
+
 const CUSTOM_ICON_EMOJIS = [
   "🧁", "☕", "🧋", "🍰", "🥐", "🍜", "🍕", "🍹",
   "🏕️", "🏔️", "🏖️", "🌊", "🌸", "⛩️", "📸", "🛍️",
@@ -84,6 +100,12 @@ export default function AddPlaceModal({
   const [searchListOpen, setSearchListOpen] = useState(false);
   const skipNextAutoSearchRef = useRef(Boolean(initialPlace?.mapsUrl));
   const searchAbortRef = useRef<AbortController | null>(null);
+  const isEditMode = Boolean(initialPlace);
+  const [pendingSuggestion, setPendingSuggestion] =
+    useState<PendingMapSuggestion | null>(null);
+  const [appliedSuggestionFields, setAppliedSuggestionFields] = useState<
+    Partial<Record<SuggestionSectionKey, boolean>>
+  >({});
 
   const [name, setName] = useState(
     initialPlace?.name ? safeDecodeText(initialPlace.name) : ""
@@ -170,16 +192,63 @@ export default function AddPlaceModal({
     return [];
   }, [countryCode, provinceId]);
 
+  const applySuggestedPhoto = async (
+    photoDataUrl: string,
+    labelName: string
+  ): Promise<boolean> => {
+    setLastPhotoDataUrl(photoDataUrl);
+    setIconLoading(true);
+    setIconError("");
+    try {
+      const uploadedPhoto = await compressRealPhotoAndUpload(
+        photoDataUrl,
+        labelName || "map"
+      );
+      setIconUrl(uploadedPhoto);
+      setCustomEmoji("");
+      return true;
+    } catch (iconErr) {
+      setIconError(
+        iconErr instanceof Error ? iconErr.message : "บันทึกรูปไม่สำเร็จ"
+      );
+      return false;
+    } finally {
+      setIconLoading(false);
+    }
+  };
+
   const applyResolvedLocation = async (
     data: ResolvedMapLocation,
     explicitName?: string,
     suggestedCat?: PlaceCategory
   ) => {
+    const chosenName = explicitName || data.suggestedName || "";
+    const cleanName = chosenName ? safeDecodeText(chosenName) : undefined;
+
+    if (isEditMode) {
+      setPendingSuggestion({
+        name: cleanName,
+        category: suggestedCat,
+        photoDataUrl: data.suggestedPhotoDataUrl,
+        countryCode: data.countryCode || "OTHER",
+        countryName: data.countryName,
+        provinceId: data.provinceId || "",
+        provinceName: data.provinceName || "",
+        districtId: data.districtId || "",
+        districtName: data.districtName || "",
+        lat: data.lat,
+        lng: data.lng,
+      });
+      setAppliedSuggestionFields({});
+      setResolveSuccess(
+        `พบพิกัด ${data.lat.toFixed(4)}, ${data.lng.toFixed(4)} → ${data.provinceName || data.countryName}${data.districtName ? ` (${data.districtName})` : ""}`
+      );
+      return;
+    }
+
     setLat(String(data.lat));
     setLng(String(data.lng));
-    const chosenName = explicitName || data.suggestedName || "";
-    if (chosenName) {
-      const cleanName = safeDecodeText(chosenName);
+    if (cleanName) {
       if (
         explicitName ||
         !name.trim() ||
@@ -303,6 +372,17 @@ export default function AddPlaceModal({
       });
       const data = (await res.json()) as ResolvedMapLocation & { error?: string };
       if (!res.ok) {
+        if (isEditMode) {
+          setPendingSuggestion({
+            name: safeDecodeText(item.name),
+            category: item.category,
+            lat: item.lat,
+            lng: item.lng,
+          });
+          setAppliedSuggestionFields({});
+          setResolveSuccess(`เลือก "${item.name}" (${item.lat.toFixed(4)}, ${item.lng.toFixed(4)})`);
+          return;
+        }
         setLat(String(item.lat));
         setLng(String(item.lng));
         setName(item.name);
@@ -313,6 +393,17 @@ export default function AddPlaceModal({
       }
       await applyResolvedLocation(data, item.name, item.category);
     } catch {
+      if (isEditMode) {
+        setPendingSuggestion({
+          name: safeDecodeText(item.name),
+          category: item.category,
+          lat: item.lat,
+          lng: item.lng,
+        });
+        setAppliedSuggestionFields({});
+        setResolveSuccess(`เลือก "${item.name}" (${item.lat.toFixed(4)}, ${item.lng.toFixed(4)})`);
+        return;
+      }
       setLat(String(item.lat));
       setLng(String(item.lng));
       setName(item.name);
@@ -509,6 +600,119 @@ export default function AddPlaceModal({
 
   const activeCategoryMeta =
     CATEGORY_LIST.find((c) => c.id === category) || CATEGORY_LIST[0];
+
+  const nameDiffers = Boolean(
+    isEditMode &&
+      pendingSuggestion?.name &&
+      pendingSuggestion.name.trim() !== name.trim()
+  );
+  const categoryDiffers = Boolean(
+    isEditMode &&
+      pendingSuggestion?.category &&
+      pendingSuggestion.category !== category
+  );
+  const photoAvailable = Boolean(
+    isEditMode && pendingSuggestion?.photoDataUrl
+  );
+  const locationDiffers = Boolean(
+    isEditMode &&
+      pendingSuggestion?.countryCode &&
+      (pendingSuggestion.countryCode !== countryCode ||
+        (pendingSuggestion.provinceId || "") !== provinceId ||
+        (pendingSuggestion.provinceName || "") !== provinceName ||
+        (pendingSuggestion.districtId || "") !== districtId ||
+        (pendingSuggestion.districtName || "") !== districtName)
+  );
+  const coordsDiffers = Boolean(
+    isEditMode &&
+      pendingSuggestion &&
+      (Math.abs(Number(lat) - pendingSuggestion.lat) > 0.00005 ||
+        Math.abs(Number(lng) - pendingSuggestion.lng) > 0.00005)
+  );
+  const hasPendingUpdates =
+    (nameDiffers && !appliedSuggestionFields.name) ||
+    (categoryDiffers && !appliedSuggestionFields.category) ||
+    (photoAvailable && !appliedSuggestionFields.photo) ||
+    (locationDiffers && !appliedSuggestionFields.location) ||
+    (coordsDiffers && !appliedSuggestionFields.coords);
+
+  const applySuggestedName = () => {
+    if (!pendingSuggestion?.name) return;
+    setName(pendingSuggestion.name);
+    lastAutoNameRef.current = pendingSuggestion.name;
+    setAppliedSuggestionFields((prev) => ({ ...prev, name: true }));
+  };
+
+  const applySuggestedCategory = () => {
+    if (!pendingSuggestion?.category) return;
+    setCategory(pendingSuggestion.category);
+    setAppliedSuggestionFields((prev) => ({ ...prev, category: true }));
+  };
+
+  const applySuggestedPhotoField = async () => {
+    if (!pendingSuggestion?.photoDataUrl) return;
+    const ok = await applySuggestedPhoto(
+      pendingSuggestion.photoDataUrl,
+      pendingSuggestion.name || name || "map"
+    );
+    if (ok) {
+      setAppliedSuggestionFields((prev) => ({ ...prev, photo: true }));
+    }
+  };
+
+  const applySuggestedLocation = () => {
+    if (!pendingSuggestion?.countryCode) return;
+    setCountryCode(pendingSuggestion.countryCode);
+    setProvinceId(pendingSuggestion.provinceId || "");
+    setProvinceName(pendingSuggestion.provinceName || "");
+    setDistrictId(pendingSuggestion.districtId || "");
+    setDistrictName(pendingSuggestion.districtName || "");
+    setAppliedSuggestionFields((prev) => ({ ...prev, location: true }));
+  };
+
+  const applySuggestedCoords = () => {
+    if (!pendingSuggestion) return;
+    setLat(String(pendingSuggestion.lat));
+    setLng(String(pendingSuggestion.lng));
+    setAppliedSuggestionFields((prev) => ({ ...prev, coords: true }));
+  };
+
+  const handleApplyAllSuggestions = async () => {
+    if (!pendingSuggestion) return;
+    const nextApplied: Partial<Record<SuggestionSectionKey, boolean>> = {
+      ...appliedSuggestionFields,
+    };
+    if (nameDiffers && pendingSuggestion.name) {
+      setName(pendingSuggestion.name);
+      lastAutoNameRef.current = pendingSuggestion.name;
+      nextApplied.name = true;
+    }
+    if (categoryDiffers && pendingSuggestion.category) {
+      setCategory(pendingSuggestion.category);
+      nextApplied.category = true;
+    }
+    if (locationDiffers && pendingSuggestion.countryCode) {
+      setCountryCode(pendingSuggestion.countryCode);
+      setProvinceId(pendingSuggestion.provinceId || "");
+      setProvinceName(pendingSuggestion.provinceName || "");
+      setDistrictId(pendingSuggestion.districtId || "");
+      setDistrictName(pendingSuggestion.districtName || "");
+      nextApplied.location = true;
+    }
+    if (coordsDiffers) {
+      setLat(String(pendingSuggestion.lat));
+      setLng(String(pendingSuggestion.lng));
+      nextApplied.coords = true;
+    }
+    setAppliedSuggestionFields(nextApplied);
+    if (photoAvailable && !appliedSuggestionFields.photo) {
+      await applySuggestedPhotoField();
+    }
+  };
+
+  const pendingLocationPreview = pendingSuggestion
+    ? `${pendingSuggestion.provinceName || pendingSuggestion.countryName || ""}${pendingSuggestion.districtName ? ` (${pendingSuggestion.districtName})` : ""}`
+    : "";
 
   const currentSnapshot = JSON.stringify({
     mapsInput,
@@ -712,13 +916,60 @@ export default function AddPlaceModal({
                 {resolveSuccess}
               </p>
             )}
+            {isEditMode && pendingSuggestion && (
+              <div className="mt-2 pt-2 border-t border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2">
+                {hasPendingUpdates ? (
+                  <>
+                    <span className="text-[11px] font-bold text-[#075985]">
+                      พบข้อมูลใหม่ เลือกกดอัปเดตเฉพาะส่วนที่ต้องการได้
+                    </span>
+                    <button
+                      type="button"
+                      disabled={iconLoading}
+                      onClick={() => void handleApplyAllSuggestions()}
+                      className="cartoon-btn px-3 py-1 rounded-full bg-[#38BDF8] hover:bg-[#0EA5E9] text-white text-[11px] font-extrabold border border-[#0284C7] shadow-[0_2px_0_#0284C7] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      อัปเดตทั้งหมด
+                    </button>
+                  </>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1">
+                    <Check className="w-3 h-3" />
+                    อัปเดตข้อมูลทั้งหมดแล้ว
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Place Name */}
           <div>
-            <label className="block text-xs font-bold text-[#5C4B66] mb-1">
-              2. ชื่อสถานที่ *
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+              <label className="block text-xs font-bold text-[#5C4B66]">
+                2. ชื่อสถานที่ *
+              </label>
+              {isEditMode &&
+                pendingSuggestion?.name &&
+                (nameDiffers || appliedSuggestionFields.name) &&
+                (appliedSuggestionFields.name && !nameDiffers ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                    <Check className="w-3 h-3" />
+                    อัปเดตแล้ว
+                  </span>
+                ) : nameDiffers ? (
+                  <button
+                    type="button"
+                    onClick={applySuggestedName}
+                    className="cartoon-btn px-2.5 py-0.5 rounded-full bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] border border-[#7CC6FE] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer max-w-full"
+                  >
+                    <RefreshCw className="w-3 h-3 shrink-0" />
+                    <span className="truncate">
+                      อัปเดต: {pendingSuggestion.name}
+                    </span>
+                  </button>
+                ) : null)}
+            </div>
             <input
               type="text"
               required
@@ -731,9 +982,31 @@ export default function AddPlaceModal({
 
           {/* 9 Cute Pastel Categories */}
           <div>
-            <label className="block text-xs font-bold text-[#5C4B66] mb-1.5">
-              3. ประเภทสถานที่
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+              <label className="block text-xs font-bold text-[#5C4B66]">
+                3. ประเภทสถานที่
+              </label>
+              {isEditMode &&
+                pendingSuggestion?.category &&
+                (categoryDiffers || appliedSuggestionFields.category) &&
+                (appliedSuggestionFields.category && !categoryDiffers ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                    <Check className="w-3 h-3" />
+                    อัปเดตแล้ว
+                  </span>
+                ) : categoryDiffers ? (
+                  <button
+                    type="button"
+                    onClick={applySuggestedCategory}
+                    className="cartoon-btn px-2.5 py-0.5 rounded-full bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] border border-[#7CC6FE] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer max-w-full"
+                  >
+                    <RefreshCw className="w-3 h-3 shrink-0" />
+                    <span className="truncate">
+                      อัปเดต: {PLACE_CATEGORIES[pendingSuggestion.category].labelTh}
+                    </span>
+                  </button>
+                ) : null)}
+            </div>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {CATEGORY_LIST.map((cat) => {
                 const active = category === cat.id;
@@ -770,25 +1043,51 @@ export default function AddPlaceModal({
               className="hidden"
               onChange={handleUploadCustomIcon}
             />
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-[#5C4B66]">
                 4. รูปสถานที่ &amp; ไอคอนมุมขวาล่าง
               </label>
-              {(iconUrl || customEmoji) && (
-                <button
-                  type="button"
-                  data-ui-sound="cancel"
-                  onClick={() => {
-                    setIconUrl("");
-                    setCustomEmoji("");
-                    setIconError("");
-                  }}
-                  className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                  รีเซ็ต
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {isEditMode &&
+                  pendingSuggestion?.photoDataUrl &&
+                  (appliedSuggestionFields.photo ? (
+                    <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                      <Check className="w-3 h-3" />
+                      อัปเดตแล้ว
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={iconLoading}
+                      onClick={() => void applySuggestedPhotoField()}
+                      className="cartoon-btn px-2.5 py-0.5 rounded-full bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] border border-[#7CC6FE] text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={pendingSuggestion.photoDataUrl}
+                        alt=""
+                        className="w-4 h-4 rounded-sm object-cover border border-[#7CC6FE]"
+                      />
+                      <RefreshCw className="w-3 h-3 shrink-0" />
+                      <span>อัปเดตรูปจาก Map</span>
+                    </button>
+                  ))}
+                {(iconUrl || customEmoji) && (
+                  <button
+                    type="button"
+                    data-ui-sound="cancel"
+                    onClick={() => {
+                      setIconUrl("");
+                      setCustomEmoji("");
+                      setIconError("");
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-[#FFE3EC] text-[#9D2B54] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                    รีเซ็ต
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -905,7 +1204,34 @@ export default function AddPlaceModal({
           </div>
 
           {/* Country / Province / District Mapping */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-[#FFF6FA] border-2 border-[#F5D0E2]">
+          <div className="p-3 rounded-2xl bg-[#FFF6FA] border-2 border-[#F5D0E2] space-y-2.5">
+            {isEditMode &&
+              pendingSuggestion?.countryCode &&
+              (locationDiffers || appliedSuggestionFields.location) && (
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold text-[#5C4B66]">
+                    พื้นที่จากพิกัดใหม่
+                  </span>
+                  {appliedSuggestionFields.location && !locationDiffers ? (
+                    <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                      <Check className="w-3 h-3" />
+                      อัปเดตแล้ว
+                    </span>
+                  ) : locationDiffers ? (
+                    <button
+                      type="button"
+                      onClick={applySuggestedLocation}
+                      className="cartoon-btn px-2.5 py-0.5 rounded-full bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] border border-[#7CC6FE] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer max-w-full"
+                    >
+                      <RefreshCw className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        อัปเดต: {pendingLocationPreview || pendingSuggestion.countryCode}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
                 ประเทศ
@@ -993,10 +1319,38 @@ export default function AddPlaceModal({
                 />
               )}
             </div>
+            </div>
           </div>
 
           {/* Lat / Lng */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1.5">
+            {isEditMode &&
+              pendingSuggestion &&
+              (coordsDiffers || appliedSuggestionFields.coords) && (
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold text-[#5C4B66]">
+                    พิกัด (Latitude / Longitude)
+                  </span>
+                  {appliedSuggestionFields.coords && !coordsDiffers ? (
+                    <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] text-[11px] font-extrabold inline-flex items-center gap-1 shrink-0">
+                      <Check className="w-3 h-3" />
+                      อัปเดตแล้ว
+                    </span>
+                  ) : coordsDiffers ? (
+                    <button
+                      type="button"
+                      onClick={applySuggestedCoords}
+                      className="cartoon-btn px-2.5 py-0.5 rounded-full bg-[#D6EEFF] hover:bg-[#BCE0FD] text-[#075985] border border-[#7CC6FE] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer max-w-full"
+                    >
+                      <RefreshCw className="w-3 h-3 shrink-0" />
+                      <span className="truncate font-mono">
+                        อัปเดตพิกัด: {pendingSuggestion.lat.toFixed(4)}, {pendingSuggestion.lng.toFixed(4)}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[11px] font-bold text-[#6E5A78] mb-1">
                 Latitude
@@ -1018,6 +1372,7 @@ export default function AddPlaceModal({
                 onChange={(e) => setLng(e.target.value)}
                 className="w-full px-3 py-1.5 rounded-xl border-2 border-[#F0D9E8] bg-white text-xs font-mono"
               />
+            </div>
             </div>
           </div>
 
