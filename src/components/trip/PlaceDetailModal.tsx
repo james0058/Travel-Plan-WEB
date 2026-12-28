@@ -299,19 +299,6 @@ export default function PlaceDetailModal({
     }
   };
 
-  const handleRemoveTopicImage = (topicId: string, imgIdx: number) => {
-    if (!canEdit) return;
-    const nextExtraInfo = (place.extraInfo || []).map((item) =>
-      item.id === topicId
-        ? {
-            ...item,
-            imageUrls: (item.imageUrls || []).filter((_, i) => i !== imgIdx),
-          }
-        : item
-    );
-    onUpdatePlace(place.id, { extraInfo: nextExtraInfo });
-  };
-
   const locationText = [
     place.districtName,
     place.provinceName || place.countryName,
@@ -725,20 +712,6 @@ export default function PlaceDetailModal({
                                   setLightbox({ urls: images, index: idx })
                                 }
                               />
-                              {canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleRemoveTopicImage(item.id, idx);
-                                  }}
-                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-black/90 text-white text-xs font-bold flex items-center justify-center cursor-pointer opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
-                                  title="ลบรูปนี้"
-                                  aria-label="ลบรูปนี้"
-                                >
-                                  ×
-                                </button>
-                              )}
                             </div>
                           ))}
                         </div>

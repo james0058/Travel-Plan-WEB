@@ -480,14 +480,14 @@ export default function TripRightPanel({
             </div>
           </div>
 
-          <div
-            className="flex items-center gap-1 shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               data-ui-sound={voted ? "heart-off" : "heart-on"}
-              onClick={() => onToggleVote(place.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleVote(place.id);
+              }}
               className={`cartoon-btn px-2 py-1 rounded-full border text-xs font-bold flex items-center gap-1 cursor-pointer ${
                 voted
                   ? "bg-[#FFE3EC] border-[#FF8FAB] text-[#D6336C]"
@@ -501,7 +501,10 @@ export default function TripRightPanel({
               <>
                 <button
                   type="button"
-                  onClick={() => onEditPlace(place)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEditPlace(place);
+                  }}
                   className="p-1.5 rounded-xl bg-[#FFF3B0] text-[#92400E] hover:brightness-95 cursor-pointer"
                   title="แก้ไข"
                 >
@@ -509,13 +512,14 @@ export default function TripRightPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={(e) => {
+                    e.stopPropagation();
                     setPendingDelete({
                       title: "ลบสถานที่?",
                       description: `คุณต้องการลบสถานที่ "${safeDecodeText(place.name)}" ออกจากทริปใช่ไหม?`,
                       onConfirm: () => onDeletePlace(place.id),
-                    })
-                  }
+                    });
+                  }}
                   className="p-1.5 rounded-xl bg-[#FFE3EC] text-[#9D2B54] hover:brightness-95 cursor-pointer"
                   title="ลบ"
                 >
@@ -627,10 +631,7 @@ export default function TripRightPanel({
         )}
 
         {/* Footer: Added By + Maps Link + Quick Day Switch */}
-        <div
-          className="mt-2.5 pt-2 border-t border-dashed border-[#F0E2EC] flex flex-wrap items-center justify-between gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="mt-2.5 pt-2 border-t border-dashed border-[#F0E2EC] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -647,6 +648,7 @@ export default function TripRightPanel({
             {isMember && (
               <select
                 value={place.dayNumber === null ? "wishlist" : String(place.dayNumber)}
+                onClick={(e) => e.stopPropagation()}
                 onChange={(e) =>
                   onMovePlaceToDay(
                     place.id,
@@ -673,6 +675,7 @@ export default function TripRightPanel({
               href={buildGoogleMapsPinUrl(place)}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 text-[11px] font-bold text-[#075985] bg-[#D6EEFF] px-2 py-0.5 rounded-lg hover:brightness-95"
             >
               Google Maps
