@@ -533,10 +533,7 @@ export default function TripRightPanel({
         )}
 
         {place.extraInfo && place.extraInfo.length > 0 ? (
-          <div
-            className="mt-2 space-y-0.5"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="mt-2 space-y-0.5">
             {place.extraInfo.map((item) => {
               const label = getCanonicalTopicLabel(item.topicKey, item.label);
               const entries = getPlaceExtraEntries(item);
@@ -562,6 +559,7 @@ export default function TripRightPanel({
                         href={entry.url}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
                       >
                         เปิดลิงก์
@@ -599,6 +597,7 @@ export default function TripRightPanel({
                             href={entry.url}
                             target="_blank"
                             rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7E3AF2] underline hover:brightness-95"
                           >
                             {entry.text ? "เปิดลิงก์" : `เปิดลิงก์ ${idx + 1}`}

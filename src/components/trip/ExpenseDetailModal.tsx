@@ -767,12 +767,18 @@ export default function ExpenseDetailModal({
       {lightboxUrl && (
         <div
           className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4"
-          onClick={() => setLightboxUrl(null)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxUrl(null);
+          }}
         >
           <button
             type="button"
-            onClick={() => setLightboxUrl(null)}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxUrl(null);
+            }}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
             aria-label="ปิดรูป"
           >
             <X className="w-5 h-5" />

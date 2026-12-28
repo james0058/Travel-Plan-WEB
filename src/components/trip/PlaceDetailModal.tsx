@@ -86,7 +86,33 @@ export default function PlaceDetailModal({
   const [failedHeroUrls, setFailedHeroUrls] = useState<Record<string, boolean>>({});
   const [slideIndex, setSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const touchStartX = useRef<number | null>(null);
+  const pointerStartX = useRef<number | null>(null);
+  const didDragHero = useRef(false);
+  const lightboxPointerStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightbox(null);
+      } else if (e.key === "ArrowLeft" && lightbox.urls.length > 1) {
+        setLightbox((prev) =>
+          prev
+            ? {
+                ...prev,
+                index: (prev.index - 1 + prev.urls.length) % prev.urls.length,
+              }
+            : null
+        );
+      } else if (e.key === "ArrowRight" && lightbox.urls.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null
+        );
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightbox]);
 
   useEffect(() => {
     if (placeMapsPhotosCache.has(place.id)) return;
@@ -344,18 +370,22 @@ export default function PlaceDetailModal({
           {/* Auto-Sliding Hero Photo Carousel */}
           {heroUrls.length > 0 && (
             <div
-              className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-[#FFD6E8] bg-[#FFF3B0] select-none"
+              className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-[#FFD6E8] bg-[#FFF3B0] select-none touch-pan-y"
               onMouseEnter={() => setIsPaused(true)}
               onMouseLeave={() => setIsPaused(false)}
-              onTouchStart={(e) => {
-                touchStartX.current = e.touches[0]?.clientX ?? null;
+              onPointerDown={(e) => {
+                pointerStartX.current = e.clientX;
+                didDragHero.current = false;
               }}
-              onTouchEnd={(e) => {
-                if (touchStartX.current === null || heroUrls.length <= 1) return;
-                const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-                const diff = endX - touchStartX.current;
-                touchStartX.current = null;
-                if (Math.abs(diff) < 35) return;
+              onPointerUp={(e) => {
+                if (pointerStartX.current === null || heroUrls.length <= 1) {
+                  pointerStartX.current = null;
+                  return;
+                }
+                const diff = e.clientX - pointerStartX.current;
+                pointerStartX.current = null;
+                if (Math.abs(diff) < 30) return;
+                didDragHero.current = true;
                 if (diff < 0) {
                   setSlideIndex((prev) => (prev + 1) % heroUrls.length);
                 } else {
@@ -369,6 +399,7 @@ export default function PlaceDetailModal({
               <img
                 src={heroUrls[activeSlideIndex]}
                 alt={safeDecodeText(place.name)}
+                draggable={false}
                 referrerPolicy="no-referrer"
                 onError={() => {
                   const badUrl = heroUrls[activeSlideIndex];
@@ -377,9 +408,13 @@ export default function PlaceDetailModal({
                   }
                 }}
                 className="w-full h-full object-cover cursor-zoom-in transition-opacity duration-300"
-                onClick={() =>
-                  setLightbox({ urls: heroUrls, index: activeSlideIndex })
-                }
+                onClick={() => {
+                  if (didDragHero.current) {
+                    didDragHero.current = false;
+                    return;
+                  }
+                  setLightbox({ urls: heroUrls, index: activeSlideIndex });
+                }}
               />
 
               {heroUrls.length > 1 && (
@@ -392,10 +427,10 @@ export default function PlaceDetailModal({
                         (prev) => (prev - 1 + heroUrls.length) % heroUrls.length
                       );
                     }}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center cursor-pointer"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
                     aria-label="รูปก่อนหน้า"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
                     type="button"
@@ -403,10 +438,10 @@ export default function PlaceDetailModal({
                       e.stopPropagation();
                       setSlideIndex((prev) => (prev + 1) % heroUrls.length);
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
                     aria-label="รูปถัดไป"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-5 h-5" />
                   </button>
 
                   {/* Centered Dot Indicators */}
@@ -760,17 +795,50 @@ export default function PlaceDetailModal({
         </div>
       </div>
 
-      {/* Fullscreen Image Lightbox with Prev / Next */}
+      {/* Fullscreen Image Lightbox with Swipe/Drag, Keyboard & High-Contrast Arrows */}
       {lightbox && (
         <div
-          className="fixed inset-0 z-[60] bg-black/88 flex items-center justify-center p-4"
-          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4 select-none touch-pan-y"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightbox(null);
+          }}
+          onPointerDown={(e) => {
+            lightboxPointerStartX.current = e.clientX;
+          }}
+          onPointerUp={(e) => {
+            if (lightboxPointerStartX.current === null || lightbox.urls.length <= 1) {
+              lightboxPointerStartX.current = null;
+              return;
+            }
+            const diff = e.clientX - lightboxPointerStartX.current;
+            lightboxPointerStartX.current = null;
+            if (Math.abs(diff) < 35) return;
+            e.stopPropagation();
+            if (diff < 0) {
+              setLightbox((prev) =>
+                prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null
+              );
+            } else {
+              setLightbox((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      index: (prev.index - 1 + prev.urls.length) % prev.urls.length,
+                    }
+                  : null
+              );
+            }
+          }}
         >
           <button
             type="button"
             data-ui-sound="close"
-            onClick={() => setLightbox(null)}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightbox(null);
+            }}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
             aria-label="ปิดรูป"
           >
             <X className="w-5 h-5" />
@@ -791,7 +859,7 @@ export default function PlaceDetailModal({
                     : null
                 );
               }}
-              className="absolute left-3 sm:left-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+              className="absolute left-3 sm:left-5 w-11 h-11 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
               aria-label="รูปก่อนหน้า"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -802,6 +870,7 @@ export default function PlaceDetailModal({
           <img
             src={lightbox.urls[lightbox.index]}
             alt=""
+            draggable={false}
             referrerPolicy="no-referrer"
             className="max-w-full max-h-[88vh] rounded-2xl object-contain"
             onClick={(e) => e.stopPropagation()}
@@ -819,12 +888,12 @@ export default function PlaceDetailModal({
                       : null
                   );
                 }}
-                className="absolute right-3 sm:right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                className="absolute right-3 sm:right-5 w-11 h-11 rounded-full bg-black/75 hover:bg-black/90 text-white border-2 border-white/85 shadow-lg flex items-center justify-center cursor-pointer"
                 aria-label="รูปถัดไป"
               >
                 <ChevronRight className="w-6 h-6" />
               </button>
-              <div className="absolute bottom-4 px-3 py-1 rounded-full bg-black/60 text-white text-xs font-bold">
+              <div className="absolute bottom-4 px-3.5 py-1 rounded-full bg-black/75 border border-white/40 text-white text-xs font-bold">
                 {lightbox.index + 1} / {lightbox.urls.length}
               </div>
             </>
