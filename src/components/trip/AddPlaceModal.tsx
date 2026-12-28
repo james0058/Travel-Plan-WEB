@@ -1045,7 +1045,7 @@ export default function AddPlaceModal({
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-[#5C4B66]">
-                4. รูปสถานที่ &amp; ไอคอนมุมขวาล่าง
+                4. ไอคอนสถานที่
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {isEditMode &&
